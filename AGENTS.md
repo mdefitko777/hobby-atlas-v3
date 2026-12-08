@@ -47,7 +47,8 @@
   - `derive.dart` = 카탈로그 + 내 기록 → 화면 모델, part `derive/` (guide · bbx · worlds · announcements · notifications · profile).
 - `lib/logic/` 규칙 — 순수 Dart (위젯 없음): kit_filter · guide_filter · kit_rules(찾기 · 바코드 · 새 상품) · collection_rules · spend · level_math · friends · announcement_match · live_stream(공식 라이브: 기기 시계로 본 단계 · 꼬리표 글) · sentence_search · bbx_builder · market. 엔진은 `lib/bbx/` · 알림 규칙은 `lib/notifications/` 그대로.
 - `lib/api.dart` `Loaders` = 화면이 데이터를 받는 입구 (테스트는 가짜 함수). 앱 전체 상태는 `MarksHost`/`UserStore` · `AccountScope` · `NotifyScope`.
-- 입력 칸 검사(내 구매가)는 `lib/logic/form_rules.dart` → 화면의 `Form` · `TextFormField` validator. 화면 넘김은 `GpSlideRoute` · 테마 `ReduceMotionTransitions` (휴대폰의 「애니메이션 제거」를 따른다).
+- json-server(설정 › json-server, 처음에는 꺼짐): 화면 → `lib/sync/purchase_server_sync.dart`(ChangeNotifier, Provider) → `lib/data/purchase_repository.dart` → `/purchases`. 맞추기 규칙은 `lib/logic/purchase_merge.dart`, 실행법은 `server/README.md`. 꺼져 있으면 서버에 닿지 않는다.
+- 입력 칸 검사(구매가 · 서버 주소)는 `lib/logic/form_rules.dart` → 화면의 `Form` · `TextFormField` validator. 화면 넘김은 `GpSlideRoute` · 테마 `ReduceMotionTransitions` (휴대폰의 「애니메이션 제거」를 따른다).
 - `lib/widgets/` 공용 조각 — 화면은 묶음 `lib/widgets.dart` 하나만 import. 아래 시트는 `showGpSheet` 로 열고, 고르는 시트는 `GpPickSheet`(제목 · 초기화 · "n개 보기"), 도감 칸은 `TierCell`, 찾기 + 필터 짝은 `KitFind`, 왼쪽 묶음 목록 + 칸 격자(검색 종류 · 세대 · 도감)는 `SideDirectory` · `SideGrid`, 채널 바 접기는 `HeaderCollapse` · `CollapsingHeader`(앱 셸 하나 — 120 쯤 내려 읽으면 채널 바, 거기서 120 더 내려 읽으면 탭 줄까지 한 겹씩 접고, 올리면 바로 편다. 아바타 줄은 늘 고정), 네 탭의 아이콘 줄은 검색창 없는 `ToolRow(tools:)`, 찾기는 위 줄 🔍 의 검색 덮개(`openSearch`) 하나, 목록 맨 끝 합계는 `ListSummary`. 그림 경로(인터넷 · 앱 안 · `local:` 내 사진)는 `images.dart` 한 곳.
 - `lib/screens/` 화면 — 맨 위 화면은 글자 머리(a_ … u_) + 파일 맨 위 디자인 가이드 대응표(`tool/make_guide.py` 가 읽는다). 큰 화면은 하위 폴더로: `guide/`(G 도감, 대응표는 `g_guide_view.dart`) · `bbx_builder/`(T 의 part 파일). 화면 안에 JSON 파싱 · HTTP · BlobStore 를 두지 않는다.
 - 크기 · 색은 `lib/theme.dart` `Gp` 토큰만: 글자 t11–t24, 아이콘 iXS 12 · iS 16 · iM 20 · iL 24 · iXL 40, 모서리 rSmall · radius · rLarge, 옆 여백 gutter. 따로 둔 값: 상세 빈 칸 그림 · 첫 받기 앱 아이콘 72 · 진행 막대 캡슐 99 · 색 막대 2 · 견본 색 3.
@@ -63,7 +64,7 @@
 - 나눠서 고친 결과는 그대로 합치지 않는다: 마지막에 한 사람(주 세션)이 전체 diff 를 읽고 말투 · 이름 · 용어를 맞춘 뒤 커밋한다.
 
 ## 작업 방식
-- 상태: 앱 전체 한 벌은 위쪽 Host(InheritedWidget) + 저장소 객체(ChangeNotifier), 화면 안 표시는 `setState`. 내 기록 = `MarksHost`/`UserStore`, 계정 · 동기화 · 친구 = `AccountScope`/`Account`.
+- 상태: 앱 전체 한 벌은 위쪽 Host + 저장소 객체(ChangeNotifier), 화면 안 표시는 `setState`. 내 기록 = `MarksHost`(Provider `ChangeNotifierProvider<UserStore>`, 화면은 `Marks.of` · `Marks.read`), json-server = Provider `PurchaseServerSync`, 계정 · 동기화 · 친구 = `AccountScope`/`Account`(InheritedWidget).
 - 사진 벽(내 정보 · 친구 보기): 내 사진은 기기(앱 문서 폴더 `photos/`, 목록은 `UserStore` local_state `photos`), 친구에게 보이기를 켠 것만 Supabase Storage `photos` 버킷 `<user_id>/<photo_id>.jpg` 로 (`lib/sync/photo_share.dart`). 취향 태그 = v3 `preferences.tags` (+ 기기 `profile_tags`).
 - 친구 쪽 2차(`lib/sync/profile_images.dart` · `lib/data/social_local.dart` · 화면 조각 `lib/screens/u_social.dart`):
   - 아바타 · 배경 = 기기 파일 먼저 → Storage `<user_id>/profile/avatar.jpg` · `cover.jpg`, 경로는 v3 `preferences.avatar` · `cover` (+ `_at` 고른 시각, update_profile 은 preferences 를 통째로 바꾸므로 합쳐서 보낸다). `users.avatar` 열(옛 앱 data URL)은 건드리지 않는다. 친구 아바타는 사진 벽의 `avatar_path` 를 기기에 받아 둔다. 못 받으면 첫 글자.

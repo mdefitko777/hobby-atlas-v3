@@ -464,6 +464,32 @@ class UserStore extends ChangeNotifier
     _changed(shared: true);
   }
 
+  /// json-server 에서 받은 구매함 한 줄 (lib/sync/purchase_server_sync.dart 만 부른다).
+  /// 시각은 서버 것 그대로 — 지금 시각으로 적으면 다음에 맞출 때 기기 쪽이 늦은 것으로 보여 다시 보낸다
+  void applyServerPurchase(
+    String kitId, {
+    required int quantity,
+    int? purchasePrice,
+    String? storage,
+    String? note,
+    String? boughtAt,
+    required String updatedAt,
+  }) {
+    final next = {
+      ...?_items[kitId],
+      'status': 'owned',
+      'quantity': quantity.clamp(1, 99),
+      'updated_at': updatedAt,
+      'updated_by': member,
+    };
+    for (final (k, v) in [('purchase_price', purchasePrice), ('storage', storage), ('note', note)]) {
+      v == null ? next.remove(k) : next[k] = v;
+    }
+    if (boughtAt != null && isDayKey(boughtAt)) this.boughtAt[kitId] = boughtAt;
+    _items[kitId] = next;
+    _changed(shared: true);
+  }
+
   /// 전에 적은 보관 장소 — 많이 쓴 것부터 여덟까지
   List<String> get storagePlaces {
     final n = <String, int>{};
@@ -473,6 +499,8 @@ class UserStore extends ChangeNotifier
     return (n.keys.toList()..sort((a, b) => n[b]! != n[a]! ? n[b]! - n[a]! : a.compareTo(b))).take(8).toList();
   }
 
+  /// 예약한 상품이 도착했다 — [toOwned] 면 구매함으로 옮기고 예약 총액을 내 구매가로 (예약은 지움으로 남긴다).
+  /// 아니면 도착만 적는다 (좋아요 그대로). 되돌리기는 [undoArrival]
   ({Map<String, Object?>? entry, Preorder pre})? preorderArrived(String kitId, {required bool toOwned}) {
     final pre = preorderOf(kitId);
     if (pre == null) return null;

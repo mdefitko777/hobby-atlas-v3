@@ -74,6 +74,8 @@ dependencies:
   geolocator: ^14.0.1
   # 배틀 추천을 보는 동안 화면이 꺼지지 않게 (lib/data/keep_awake.dart)
   wakelock_plus: ^1.8.2
+  # 앱 전체 상태(내 기록 UserStore · json-server 맞추기)를 화면에 (lib/marks.dart · main.dart)
+  provider: ^6.1.5+1
 dev_dependencies:
   flutter_test:
     sdk: flutter

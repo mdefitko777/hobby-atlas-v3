@@ -3,14 +3,18 @@
 // 한 상품에 상태는 하나 (옛 Gunpula 와 같음): 좋아요 = wanted, 구매함 = owned. 구매함에 넣으면 좋아요에서 빠진다.
 // 한국 · 일본 짝(같은 바코드, Kit.twinId)은 한 상품으로 본다 — 어느 id 에 적힌 기록이든 한 카드에 보이고, 바꾸면
 // 기록이 있는 쪽 id 에 적는다 (두 id 모두 그대로 쓸 수 있어 옛 기록 · 다른 기기 기록이 깨지지 않는다).
+// 2026-12-08: 화면에 내려 주는 일은 Provider(ChangeNotifierProvider)가 한다 — 전에는 직접 만든 InheritedWidget.
+// 화면 코드는 그대로 Marks.of(context) · Marks.read(context) 를 부른다.
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'data/user_store.dart';
 import 'l10n/l10n.dart';
 import 'models.dart';
 import 'widgets.dart' show showToast;
 
-class MarksHost extends StatefulWidget {
+/// 앱 맨 위(main.dart MaterialApp.builder)에 하나. 내 기록 [UserStore] 를 Provider 로 내려 준다
+class MarksHost extends StatelessWidget {
   const MarksHost({super.key, required this.child, this.store});
   final Widget child;
 
@@ -18,48 +22,46 @@ class MarksHost extends StatefulWidget {
   final UserStore? store;
 
   @override
-  State<MarksHost> createState() => _MarksHostState();
+  Widget build(BuildContext context) =>
+      ChangeNotifierProvider<UserStore>.value(value: store ?? UserStore.instance, child: child);
 }
 
-class _MarksHostState extends State<MarksHost> {
-  UserStore get store => widget.store ?? UserStore.instance;
-
-  @override
-  void initState() {
-    super.initState();
-    store.addListener(_onChange);
-  }
-
-  @override
-  void dispose() {
-    store.removeListener(_onChange);
-    super.dispose();
-  }
-
-  void _onChange() => setState(() {});
-
-  @override
-  Widget build(BuildContext context) => Marks._(store: store, version: store.revision, child: widget.child);
-}
-
-class Marks extends InheritedWidget {
-  const Marks._({required this.store, required this.version, required super.child});
+/// 좋아요 · 구매함 읽기 · 쓰기 — 화면이 UserStore 를 직접 고치지 않고 이것을 거친다 (짝 상품 규칙이 한 곳에)
+class Marks {
+  const Marks._(this.store);
 
   final UserStore store;
-  final int version;
 
-  /// 그리는 중(build)에 — 바뀌면 다시 그려진다
+  /// 바뀔 때마다 커지는 수 — 구매함이 바뀌면 다시 셀 곳(level · 도감)이 본다
+  int get version => store.revision;
+
+  /// 그리는 중(build)에 — 바뀌면 다시 그려진다 (context.watch).
+  /// 예전 InheritedWidget 때처럼 누를 때(콜백)에 불러도 된다 — 그때는 구독 없이 읽기만.
+  /// Provider 는 그리는 중이 아닐 때 watch 를 막는데(디버그 assert), 콜백에서 Marks.of 를 부르는 곳이 여럿이라서
+  /// (2026-12-08 컬렉션 필터 열기에서 걸림). 판단 기준은 provider 의 그 assert 와 같다
   static Marks of(BuildContext context) {
-    final m = context.dependOnInheritedWidgetOfExactType<Marks>();
-    assert(m != null, 'MarksHost 가 위에 없어요 (main.dart 의 MaterialApp.builder)');
-    return m!;
+    var building = true;
+    assert(() {
+      building =
+          context.owner!.debugBuilding ||
+          context.widget is LayoutBuilder ||
+          context.widget is SliverWithKeepAliveWidget;
+      return true;
+    }());
+    return Marks._(Provider.of<UserStore>(context, listen: building));
   }
 
-  /// 누를 때(콜백)에
-  static Marks read(BuildContext context) => context.getInheritedWidgetOfExactType<Marks>()!;
+  /// 누를 때(콜백)에 (context.read — 다시 그리지 않는다)
+  static Marks read(BuildContext context) => Marks._(context.read<UserStore>());
 
   /// 위에 MarksHost 가 없을 수도 있는 곳 (상세 열기 — 테스트는 MarksHost 없이 연다)
-  static Marks? maybeRead(BuildContext context) => context.getInheritedWidgetOfExactType<Marks>();
+  static Marks? maybeRead(BuildContext context) {
+    try {
+      return Marks._(Provider.of<UserStore>(context, listen: false));
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
 
   bool _live(String id) => switch (store.statusOf(id)) {
     CollectStatus.owned || CollectStatus.wanted => true,
@@ -134,7 +136,4 @@ class Marks extends InheritedWidget {
       onUndo: () => _restore(k, before),
     );
   }
-
-  @override
-  bool updateShouldNotify(Marks old) => version != old.version;
 }

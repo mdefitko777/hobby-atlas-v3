@@ -8,10 +8,12 @@
 // │ S-16 │ MarksHost · PaneHost  │ 좋아요 · 구매함 / 오른쪽 칸에 연 것 (앱 전체) │ P04 · P01 │
 // │ S-17 │ AccountScope          │ 로그인 · 동기화 · 친구 (앱 전체)            │ P01           │
 // │ S-18 │ NotifyScope           │ 알림함 · 안 읽은 수 · 알림 설정 (앱 전체)    │ P01           │
+// │ S-19 │ ChangeNotifierProvider │ 구매함을 json-server 에도 (설정, 처음에는 꺼짐) │ P01         │
 // │ S-20 │ FirstRunGate          │ 처음 설치: 데이터 받는 화면(W) → 앱 셸        │ P01           │
 // └────────────────────────────────────────────────────────────────────────────┘
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:provider/provider.dart';
 
 import 'data/catalog.dart';
 import 'data/user_store.dart';
@@ -24,6 +26,7 @@ import 'screens/s_app_shell.dart';
 import 'screens/w_first_run_screen.dart';
 import 'share/share_intake.dart';
 import 'sync/account.dart';
+import 'sync/purchase_server_sync.dart';
 import 'sync/supabase_backend.dart';
 import 'theme.dart';
 
@@ -44,6 +47,8 @@ Future<void> main() async {
   NotifyStore.instance.start(me: UserStore.instance, meLoaded: meLoaded).ignore();
   // 공유로 받기: 다른 앱의 "공유 → Hobby Atlas" (공유로 켜졌으면 그 사진 · 글을 앱 셸이 연다)
   ShareIntake.instance.start().ignore();
+  // 구매함을 json-server 에도 (설정에서 켰을 때만 — 처음에는 꺼짐)
+  PurchaseServerSync.instance.start(storeLoaded: meLoaded).ignore();
   runApp(const HobbyAtlasApp());
 }
 
@@ -70,12 +75,18 @@ class HobbyAtlasApp extends StatelessWidget {
       locale: L10n.locale,
       supportedLocales: L10n.supportedLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      // S-16 앱 전체 한 벌(setState 를 위로): 계정(AccountScope) · 알림(NotifyScope) · 좋아요 · 구매함(MarksHost) · 반반 화면 오른쪽 칸(PaneHost)
+      // S-16 앱 전체 한 벌: 계정(AccountScope) · 알림(NotifyScope) · 좋아요 · 구매함(MarksHost = Provider)
+      // · json-server 맞추기(Provider) · 반반 화면 오른쪽 칸(PaneHost)
       builder: (context, child) => AccountScope(
         account: Account.instance, // S-17
         child: NotifyScope(
           store: NotifyStore.instance, // S-18
-          child: MarksHost(child: PaneHost(child: child!)),
+          child: MarksHost(
+            child: ChangeNotifierProvider<PurchaseServerSync>.value(
+              value: PurchaseServerSync.instance, // S-19 json-server 맞추기 (설정)
+              child: PaneHost(child: child!),
+            ),
+          ),
         ),
       ),
       // 처음 설치(캐시 없음)면 셸 대신 받는 화면 (V). 새 데이터를 받으면 셸은 그대로 두고 탭 화면만 다시 불러온다

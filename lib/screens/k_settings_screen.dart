@@ -11,6 +11,8 @@
 // 작은 글씨(subtitle)는 상품 데이터(K-4)와 버전 줄에만 둔다 — 2026-11-22 주인. 다른 줄의 설명은 지웠고,
 // 알려야 할 상태(동기화 오류 · 받아 둔 패치)는 설명 줄이 아니라 그 줄 제목 · 오른쪽 끝으로 옮겼다.
 // │ K-4b │ ListTile → 고르는 시트              │ 미리 받기: 와이파이만 · 모바일 데이터도(기본) — 새 소식 사진 │ P07 · P10 │
+// │ K-5  │ SwitchListTile · ListTile × 3      │ json-server: 구매함을 서버에도 저장(기본 꺼짐) · 서버 주소(Form 검사) · 지금 맞추기 · 서버에 있는 기록(K-6) │ P01 · P09 │
+// │ K-5b │ SwitchListTile                     │ 다크패턴 예시 보기(기본 꺼짐, 기기에 남기지 않음) → 내 기록 시트 아래 나쁜 예 · 정직한 예 │ P05 │
 // │ K-7  │ ListTile → HelpScreen(쌓기)          │ 도움말: 도감 칸(늘 컬러 · ♡ · 리본 · 내 사진) · 색 · 데이터 출처 · 알림 · 업데이트 │ P10 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 앱 셸 ⚙ → 쌓기(push, 오른쪽에서). 알림 · 도움말 → 쌓기.
@@ -20,12 +22,15 @@
 // 로그인 → P 로그인 화면(쌓기). 로그아웃 → 확인 대화상자(덮기).
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../data/catalog.dart';
 import '../marks.dart';
 import '../detail_pane.dart';
 import '../l10n/l10n.dart';
+import '../logic/form_rules.dart';
 import '../sync/account.dart';
+import '../sync/purchase_server_sync.dart';
 import '../sync/sync_service.dart';
 import '../notifications/local_notifier.dart';
 import '../notifications/notify_store.dart';
@@ -33,6 +38,7 @@ import '../theme.dart';
 import '../update/update_ui.dart';
 import '../widgets.dart';
 import 'k_notify_settings.dart';
+import 'k_server_records.dart';
 import 'p_sign_in_screen.dart';
 
 void openSettings(BuildContext context) {
@@ -151,6 +157,111 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) showToast(context, tr('로그아웃했어요'));
   }
 
+  /// K-5 서버 주소 고치기 — Form 이 주소 모양을 먼저 검사한다 (lib/logic/form_rules.dart)
+  Future<void> _editServerUrl(PurchaseServerSync s) async {
+    final formKey = GlobalKey<FormState>();
+    final ctrl = TextEditingController(text: s.url);
+    final saved = await showGpSheet<String>(
+      context,
+      tall: true,
+      builder: (sheet) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(sheet).bottom + 16),
+        child: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeader(tr('서버 주소'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 12)),
+              TextFormField(
+                key: const Key('server-url-field'),
+                controller: ctrl,
+                autofocus: true,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(hintText: PurchaseServerSync.defaultUrl),
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (v) => serverUrlMessage(serverUrlProblem(v ?? '')),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                key: const Key('server-url-save'),
+                onPressed: () {
+                  if (formKey.currentState!.validate()) Navigator.pop(sheet, ctrl.text);
+                },
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                child: Text(tr('저장')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (saved != null) await s.setUrl(saved);
+  }
+
+  /// K-5 json-server — 켜면 구매함을 노트북 서버에도. 꺼져 있으면 서버에 닿지 않는다 (lib/sync/purchase_server_sync.dart)
+  Widget _serverPanel(PurchaseServerSync s) {
+    final busy = s.phase == PurchaseServerPhase.syncing;
+    final failed = s.phase == PurchaseServerPhase.error;
+    return SectionPanel(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader('json-server'),
+          SwitchListTile(
+            key: const Key('settings-json-server'),
+            secondary: const Icon(Icons.dns_outlined),
+            title: Text(tr('구매함을 서버에도 저장')),
+            value: s.enabled,
+            onChanged: (on) => s.setEnabled(on).ignore(), // STATE: json-server 켜기 → 아래 두 줄 · 맞추기
+          ),
+          if (s.enabled) ...[
+            ListTile(
+              key: const Key('settings-json-server-url'),
+              leading: const Icon(Icons.link),
+              title: Text(tr('서버 주소')),
+              trailing: Text(s.url, style: TextStyle(color: Gp.muted)),
+              onTap: () => _editServerUrl(s),
+            ),
+            ListTile(
+              key: const Key('settings-json-server-status'),
+              leading: Icon(failed ? Icons.error_outline : Icons.sync, color: failed ? Gp.danger : null),
+              title: Text(switch (s.phase) {
+                PurchaseServerPhase.idle => tr('아직 맞추지 않았어요'),
+                PurchaseServerPhase.syncing => tr('맞추는 중…'),
+                PurchaseServerPhase.done => trf('보냄 {sent} · 받음 {got}', {'sent': s.lastSent, 'got': s.lastReceived}),
+                PurchaseServerPhase.error =>
+                  s.errorStatus == null ? tr('서버에 닿지 않아요') : trf('서버가 {code}로 답했어요', {'code': s.errorStatus}),
+              }),
+              trailing: busy
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : TextButton(onPressed: () => s.syncNow().ignore(), child: Text(tr('지금 맞추기'))),
+            ),
+            ListTile(
+              key: const Key('settings-json-server-records'),
+              leading: const Icon(Icons.list_alt),
+              title: Text(tr('서버에 있는 기록')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openServerRecords(context, () => s.repository().fetchAll()),
+            ),
+          ],
+          ValueListenableBuilder(
+            valueListenable: darkPatternDemoOn,
+            builder: (_, on, _) => SwitchListTile(
+              key: const Key('settings-dark-pattern'),
+              secondary: const Icon(Icons.report_gmailerrorred_outlined),
+              title: Text(tr('다크패턴 예시 보기')),
+              value: on,
+              onChanged: (v) => darkPatternDemoOn.value = v, // STATE: 내 기록 시트 아래 예시 (저장 안 함)
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// K-0 계정 · 동기화
   Widget _accountPanel(Account a) {
     final sync = a.sync;
@@ -207,6 +318,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final cat = Catalog.instance;
     final account = AccountScope.of(context); // 로그인 · 동기화 상태가 바뀌면 다시 그림
+    // json-server 맞추기 상태가 바뀌면 다시 그림 (Provider). 위에 없으면(화면 테스트) 앱 전체 하나
+    final server = context.watch<PurchaseServerSync?>() ?? PurchaseServerSync.instance;
     return Scaffold(
       appBar: AppBar(title: Text(tr('설정'))),
       body: ListView(
@@ -246,6 +359,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
+          _serverPanel(server),
           SectionPanel(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: ListenableBuilder(
@@ -439,3 +553,13 @@ class HelpScreen extends StatelessWidget {
     );
   }
 }
+
+/// 서버 주소 칸의 틀린 까닭 → 보이는 글 (null = 통과)
+String? serverUrlMessage(ServerUrlProblem? p) => switch (p) {
+  null => null,
+  ServerUrlProblem.empty => tr('주소를 적어 주세요'),
+  ServerUrlProblem.scheme => tr('http:// 로 시작해야 해요'),
+  ServerUrlProblem.host => tr('컴퓨터 주소가 빠졌어요'),
+  ServerUrlProblem.port => tr('포트는 1–65535 사이예요'),
+  ServerUrlProblem.path => tr('주소와 포트까지만 적어 주세요'),
+};

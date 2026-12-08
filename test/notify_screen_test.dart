@@ -193,6 +193,7 @@ void main() {
       const Key('settings-channel-sync'),
       const Key('settings-json-server'),
       const Key('settings-tag-edge'),
+      const Key('settings-dark-pattern'),
     ];
     expect(
       find.byWidgetPredicate((w) => w is SwitchListTile && !others.contains(w.key)),

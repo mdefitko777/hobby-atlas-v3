@@ -23,6 +23,7 @@
 // 숫자 · 날짜 글자(lib/format.dart)도 같이 내보낸다.
 export 'format.dart';
 export 'widgets/buttons.dart';
+export 'widgets/dark_pattern_demo.dart';
 export 'widgets/feedback.dart';
 export 'widgets/guide_filter_sheet.dart';
 export 'widgets/header_collapse.dart';

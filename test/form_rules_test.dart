@@ -1,4 +1,4 @@
-// 내 구매가 칸 검사 규칙 (lib/logic/form_rules.dart) + 상세의 구매가 시트가 틀린 값을 막는지
+// 입력 칸 검사 규칙 (lib/logic/form_rules.dart) + 상세의 내 구매가 시트가 틀린 값을 막는지
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hobby_atlas/api.dart';
@@ -37,6 +37,30 @@ void main() {
       expect(purchasePriceProblem('-500'), PriceProblem.negative);
       expect(purchasePriceProblem('10000001'), PriceProblem.tooBig);
       expect(purchasePriceProblem('380000000'), PriceProblem.tooBig);
+    });
+  });
+
+  group('서버 주소 칸', () {
+    test('http(s) + 주소 + 포트는 통과, 끝 / 는 뗀다', () {
+      for (final ok in [
+        'http://localhost:3000',
+        'http://192.168.0.5:3000/',
+        'https://example.test',
+        'http://10.0.2.2:3000',
+      ]) {
+        expect(serverUrlProblem(ok), isNull, reason: ok);
+      }
+      expect(normalizeServerUrl(' http://localhost:3000/ '), 'http://localhost:3000');
+    });
+
+    test('빈 칸 · 다른 scheme · 주소 없음 · 포트 범위 · 경로는 막는다', () {
+      expect(serverUrlProblem(''), ServerUrlProblem.empty);
+      expect(serverUrlProblem('localhost:3000'), ServerUrlProblem.scheme);
+      expect(serverUrlProblem('ftp://localhost'), ServerUrlProblem.scheme);
+      expect(serverUrlProblem('http://'), ServerUrlProblem.host);
+      expect(serverUrlProblem('http://localhost:70000'), ServerUrlProblem.port);
+      expect(serverUrlProblem('http://localhost:3000/purchases'), ServerUrlProblem.path);
+      expect(serverUrlProblem('http://localhost:3000?x=1'), ServerUrlProblem.path);
     });
   });
 

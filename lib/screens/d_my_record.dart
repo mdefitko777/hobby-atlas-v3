@@ -268,6 +268,11 @@ class _MyRecordSheetState extends State<_MyRecordSheet> {
             ),
             const SizedBox(height: 14),
             GradientButton(key: const Key('paid-save'), label: tr('저장'), onPressed: _save),
+            // 수업용: 설정에서 켰을 때만 (lib/widgets/dark_pattern_demo.dart). 값은 저장하지 않는다
+            ValueListenableBuilder(
+              valueListenable: darkPatternDemoOn,
+              builder: (_, on, _) => on ? const DarkPatternDemo() : const SizedBox.shrink(),
+            ),
           ],
         ),
       ),
