@@ -14,6 +14,20 @@ mixin _MezastarLocal on ChangeNotifier {
   int mzStartPrice = mzDefaultPrice;
   int mzCapturePrice = mzDefaultPrice;
 
+  /// 친구와 같이 쓰는 도감(lib/sync/books_service.dart)과 마지막으로 맞춘 내용 — 책 id + 태그 id → 'owned' · 'liked'.
+  /// 기기에만 (계정 기기 기록에 넣지 않는다). 이것과 지금 표시가 다른 칸 = 아직 안 보낸 내 변경
+  String bookSyncedId = '';
+  final Map<String, String> bookSynced = {};
+
+  void setBookSynced(String bookId, Map<String, String> items) {
+    if (bookId == bookSyncedId && mapEquals(items, bookSynced)) return;
+    bookSyncedId = bookId;
+    bookSynced
+      ..clear()
+      ..addAll(items);
+    _changed();
+  }
+
   MzPlay? mzPlay(String id) => mzPlays.where((p) => p.id == id).firstOrNull;
 
   /// 같은 id 면 고치고, 없으면 시각 순서 자리에 넣는다 (새 판이 앞)
@@ -56,6 +70,11 @@ mixin _MezastarLocal on ChangeNotifier {
       ..clear()
       ..addAll(jList(local['mz_plays']).map(MzPlay.fromJson).nonNulls)
       ..sort((a, b) => b.at.compareTo(a.at));
+    final book = jMap(local['book_synced']);
+    bookSyncedId = jStr(book['id']);
+    bookSynced
+      ..clear()
+      ..addAll({for (final e in jMap(book['items']).entries) e.key: '${e.value}'});
     final prices = jMap(local['mz_prices']);
     mzStartPrice = prices['start'] is num ? jInt(prices['start']) : mzDefaultPrice;
     mzCapturePrice = prices['capture'] is num ? jInt(prices['capture']) : mzDefaultPrice;
@@ -64,6 +83,7 @@ mixin _MezastarLocal on ChangeNotifier {
   /// 비어 있거나 처음 값이면 적지 않는다 — 저장 파일 모양(골든)을 그대로 두려고
   Map<String, Object?> _mezastarJson() => {
     if (mzPlays.isNotEmpty) 'mz_plays': [for (final p in mzPlays) p.toJson()],
+    if (bookSyncedId.isNotEmpty) 'book_synced': {'id': bookSyncedId, 'items': bookSynced},
     if (mzStartPrice != mzDefaultPrice || mzCapturePrice != mzDefaultPrice)
       'mz_prices': {'start': mzStartPrice, 'capture': mzCapturePrice},
   };

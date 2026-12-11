@@ -15,7 +15,7 @@
 // │ M-1  │ Drawer (아바타 · 홈 가장자리 밀기)    │ 서랍 열기 · 닫기(밖 누르기 · X)          │ P03 · P07     │
 // │ M-2  │ 위 고정 띠: 배경 사진 위 색 고리 아바타 · 이름 · Lv · › │ 내 프로필 요약 → 내 정보 (배경 = 내 정보와 같은 사진, 없으면 옅은 그라데이션) │ P04 │
 // │ M-3  │ 가운데 띠: 줄 목록 (아이콘 + 이름, 좋아요 · 구매함 · 예약은 줄 끝에 수) │ 좋아요 · 구매함 · 예약 → 컬렉션 탭 그 목록(수 = 그 목록의 내 것의 수) / 친구 · 공유 카드 (줄 목록만 움직인다) │ P06 · P07 │
-// │ M-3b │ 친구 줄 끝 빨간 숫자 · 파란 점         │ 받은 친구 요청 수 · 지난번에 본 뒤 새 사진 │ P01           │
+// │ M-3b │ 친구 줄 끝 빨간 숫자 · 파란 점         │ 받은 친구 요청 + 같이 쓰는 도감 새 소식 · 지난번에 본 뒤 새 사진 │ P01 │
 // │ M-4  │ GpSearchBar (카메라 없는 모드)        │ 친구 검색 (친구 화면)                    │ P07 · P04     │
 // │ M-5  │ SuggestionsPanel (U-7) · 요청 줄      │ 알 수도 있는 친구(함께 아는 친구 n명) · 친구 요청 │ P07 · P05 │
 // │ M-6  │ 접히는 그룹 (탭 줄 없음)              │ 친구                                   │ P06           │
@@ -50,6 +50,7 @@ import 'i_profile_screen.dart' show openFriend;
 import 'k_settings_screen.dart' show openSettings;
 import 'p_sign_in_screen.dart';
 import 'q_friend_sheets.dart';
+import 'u_books.dart';
 import 'u_social.dart';
 import 'v_share_sheet.dart' show openCollectionShare;
 import '../level.dart';
@@ -256,7 +257,7 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
   /// 줄 끝 수 = 내 것의 수, 친구 줄만 받은 요청 수 · 새 사진 점 (M-3b)
   Widget _rows(Account account) {
     final marks = Marks.of(context); // 좋아요 · 구매함을 적으면 수가 따라간다
-    final incoming = account.incomingCount;
+    final incoming = account.friendsBadge; // 받은 친구 요청 + 같이 쓰는 도감 새 소식
     final seen = account.store.social.friendsSeenAt;
     final freshPhotos = account.signedIn && account.friends.friends.any((f) => _newPhotos(account, f.handle, seen) > 0);
     Icon plain(IconData i) => Icon(i, size: Gp.iL, color: Gp.ink);
@@ -451,6 +452,7 @@ class _FriendsPageState extends State<FriendsPage> {
         })
         .catchError((Object _) {});
     a.friends.loadSuggestions().ignore(); // M-5
+    a.books.refresh().ignore(); // UB-1
   }
 
   @override
@@ -486,6 +488,7 @@ class _FriendsPageState extends State<FriendsPage> {
                 _search(),
                 if (_query.isEmpty) const SuggestionsPanel(), // M-5
                 _newFriends(account),
+                const BooksPanel(), // UB-1 같이 쓰는 도감 (빨간 점 → 설명 카드)
               ],
               _lists(friends, signedIn, account),
               if (signedIn && UserStore.instance.specialFriends.isNotEmpty)

@@ -50,6 +50,7 @@ import 'm_friends_drawer.dart' show openFriends;
 import 'p_sign_in_screen.dart';
 import 'q_friend_sheets.dart';
 import 't_photo_screen.dart';
+import 'u_books.dart' show BookInviteRow;
 import 'u_social.dart';
 import 'v_share_sheet.dart' show openCollectionShare;
 
@@ -475,7 +476,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icon(Icons.people_outline, size: Gp.iL, color: Gp.ink),
             label: tr('친구'),
             value: account.friends.unavailable ? '' : '${account.friends.friends.length}',
-            badge: account.incomingCount,
+            badge: account.friendsBadge,
             extra: [
               IconButton(
                 tooltip: tr('아이디로 친구 추가'),
@@ -608,6 +609,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
         ),
         _PhotoPreview(tiles: [for (final ph in photos.take(4)) FriendPhotoTile(ph)]),
+        if (real) ...[const _Gap(), BookInviteRow(handle: m.handle, name: m.name)], // UB-3 메자스타 도감 같이 쓰기
         if (real)
           Padding(
             // I-12 P05

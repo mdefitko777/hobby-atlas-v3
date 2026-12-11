@@ -400,8 +400,8 @@ class _AppShellState extends State<AppShell> {
       icon: ListenableBuilder(
         listenable: _notify,
         builder: (context, _) {
-          // 안 읽은 알림 + 받은 친구 요청
-          final unread = _notify.unreadCount(_myChannels) + account.incomingCount;
+          // 안 읽은 알림 + 받은 친구 요청 · 같이 쓰는 도감 새 소식
+          final unread = _notify.unreadCount(_myChannels) + account.friendsBadge;
           prefetchNoticeImages(context, _notify, _myChannels); // 🔔 를 누르면 위쪽 알림 사진이 바로 보이게
           return Badge(
             isLabelVisible: unread > 0,
