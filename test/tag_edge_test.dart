@@ -63,6 +63,53 @@ void main() {
     expect(again.tagEdgeY, closeTo(store.tagEdgeY, 1e-9));
   });
 
+  testWidgets('손잡이: 왼쪽으로 끌어 놓으면 왼쪽 끝에 붙고 (저장) · 판도 왼쪽에서 · 다시 끌면 오른쪽으로', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = UserStore.memory();
+    await tester.pumpWidget(_app(store, const TagEdge(enabled: true, child: Scaffold(body: Text('shell')))));
+    final handle = find.byKey(const Key('tag-edge-handle'));
+    expect(tester.getTopLeft(handle).dx, greaterThan(300));
+
+    // 천천히 끌어 화면 가운데를 넘긴다 → 왼쪽
+    await tester.timedDrag(handle, const Offset(-300, 40), const Duration(milliseconds: 900));
+    await _settle(tester);
+    expect(store.tagEdgeLeft, isTrue);
+    expect(tester.getTopLeft(handle).dx, 0);
+    expect((store.toJson()['local_state']! as Map)['tag_edge'], containsPair('left', true));
+    final again = UserStore.memory()..debugLoadJson(store.toJson());
+    expect(again.tagEdgeLeft, isTrue);
+
+    await tester.tap(handle);
+    await _settle(tester);
+    expect(tester.getTopLeft(find.byType(TagGameCards)).dx, lessThan(100), reason: '판이 왼쪽에서 나온다');
+    await tester.tap(find.byIcon(Icons.close));
+    await _settle(tester);
+
+    // 조금만 옮기면 제자리 (쪽은 그대로)
+    await tester.timedDrag(handle, const Offset(60, 0), const Duration(milliseconds: 900));
+    await _settle(tester);
+    expect(store.tagEdgeLeft, isTrue);
+
+    await tester.timedDrag(handle, const Offset(300, 0), const Duration(milliseconds: 900));
+    await _settle(tester);
+    expect(store.tagEdgeLeft, isFalse);
+    expect(tester.getTopLeft(handle).dx, greaterThan(300));
+  });
+
+  testWidgets('손잡이: 안쪽으로 빠르게 밀면 판이 열린다 (옮기지 않음)', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = UserStore.memory();
+    await tester.pumpWidget(_app(store, const TagEdge(enabled: true, child: Scaffold(body: Text('shell')))));
+    await tester.fling(find.byKey(const Key('tag-edge-handle')), const Offset(-60, 0), 1500);
+    await _settle(tester);
+    expect(find.byType(TagGameCards), findsOneWidget);
+    expect(store.tagEdgeLeft, isFalse);
+  });
+
   testWidgets('처음 한 번 묻기: 포켓몬 채널이면 묻고, 두기 → 켜짐 · 다시 묻지 않음', (tester) async {
     final store = UserStore.memory();
     expect(store.myChannels, contains('pokemon'));
