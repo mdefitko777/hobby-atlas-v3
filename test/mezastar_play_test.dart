@@ -18,6 +18,7 @@ import 'package:hobby_atlas/screens/r_battle_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_tools.dart';
 import 'package:hobby_atlas/screens/r_play_log_screen.dart';
 import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
+import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter, pokemonGen;
 import 'package:hobby_atlas/screens/r_qr_wallet.dart';
 import 'package:hobby_atlas/screens/t_photo_screen.dart' show photoPicker;
 import 'package:hobby_atlas/theme.dart';
@@ -463,20 +464,40 @@ void main() {
       expect(find.byType(HpRing), findsWidgets);
       expect(find.byKey(const Key('battle-support')), findsOneWidget);
 
-      // 저장 → 한 판 기록에 자동으로 · 칸을 누르면 순서 번호
+      expect(find.byKey(const Key('battle-why')), findsOneWidget);
+
+      // 저장 → 한 판 기록에 자동으로
       await tester.tap(find.byKey(const Key('battle-save')));
       await _settle(tester);
       expect(store.mzPlays, hasLength(1));
       expect(store.mzPlays.single.foes, ['mz-intl:1-1-002']);
-      await tester.tap(find.byKey(const ValueKey('battle-foe-0')));
+      // 상대 하나 더 → 숫자로 상대가 치는 순서 (둘째 칸을 1번으로)
+      await tester.tap(find.byKey(const ValueKey('battle-foe-1')));
       await _settle(tester);
-      expect(find.byKey(const ValueKey('battle-foe-order-0')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-003')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-foe-order-1')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-foe-order-1-1')).last);
+      await _settle(tester);
+      expect(store.mzBattle['order'], [1, 0]);
       // 다시 저장해도 같은 판을 고친다
-      await tester.tap(find.byKey(const Key('battle-edit')));
-      await _settle(tester);
       await tester.tap(find.byKey(const Key('battle-save')));
       await _settle(tester);
       expect(store.mzPlays, hasLength(1));
+      expect(store.mzPlays.single.foes, hasLength(2));
+
+      // 나온 룰렛 → 남은 턴 다시 짜기 · 지우기
+      final roulette = find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('battle-roulette-1-'),
+      );
+      expect(roulette, findsWidgets);
+      await tester.tap(roulette.last);
+      await _settle(tester);
+      expect(find.byKey(const Key('battle-roulette-clear')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('battle-roulette-clear')));
+      await _settle(tester);
+      expect(find.byKey(const Key('battle-roulette-clear')), findsNothing);
 
       // 계산 줄
       await tester.tap(find.byKey(const ValueKey('battle-team-0')));
@@ -486,8 +507,36 @@ void main() {
       // 뒤로 갔다 다시 열어도 상대 · 저장 상태 그대로
       await _pump(tester, const SizedBox(), store);
       await _pump(tester, const BattleScreen(), store);
-      expect(find.byKey(const Key('battle-edit')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-foe-order-1')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-team-0')), findsOneWidget);
+    });
+
+    test('필터 세대 · 탄: 도감 번호 → 세대 · JSON 으로 남겼다 되살림', () {
+      expect(
+        [pokemonGen(25), pokemonGen(150), pokemonGen(152), pokemonGen(888), pokemonGen(1000), pokemonGen(0)],
+        [1, 1, 2, 8, 9, 0],
+      );
+      final f = TagFilter(gens: {1}, sets: {'mz-intl:stardust-1'});
+      final back = TagFilter.fromJson(jsonDecode(jsonEncode(f.toJson())));
+      expect(back.gens, {1});
+      expect(back.sets, {'mz-intl:stardust-1'});
+      expect(back.count, 2);
+    });
+
+    test('룰렛을 넣으면 그 턴까지는 그대로 · 큰 칸이면 피해가 커진다', () {
+      final foes = [
+        _f('f1', ['Fire'], hp: 900),
+      ];
+      final team = [
+        _f('a', ['Water'], move: 'Water'),
+        _f('b', ['Grass'], move: 'Grass'),
+        _f('c', ['Normal']),
+      ];
+      final s = MzSetup(foes: foes);
+      final base = bestForTeam(team, s)!;
+      final hi = bestForTeam(team, s, fixed: base.order.take(1).toList(), roulette: {0: 70})!;
+      expect(hi.order.first, base.order.first);
+      expect(hi.turns.first.ours!.damage.first, greaterThan(base.turns.first.ours!.damage.first));
     });
 
     test('같은 포켓몬 최대: 1 이면 셋 다 다른 포켓몬 · 2 면 같은 태그 두 장까지', () {

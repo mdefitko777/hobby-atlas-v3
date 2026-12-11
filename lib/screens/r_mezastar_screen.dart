@@ -161,23 +161,68 @@ enum TagMarkFilter {
   };
 }
 
-/// 도감 안 필터 (저장하지 않음)
+/// 포켓몬 세대 (전국 도감 번호) — 0 = 모름
+int pokemonGen(int dex) {
+  const ends = [151, 251, 386, 493, 649, 721, 809, 905];
+  if (dex <= 0) return 0;
+  for (final (i, e) in ends.indexed) {
+    if (dex <= e) return i + 1;
+  }
+  return 9;
+}
+
+/// 도감 안 필터 (도감은 저장하지 않음 · 배틀 추천은 기기에 남김). 탄 · 세대는 배틀 추천 · 태그 고르기만
+/// (2026-12-12 주인: 아직 한국에 안 나온 세대를 쓰지 않게)
 class TagFilter {
-  TagFilter({Set<String>? rarities, Set<String>? types, this.mark = TagMarkFilter.any})
-    : rarities = rarities ?? {},
-      types = types ?? {};
+  TagFilter({
+    Set<String>? rarities,
+    Set<String>? types,
+    this.mark = TagMarkFilter.any,
+    Set<String>? sets,
+    Set<int>? gens,
+  }) : rarities = rarities ?? {},
+       types = types ?? {},
+       sets = sets ?? {},
+       gens = gens ?? {};
   final Set<String> rarities;
   final Set<String> types;
   TagMarkFilter mark;
 
-  int get count => rarities.length + types.length + (mark == TagMarkFilter.any ? 0 : 1);
+  /// 탄 id (mz-intl:stardust-1) · 포켓몬 세대 1–9
+  final Set<String> sets;
+  final Set<int> gens;
 
-  TagFilter copy() => TagFilter(rarities: {...rarities}, types: {...types}, mark: mark);
+  int get count => rarities.length + types.length + sets.length + gens.length + (mark == TagMarkFilter.any ? 0 : 1);
+
+  TagFilter copy() =>
+      TagFilter(rarities: {...rarities}, types: {...types}, mark: mark, sets: {...sets}, gens: {...gens});
 
   bool hit(TagCard c, CollectStatus s) =>
       mark.hit(s) &&
       (rarities.isEmpty || rarities.contains(c.rarity)) &&
-      (types.isEmpty || c.types.any(types.contains));
+      (types.isEmpty || c.types.any(types.contains)) &&
+      (sets.isEmpty || c.setIds.any(sets.contains)) &&
+      (gens.isEmpty || gens.contains(pokemonGen(c.dex)));
+
+  Map<String, Object?> toJson() => {
+    if (rarities.isNotEmpty) 'rarities': [...rarities],
+    if (types.isNotEmpty) 'types': [...types],
+    if (mark != TagMarkFilter.any) 'mark': mark.name,
+    if (sets.isNotEmpty) 'sets': [...sets],
+    if (gens.isNotEmpty) 'gens': [...gens],
+  };
+
+  static TagFilter fromJson(Object? raw) {
+    final m = raw is Map ? raw : const {};
+    Set<String> strs(Object? v) => {if (v is List) ...v.whereType<String>()};
+    return TagFilter(
+      rarities: strs(m['rarities']),
+      types: strs(m['types']),
+      mark: TagMarkFilter.values.where((v) => v.name == m['mark']).firstOrNull ?? TagMarkFilter.any,
+      sets: strs(m['sets']),
+      gens: {if (m['gens'] is List) ...(m['gens'] as List).whereType<int>()},
+    );
+  }
 }
 
 Future<TagFilter?> showTagFilter(
@@ -185,17 +230,29 @@ Future<TagFilter?> showTagFilter(
   required List<TagCard> cards,
   required CollectStatus Function(String id) status,
   required TagFilter initial,
+  List<TagSet> sets = const [],
+  bool gens = false,
 }) => showGpSheet<TagFilter>(
   context,
   heightFactor: gpSheetHeight,
-  builder: (_) => _TagFilterSheet(cards: cards, status: status, initial: initial),
+  builder: (_) => _TagFilterSheet(cards: cards, status: status, initial: initial, sets: sets, gens: gens),
 );
 
 class _TagFilterSheet extends StatefulWidget {
-  const _TagFilterSheet({required this.cards, required this.status, required this.initial});
+  const _TagFilterSheet({
+    required this.cards,
+    required this.status,
+    required this.initial,
+    this.sets = const [],
+    this.gens = false,
+  });
   final List<TagCard> cards;
   final CollectStatus Function(String id) status;
   final TagFilter initial;
+
+  /// 탄 칸 (비면 안 보임) · 세대 칸을 보일까
+  final List<TagSet> sets;
+  final bool gens;
 
   @override
   State<_TagFilterSheet> createState() => _TagFilterSheetState();
@@ -216,6 +273,16 @@ class _TagFilterSheetState extends State<_TagFilterSheet> {
       for (final t in typeLabels.keys)
         if (widget.cards.any((c) => c.types.contains(t))) t,
     ];
+    final sets = [
+      for (final t in widget.sets)
+        if (widget.cards.any((c) => c.setIds.contains(t.id))) t,
+    ];
+    final gens = !widget.gens
+        ? const <int>[]
+        : ({
+            for (final c in widget.cards)
+              if (pokemonGen(c.dex) > 0) pokemonGen(c.dex),
+          }.toList()..sort());
     final hits = _hits(_draft);
     Widget title(String s) => Padding(
       padding: const EdgeInsets.fromLTRB(2, 16, 0, 8),
@@ -233,6 +300,8 @@ class _TagFilterSheetState extends State<_TagFilterSheet> {
         _draft
           ..rarities.clear()
           ..types.clear()
+          ..sets.clear()
+          ..gens.clear()
           ..mark = TagMarkFilter.any;
       }),
       children: [
@@ -242,6 +311,29 @@ class _TagFilterSheetState extends State<_TagFilterSheet> {
           child: (v) => MineStateLabel(v.mine), // 상품 필터와 같은 줄
           onPick: (v) => setState(() => _draft.mark = v),
         ),
+        if (sets.isNotEmpty) ...[
+          title(tr('탄')),
+          _SquareChecks(
+            values: [for (final t in sets) t.id],
+            label: (id) => sets.firstWhere((t) => t.id == id).name,
+            selected: _draft.sets,
+            count: (id) => widget.cards.where((c) => c.setIds.contains(id)).length,
+            onToggle: (id) => _toggle(_draft.sets, id),
+          ),
+        ],
+        if (gens.isNotEmpty) ...[
+          title(tr('세대')),
+          _SquareChecks(
+            values: [for (final g in gens) '$g'],
+            label: (g) => trf('{n}세대', {'n': g}),
+            selected: {for (final g in _draft.gens) '$g'},
+            count: (g) => widget.cards.where((c) => pokemonGen(c.dex) == int.parse(g)).length,
+            onToggle: (g) => setState(() {
+              final n = int.parse(g);
+              _draft.gens.contains(n) ? _draft.gens.remove(n) : _draft.gens.add(n);
+            }),
+          ),
+        ],
         title(tr('등급')),
         _SquareChecks(
           values: rarities,

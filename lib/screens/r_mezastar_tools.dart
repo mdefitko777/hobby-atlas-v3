@@ -244,13 +244,19 @@ class MzToolRow extends StatelessWidget {
 // ── R-13a 태그 고르기 ─────────────────────────────────────────────────────────────
 
 /// 태그 하나 고르기 → 고른 칸 (취소면 null). [pool] 순서대로 (최신 탄 먼저)
-Future<TagCard?> pickMzTag(BuildContext context, List<TagCard> pool, {required String title}) =>
-    showGpSheet<TagCard>(context, tall: true, keyboard: true, builder: (sheet) => _TagPicker(pool, title));
+/// [sets] = 필터의 탄 칸 (한국 도감의 탄)
+Future<TagCard?> pickMzTag(
+  BuildContext context,
+  List<TagCard> pool, {
+  required String title,
+  List<TagSet> sets = const [],
+}) => showGpSheet<TagCard>(context, tall: true, keyboard: true, builder: (sheet) => _TagPicker(pool, title, sets));
 
 class _TagPicker extends StatefulWidget {
-  const _TagPicker(this.pool, this.title);
+  const _TagPicker(this.pool, this.title, this.sets);
   final List<TagCard> pool;
   final String title;
+  final List<TagSet> sets;
 
   @override
   State<_TagPicker> createState() => _TagPickerState();
@@ -305,6 +311,8 @@ class _TagPickerState extends State<_TagPicker> {
                       cards: widget.pool,
                       status: store.tagStatus,
                       initial: _filter,
+                      sets: widget.sets,
+                      gens: true,
                     );
                     if (f != null && mounted) setState(() => _filter = f); // STATE: 필터 → 칸 거르기
                   },

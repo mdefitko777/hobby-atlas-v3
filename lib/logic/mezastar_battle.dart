@@ -153,6 +153,13 @@ class MzFighter {
 
   /// 룰렛 가장 큰 칸 (상세 화면)
   int get rouletteMax => wheel.isNotEmpty ? wheel.reduce(math.max) : (grade >= 5 ? 35 : 20);
+
+  /// 룰렛 칸들 (작은 → 큰) — 판 중에 실제로 나온 칸을 고르는 데 쓴다. 없으면 등급으로 어림
+  List<int> get wheelValues {
+    final w = {...wheel}.toList()..sort();
+    if (w.isNotEmpty) return w;
+    return grade >= 5 ? const [10, 20, 35] : const [5, 10, 20];
+  }
 }
 
 /// 피해 크기 맞춤 (보통 태그끼리 한 번에 HP 의 3분의 1쯤이 되게)
@@ -211,19 +218,28 @@ double _defStat(MzFighter f, MzMove m) {
   return math.max(v, 20);
 }
 
-/// [att] 가 [move] 로 [def] 를 칠 때. [statBoost] = 메가 뒤 +15, [offBoost] = 다이맥스 +100, [boost] = Z기술 1.2
-MzStrike strike(MzFighter att, MzMove move, MzFighter def, {int statBoost = 0, int offBoost = 0, double boost = 1}) {
+/// [att] 가 [move] 로 [def] 를 칠 때. [statBoost] = 메가 뒤 +15, [offBoost] = 다이맥스 +100, [boost] = Z기술 1.2,
+/// [roulette] = 판에서 실제로 나온 룰렛 칸 (없으면 가운데 칸으로 어림)
+MzStrike strike(
+  MzFighter att,
+  MzMove move,
+  MzFighter def, {
+  int statBoost = 0,
+  int offBoost = 0,
+  double boost = 1,
+  int? roulette,
+}) {
   final off = _offStat(att, move) + statBoost + offBoost;
-  final roulette = offBoost > 0 ? math.max(att.roulette, 35) : att.roulette; // 다이맥스 룰렛은 최대 70 → 가운데쯤
+  final r = roulette ?? (offBoost > 0 ? math.max(att.roulette, 35) : att.roulette); // 다이맥스 룰렛은 최대 70 → 가운데쯤
   final ds = _defStat(def, move);
   final t = typeMult(move.type, def.types);
   final stab = att.types.contains(move.type) ? mzStab : 1.0;
   final ar = move.ar <= 0 ? 100.0 : move.ar;
-  final dmg = mzDamageScale * (off + roulette) / ds * t * stab * (ar / 100) * boost;
+  final dmg = mzDamageScale * (off + r) / ds * t * stab * (ar / 100) * boost;
   return MzStrike(
     move: move,
     off: off,
-    roulette: roulette,
+    roulette: r,
     defStat: ds,
     type: t,
     stab: stab,
@@ -295,8 +311,14 @@ class MzPlan {
     required this.score,
     required this.foeLeft,
     required this.teamLeft,
+    this.order = const [],
+    this.gimmickTurn = const {},
   });
   final List<MzFighter> team;
+
+  /// 턴마다 친 팀 칸 · 기믹을 켠 턴 (룰렛을 넣고 다시 짤 때 앞 턴을 그대로 두려고)
+  final List<int> order;
+  final Map<int, int> gimmickTurn;
   final List<MzTurn> turns;
   final double score;
 
@@ -307,8 +329,15 @@ class MzPlan {
   int get oursDown => teamLeft.where((l) => l <= 0).length;
 }
 
-/// 한 판을 [order](턴마다 칠 팀 칸, -1 = 쉼) · [gimmickTurn](팀 칸 → 기믹을 켤 턴) 대로 돌린다
-MzPlan simulate(List<MzFighter> team, MzSetup s, List<int> order, Map<int, int> gimmickTurn) {
+/// 한 판을 [order](턴마다 칠 팀 칸, -1 = 쉼) · [gimmickTurn](팀 칸 → 기믹을 켤 턴) 대로 돌린다.
+/// [roulette] = 턴(0부터) → 그 턴에 실제로 나온 룰렛 칸
+MzPlan simulate(
+  List<MzFighter> team,
+  MzSetup s,
+  List<int> order,
+  Map<int, int> gimmickTurn, {
+  Map<int, int> roulette = const {},
+}) {
   final foes = s.foes;
   final foeHp = [for (final f in foes) f.hp.toDouble()];
   final ourHp = [for (final f in team) f.hp.toDouble()];
@@ -368,7 +397,15 @@ MzPlan simulate(List<MzFighter> team, MzSetup s, List<int> order, Map<int, int> 
           dmg.add(0);
           continue;
         }
-        final d = strike(f, move, foes[i], statBoost: statBoost[mine], offBoost: offBoost, boost: boost).damage;
+        final d = strike(
+          f,
+          move,
+          foes[i],
+          statBoost: statBoost[mine],
+          offBoost: offBoost,
+          boost: boost,
+          roulette: roulette[t],
+        ).damage;
         final real = math.min(d, foeHp[i]);
         dealt += real / foes[i].hp;
         foeHp[i] -= real;
@@ -424,7 +461,15 @@ MzPlan simulate(List<MzFighter> team, MzSetup s, List<int> order, Map<int, int> 
       if (teamLeft[i] > 0) score += f.grade >= 6 ? 40 : (f.grade == 5 ? 25 : 0);
     }
   }
-  return MzPlan(team: team, turns: turns, score: score, foeLeft: foeLeft, teamLeft: teamLeft);
+  return MzPlan(
+    team: team,
+    turns: turns,
+    score: score,
+    foeLeft: foeLeft,
+    teamLeft: teamLeft,
+    order: order,
+    gimmickTurn: gimmickTurn,
+  );
 }
 
 /// 피로 규칙을 지키는 순서 전부 (바로 앞 턴에 친 태그는 못 친다). 칠 태그가 없으면 -1(쉼)
@@ -473,38 +518,7 @@ List<MzPlan> bestPlans(List<MzFighter> mine, MzSetup s, {int candidates = 14, in
   void tryTeam(List<MzFighter> team) {
     final key = ([for (final f in team) f.id]..sort()).join('|');
     if (!seen.add(key)) return;
-    final orders = attackOrders(team.length, s.turns);
-    MzPlan? best;
-    for (final order in orders) {
-      // 기믹이 있는 칸마다 켤 턴 (그 칸이 치는 턴 중 하나, 또는 안 씀) — 종류마다 한 판 한 번
-      final gimmicky = [
-        for (var i = 0; i < team.length; i++)
-          if (team[i].gimmick != MzGimmick.none && team[i].gimmick != MzGimmick.other) i,
-      ];
-      final choices = <Map<int, int>>[{}];
-      for (final i in gimmicky) {
-        final mineTurns = [
-          for (var t = 0; t < order.length; t++)
-            if (order[t] == i) t,
-        ];
-        final next = <Map<int, int>>[];
-        for (final c in choices) {
-          next.add(c);
-          for (final t in mineTurns) {
-            final kindUsed = c.entries.any((e) => team[e.key].gimmick == team[i].gimmick);
-            if (!kindUsed) next.add({...c, i: t});
-          }
-        }
-        choices
-          ..clear()
-          ..addAll(next);
-      }
-      for (final g in choices) {
-        final p = simulate(team, s, order, g);
-        if (best == null || p.score > best.score) best = p;
-      }
-    }
-    if (best != null) plans.add(best);
+    if (bestForTeam(team, s) case final p?) plans.add(p);
   }
 
   bool fits(List<MzFighter> team) {
@@ -531,6 +545,57 @@ List<MzPlan> bestPlans(List<MzFighter> mine, MzSetup s, {int candidates = 14, in
   }
   plans.sort((a, b) => b.score.compareTo(a.score));
   return plans.take(limit).toList();
+}
+
+/// 팀 하나로 가장 좋은 계획 — 순서(피로 규칙) · 기믹 켤 턴을 다 해 본다.
+/// 판 중에 룰렛을 넣으면: [fixed] = 이미 친 턴들의 순서, [fixedGimmick] = 그 턴들에 기믹을 켠 팀 칸 (턴 → 칸),
+/// [roulette] = 턴 → 나온 룰렛 칸. 앞 턴은 그대로 두고 남은 턴만 다시 고른다
+MzPlan? bestForTeam(
+  List<MzFighter> team,
+  MzSetup s, {
+  List<int> fixed = const [],
+  Map<int, int> fixedGimmick = const {},
+  Map<int, int> roulette = const {},
+}) {
+  MzPlan? best;
+  for (final order in attackOrders(team.length, s.turns)) {
+    if (fixed.indexed.any((e) => order[e.$1] != e.$2)) continue;
+    // 기믹이 있는 칸마다 켤 턴 (그 칸이 치는 턴 중 하나, 또는 안 씀) — 종류마다 한 판 한 번
+    final gimmicky = [
+      for (var i = 0; i < team.length; i++)
+        if (team[i].gimmick != MzGimmick.none && team[i].gimmick != MzGimmick.other) i,
+    ];
+    final choices = <Map<int, int>>[{}];
+    for (final i in gimmicky) {
+      final mineTurns = [
+        for (var t = 0; t < order.length; t++)
+          if (order[t] == i) t,
+      ];
+      final next = <Map<int, int>>[];
+      for (final c in choices) {
+        next.add(c);
+        for (final t in mineTurns) {
+          final kindUsed = c.entries.any((e) => team[e.key].gimmick == team[i].gimmick);
+          if (!kindUsed) next.add({...c, i: t});
+        }
+      }
+      choices
+        ..clear()
+        ..addAll(next);
+    }
+    for (final g in choices) {
+      // 이미 친 턴의 기믹은 실제 판과 같아야 한다
+      var same = true;
+      for (var t = 0; t < fixed.length && same; t++) {
+        final used = g.entries.where((e) => e.value == t).map((e) => e.key).firstOrNull;
+        same = used == fixedGimmick[t];
+      }
+      if (!same) continue;
+      final p = simulate(team, s, order, g, roulette: roulette);
+      if (best == null || p.score > best.score) best = p;
+    }
+  }
+  return best;
 }
 
 /// 서포트 포켓몬 하나 (티켓)
