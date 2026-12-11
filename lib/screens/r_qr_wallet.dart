@@ -1,0 +1,257 @@
+// 화면 R-QR: 메자스타 QR 지갑 — 기계 앞에서 매번 찍는 내 트레이너 ID QR · 서포트 포켓몬 티켓 QR 을 넣어 두고 크게 보여 준다.
+//
+// ┌──────── 디자인 가이드 대응표: R-QR QR 지갑 ───────────────────────────────────────┐
+// │ 번호  │ Flutter 위젯명                    │ 비즈니스 명칭(한글)                       │ 원칙(P번호) │
+// │ QR-1  │ _QrCard (트레이너 ID)              │ 내 트레이너 ID QR: 넣기 · 바꾸기 · 지우기 (이 기기에만) │ P07 · P05 │
+// │ QR-2  │ ThumbRow (서포트 티켓 줄)           │ 지금 서포트 포켓몬 티켓: 공식 그림 · 기술 · n탄 · QR 넣음 표시 │ P06 · P07 │
+// │ QR-3  │ addQrPhoto (카메라 · 갤러리 → 틀)    │ 사진에서 QR 을 찾아 자동으로 자르고, 못 찾으면 손으로 틀 │ P07 · P09 │
+// │ QR-4  │ QrFullScreen (흰 바탕)             │ QR 크게 보기 — 기계에 갖다 대기             │ P02 · P08   │
+// └──────────────────────────────────────────────────────────────────────────────────┘
+// 사진 · 틀은 이 기기 파일(mezastar_qr.json)에만 — 계정 · 다른 기기로 가지 않는다 (트레이너 ID 는 내 계정 열쇠).
+// 공유 사이트의 티켓 QR 그림은 넣지 않는다 — 내가 가진 티켓을 직접 찍는다.
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
+
+import '../data/mezastar_qr.dart';
+import '../data/qr_finder.dart';
+import '../data/tag_atlas.dart';
+import '../l10n/l10n.dart';
+import '../logic/photo_crop.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'e_photo_crop_screen.dart' show pickPhotoCrop;
+import 'r_mezastar_screen.dart' show typeIcon;
+import 'r_mezastar_tools.dart';
+import 't_photo_screen.dart' show PhotoChoice, askPhotoSource, photoPicker;
+
+/// 사진 속 QR 찾기 — 테스트는 바꿔 끼운다
+QrFinder qrFinder = findQrBox;
+
+class QrWalletScreen extends StatefulWidget {
+  const QrWalletScreen({super.key});
+
+  @override
+  State<QrWalletScreen> createState() => _QrWalletScreenState();
+}
+
+class _QrWalletScreenState extends State<QrWalletScreen> {
+  late final Future<MzData> _data = loadMzData();
+
+  @override
+  void initState() {
+    super.initState();
+    MzQrStore.instance.load();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: BarTitle(tr('QR 지갑'))),
+    body: ListenableBuilder(
+      listenable: MzQrStore.instance,
+      builder: (context, _) {
+        final qr = MzQrStore.instance;
+        return FutureBuilder<MzData>(
+          future: _data,
+          builder: (context, snap) {
+            final supports = snap.data?.supports ?? const <TagCard>[];
+            return ListView(
+              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 32),
+              children: [
+                SectionHeader(tr('내 트레이너 ID')),
+                _QrCard(
+                  entry: qr[mzAccountQr],
+                  onAdd: () => addQrPhoto(context, mzAccountQr),
+                  onOpen: () => openQrFull(context, mzAccountQr, tr('내 트레이너 ID')),
+                  onRemove: () => _remove(mzAccountQr),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Gp.gutter, 6, Gp.gutter, 0),
+                  child: Text(
+                    tr('QR 사진은 이 휴대폰에만 저장돼요'),
+                    style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+                  ),
+                ),
+                SectionHeader(tr('서포트 포켓몬 티켓')),
+                if (snap.connectionState != ConnectionState.done)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(child: MiniSpinner()),
+                  )
+                else if (supports.isEmpty)
+                  EmptyView(message: tr('서포트 포켓몬 티켓 정보가 없어요'))
+                else
+                  for (final s in supports)
+                    ThumbRow(
+                      key: ValueKey('qr-support-${s.id}'),
+                      image: s.image,
+                      title: s.name,
+                      subtitle: joinDot([
+                        s.local,
+                        if (s.supportSet > 0) trf('{n}탄', {'n': '${s.supportSet}'}),
+                      ]),
+                      leading: s.types.isEmpty ? null : typeIcon(s.types.first),
+                      trailing: qr.has(s.id)
+                          ? Icon(Icons.qr_code_2, color: Gp.accent)
+                          : Icon(Icons.add_a_photo_outlined, color: Gp.muted),
+                      onTap: () => qr.has(s.id) ? openQrFull(context, s.id, s.name) : addQrPhoto(context, s.id),
+                    ),
+              ],
+            );
+          },
+        );
+      },
+    ),
+  );
+
+  void _remove(String key) {
+    final old = MzQrStore.instance[key];
+    unawaited(MzQrStore.instance.remove(key));
+    if (!mounted || old == null) return;
+    showToast(context, tr('QR 을 지웠어요'), onUndo: () => MzQrStore.instance.put(key, old.bytes, old.box));
+  }
+}
+
+/// QR-1 트레이너 ID 칸
+class _QrCard extends StatelessWidget {
+  const _QrCard({required this.entry, required this.onAdd, required this.onOpen, required this.onRemove});
+  final MzQrEntry? entry;
+  final VoidCallback onAdd, onOpen, onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+      child: Material(
+        color: Gp.panel,
+        borderRadius: BorderRadius.circular(Gp.radius),
+        child: InkWell(
+          key: const Key('qr-account'),
+          borderRadius: BorderRadius.circular(Gp.radius),
+          onTap: e == null ? onAdd : onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: 72,
+                  child: e == null
+                      ? Icon(Icons.qr_code_2, size: Gp.iXL, color: Gp.faint)
+                      : ColoredBox(color: Colors.white, child: CroppedImage(e.bytes, e.box)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    e == null ? tr('사진으로 넣기') : tr('누르면 크게'),
+                    style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
+                  ),
+                ),
+                if (e != null) ...[
+                  IconButton(
+                    key: const Key('qr-account-change'),
+                    tooltip: tr('바꾸기'),
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: onAdd,
+                  ),
+                  IconButton(
+                    key: const Key('qr-account-remove'),
+                    tooltip: tr('지우기'),
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: onRemove,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// QR-3 사진 넣기: 카메라 · 갤러리 → QR 자동 찾기 → (못 찾으면) 손으로 틀 → 저장. 취소하면 아무것도 안 바뀐다
+Future<void> addQrPhoto(BuildContext context, String key) async {
+  final choice = await askPhotoSource(context);
+  if (choice == null || choice == PhotoChoice.remove) return;
+  final Uint8List? photo = await photoPicker(choice == PhotoChoice.camera ? ImageSource.camera : ImageSource.gallery);
+  if (photo == null || !context.mounted) return;
+  var box = await qrFinder(photo);
+  if (!context.mounted) return;
+  if (box == null) {
+    showToast(context, tr('QR 을 못 찾았어요 — 틀을 맞춰 주세요'));
+    box = await pickPhotoCrop(context, photo, fullCrop);
+    if (box == null) return;
+  }
+  unawaited(MzQrStore.instance.put(key, photo, box));
+  if (context.mounted) showToast(context, tr('QR 을 넣었어요'));
+}
+
+/// QR-4 크게 보기
+/// 크게 보기에서 지웠으면 연 화면에 토스트(되돌리기) — 크게 보기는 닫혀서 그 화면에서 띄울 수 없다
+Future<void> openQrFull(BuildContext context, String key, String label) async {
+  final removed = await Navigator.of(context).push<MzQrEntry>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => QrFullScreen(qrKey: key, label: label),
+    ),
+  );
+  if (removed == null || !context.mounted) return;
+  showToast(context, tr('QR 을 지웠어요'), onUndo: () => MzQrStore.instance.put(key, removed.bytes, removed.box));
+}
+
+class QrFullScreen extends StatelessWidget {
+  const QrFullScreen({super.key, required this.qrKey, required this.label});
+  final String qrKey;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = MzQrStore.instance[qrKey];
+    // QR 은 밤 모드에서도 흰 바탕 · 검은 칸 그대로 (기계가 읽게)
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        title: Text(label),
+        actions: [
+          if (e != null) ...[
+            IconButton(
+              key: const Key('qr-full-change'),
+              tooltip: tr('바꾸기'),
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () async {
+                await addQrPhoto(context, qrKey);
+                if (context.mounted) Navigator.pop(context);
+              },
+            ),
+            IconButton(
+              key: const Key('qr-full-remove'),
+              tooltip: tr('지우기'),
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () {
+                final old = MzQrStore.instance[qrKey];
+                unawaited(MzQrStore.instance.remove(qrKey)); // 화면은 바로 (파일 쓰기는 뒤에서)
+                Navigator.pop(context, old);
+              },
+            ),
+          ],
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: e == null
+              ? Text(tr('QR 이 없어요'), style: const TextStyle(color: Colors.black))
+              : Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: CroppedImage(e.bytes, e.box, key: const Key('qr-full-image')),
+                ),
+        ),
+      ),
+    );
+  }
+}

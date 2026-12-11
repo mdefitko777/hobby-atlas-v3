@@ -120,6 +120,8 @@ class TagCard {
     this.url = '',
     this.dex = 0,
     String variant = '',
+    this.battle,
+    this.supportSet = 0,
   }) : nameKo = name,
        variantKo = variant;
 
@@ -168,6 +170,15 @@ class TagCard {
   /// 같은 번호의 다른 판 (체험판 · 캠페인) — 데이터 그대로 (찾기 글자에 들어간다)
   final String variantKo;
 
+  /// 메자스타 배틀 수치 (능력치 · 기술 · 룰렛) — 커뮤니티 데이터에 있는 태그만 (lib/logic/mezastar_battle.dart)
+  final TagBattle? battle;
+
+  /// 서포트 포켓몬 티켓이면 같이 나온 탄 번호 (1탄 = 1). 태그 · 모르면 0
+  final int supportSet;
+
+  /// 서포트 포켓몬 티켓 (도감의 '서포트 포켓몬 티켓' 묶음)
+  bool get isSupport => id.startsWith('mz-support:');
+
   /// 화면에 보이는 [variantKo] (앱이 붙인 '이전 탄' 같은 말은 번역)
   String get variant => tr(variantKo);
 
@@ -197,11 +208,114 @@ class TagCard {
     url: url,
     dex: dex,
     variant: variantKo,
+    battle: battle,
+    supportSet: supportSet,
   );
 
   bool matches(String query) {
     final q = normalizeQuery(query);
     return q.isEmpty || searchText.contains(q);
+  }
+}
+
+/// 기술 하나 (mezastar-intl.json 의 move · move2)
+class TagMove {
+  const TagMove({
+    required this.name,
+    required this.type,
+    this.nameKo = '',
+    this.nameZh = '',
+    this.category = '',
+    this.ar = 100,
+    this.gimmick = false,
+  });
+
+  /// 영어 이름 (커뮤니티 시트) — 룰렛 배율 표의 키
+  final String name;
+  final String nameKo;
+  final String nameZh;
+
+  /// 영어 타입 (Fire …)
+  final String type;
+
+  /// Physical · Special · '' (모름)
+  final String category;
+
+  /// 기술의 공격 룰렛 배율 % (100 = 보통, 커뮤니티 Moves AR 표). 없으면 100
+  final double ar;
+
+  /// 다이맥스 · Z기술 · 메가 같은 한 판 한 번 기술 (move2)
+  final bool gimmick;
+
+  /// 화면 이름 — 고른 언어, 없으면 한국어 · 영어
+  String get label => L10n.isZh && nameZh.isNotEmpty ? nameZh : (nameKo.isNotEmpty ? nameKo : name);
+
+  static TagMove? fromJson(Object? raw, {bool gimmick = false}) {
+    final m = jMap(raw);
+    final name = jStr(m['name']);
+    if (name.isEmpty || jStr(m['type']).isEmpty) return null;
+    final ar = m['ar'];
+    return TagMove(
+      name: name,
+      nameKo: jStr(m['ko']),
+      nameZh: jStr(m['zh']),
+      type: jStr(m['type']),
+      category: jStr(m['category']),
+      ar: ar is num && ar > 0 ? ar.toDouble() : 100,
+      gimmick: gimmick,
+    );
+  }
+}
+
+/// 태그 하나의 배틀 수치
+class TagBattle {
+  const TagBattle({
+    required this.hp,
+    required this.atk,
+    required this.def,
+    required this.spa,
+    required this.spd,
+    required this.spe,
+    required this.energy,
+    required this.moves,
+    this.gimmick = '',
+    this.wheel = const [],
+  });
+  final int hp, atk, def, spa, spd, spe;
+
+  /// 포켓몬 에너지 (태그에 적힌 강함 = 여섯 능력치 합 ÷ 5)
+  final int energy;
+
+  /// [0] = 늘 쓰는 기술, [1] = 기믹 기술 (있으면)
+  final List<TagMove> moves;
+
+  /// Dynamax · Gigantamax · Mega Evolution · Z-Move · Z-Move Signature · Tag Move · Chain Attack · Double Move · ''
+  final String gimmick;
+
+  /// 태그에 적힌 공격 룰렛 [작은 · 중간 · 큰] (모르면 빈 목록)
+  final List<int> wheel;
+
+  static TagBattle? fromJson(Map<String, Object?> t) {
+    final st = jMap(t['stats']);
+    if (st.isEmpty) return null;
+    final gimmick = jStr(t['gimmick']);
+    final moves = [
+      ?TagMove.fromJson(t['move']),
+      ?TagMove.fromJson(t['move2'], gimmick: gimmick.isNotEmpty),
+    ];
+    if (moves.isEmpty) return null;
+    return TagBattle(
+      hp: jInt(st['hp']),
+      atk: jInt(st['atk']),
+      def: jInt(st['def']),
+      spa: jInt(st['spa']),
+      spd: jInt(st['spd']),
+      spe: jInt(st['spe']),
+      energy: jInt(st['energy']),
+      moves: moves,
+      gimmick: gimmick,
+      wheel: [for (final w in jList(t['wheel'])) jInt(w)],
+    );
   }
 }
 
@@ -402,6 +516,7 @@ TagBook parseMezastar(Object? json, TagRegion region) {
         ? serial
         : (suffix.startsWith('P-') && !RegExp(r'^P-\d+$').hasMatch(suffix) ? 'P' : suffix);
     final campaign = jStr(t['promo_campaign']);
+    final battle = TagBattle.fromJson(t);
     for (final pRaw in jList(t['printings'])) {
       final p = jMap(pRaw);
       if (jStr(p['region']) != region.code) continue;
@@ -431,6 +546,7 @@ TagBook parseMezastar(Object? json, TagRegion region) {
           url: jStr(p['url']),
           dex: jInt(t['dex']),
           variant: variant,
+          battle: battle,
         ),
       );
     }
@@ -507,6 +623,7 @@ TagBook parseMezastar(Object? json, TagRegion region) {
           url: jStr(t['url']),
           dex: jInt(t['dex']),
           variant: statuses.contains('current') ? '' : (official.isEmpty ? '이전 탄 · 그림은 공식 아트워크' : '이전 탄'),
+          supportSet: jInt(t['set']),
         ),
       );
     }

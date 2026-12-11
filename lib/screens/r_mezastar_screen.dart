@@ -17,6 +17,7 @@
 // │ R-6  │ 바텀 시트 showTagSheet (칸 · 줄)    │ 태그 상세: 큰 그림 · 이름 · 번호 · 탄 · 등급 │ P07 · P10   │
 // │ R-6a │ 시트의 TogglePill 2개 (♡ · 리본)     │ 좋아요 · 구매함 (상품 상세와 같은 버튼)   │ P03 · P07     │
 // │ R-6b │ 시트 그림 누르기 → openImageViewer  │ 공식 그림 크게 (앞 · 뒤 넘기기, 확대)     │ P02 · P08     │
+// │ R-13 │ MzToolRow (r_mezastar_tools)        │ 메자스타 도구: 배틀 추천 · 한 판 기록 · 통계 · QR │ P07 │
 // │ R-6c │ 시트 ↗ 공식 페이지 (앱 밖 브라우저)  │ 프렌다 픽 목록 · 태그스타 팝업            │ P09           │
 // │ R-7  │ 필터 시트 (전체 · ♡ · 리본 · 아직 없음 · 등급 · 타입) │ 상품 필터와 같은 상태 줄(MineStateLabel) + 네모 체크 칸 │ P04 · P08 │
 // │ R-8  │ TagSearchSection (B 검색 결과 위)    │ 검색 탭에서 태그 · 게임 이름 찾기         │ P07 · P06     │
@@ -48,6 +49,7 @@ import '../models.dart' show CollectStatus;
 import '../theme.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart' show allChannelId;
+import 'r_mezastar_tools.dart' show MzToolRow;
 
 /// R 열기 (도감 카드 · 검색 결과)
 void openTagAtlas(BuildContext context, TagGame game, {String? region, String query = '', String? setId}) =>
@@ -478,6 +480,11 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
               ),
             ),
           ),
+        if (widget.game == TagGame.mezastar)
+          const SliverToBoxAdapter(
+            // R-13 배틀 추천 · 한 판 기록 · 통계 · QR (한국 도감 기준)
+            child: MzToolRow(padding: EdgeInsets.fromLTRB(16, 6, 16, 4)),
+          ),
         SliverToBoxAdapter(
           child: ToolRow(
             // R-3 다른 탭과 같은 줄: [검색창][필터][격자 · 목록]
@@ -832,6 +839,7 @@ class _TagSheet extends StatelessWidget {
               children: [
                 SoftTag(where, color: Gp.ink),
                 if (card.badge.isNotEmpty) SoftTag(tr(card.badge), color: Gp.star),
+                if (card.supportSet > 0) SoftTag(trf('{n}탄', {'n': '${card.supportSet}'}), color: Gp.ink),
                 if (card.grade != null && card.rarityLabel.isNotEmpty) SoftTag(tr(card.rarityLabel), color: Gp.star),
                 for (final t in card.types) TypeBadge(t),
               ],
@@ -977,9 +985,9 @@ class _TagListPreview extends StatelessWidget {
 }
 
 /// R-4c 태그 리스트 크게 보기 (상품 · 태그 그림 크게 보기와 같은 검은 바탕)
-Future<void> openTagList(BuildContext context, TagSet set) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => _TagListViewer(set: set)));
+Future<void> openTagList(BuildContext context, TagSet set) => Navigator.of(
+  context,
+).push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => _TagListViewer(set: set)));
 
 /// 세로로 긴 그림을 폭에 맞춰 위에서부터 — 손가락으로 내려 읽고 두 손가락으로 5배까지. 홍콩은 앞 · 뒤를 이어서.
 /// 옆으로 넘기는 openImageViewer 는 원본 크기로 풀어서(fullSize) 이 그림에는 쓰지 않는다
