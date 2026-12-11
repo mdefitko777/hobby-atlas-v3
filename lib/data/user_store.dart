@@ -47,8 +47,7 @@ Map<String, Object?>? normalizeEntry(Object? raw, String member) {
   return normalizeCollectionEntry(raw, member: member);
 }
 
-class UserStore extends ChangeNotifier
-    with _AtlasLocal, _History, _ProfileLocal, _Trash, _KitProgress, _MezastarLocal {
+class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal, _Trash, _KitProgress, _MezastarLocal {
   UserStore._() : persist = true;
 
   /// 테스트용: 파일에 쓰지 않는다
@@ -111,6 +110,9 @@ class UserStore extends ChangeNotifier
   bool tagEdgeOn = false;
   bool tagEdgeAsked = false;
   double tagEdgeY = defaultTagEdgeY;
+
+  /// 손잡이가 왼쪽 끝에 붙어 있나 (좌우로 끌어 옮긴다, 기본 오른쪽)
+  bool tagEdgeLeft = false;
   static const defaultTagEdgeY = 0.62;
 
   /// 친구 쪽 기기 기록 (아바타 · 배경 · 사진 공개 범위 · 알 수도 있는 친구 닫음 · 서랍 본 시각) — lib/data/social_local.dart
@@ -202,6 +204,7 @@ class UserStore extends ChangeNotifier
       final num y => y.toDouble().clamp(0.15, 0.85),
       _ => defaultTagEdgeY,
     };
+    tagEdgeLeft = edge['left'] == true;
     social.load(local);
     _photos
       ..clear()
@@ -249,7 +252,8 @@ class UserStore extends ChangeNotifier
       if (!browseDirOpen) 'browse_dir_open': false,
       if (!guideDirOpen) 'guide_dir_open': false,
       if (calendarMonthOpen) 'calendar_month_open': true,
-      if (tagEdgeOn || tagEdgeAsked) 'tag_edge': {'on': tagEdgeOn, 'asked': tagEdgeAsked, 'y': tagEdgeY},
+      if (tagEdgeOn || tagEdgeAsked)
+        'tag_edge': {'on': tagEdgeOn, 'asked': tagEdgeAsked, 'y': tagEdgeY, if (tagEdgeLeft) 'left': true},
       ...social.toJson(),
       'photos': [for (final p in _photos) p.toJson()],
       'profile_tags': profileTags,
@@ -470,10 +474,11 @@ class UserStore extends ChangeNotifier
   }
 
   /// 태그 도감 손잡이 켜기 · 끄기 (묻기 대화상자 · 설정). 고르면 다시 묻지 않는다
-  void setTagEdge({bool? on, double? y}) {
+  void setTagEdge({bool? on, double? y, bool? left}) {
     tagEdgeAsked = true;
     if (on != null) tagEdgeOn = on;
     if (y != null) tagEdgeY = y.clamp(0.15, 0.85);
+    if (left != null) tagEdgeLeft = left;
     _changed();
   }
 
