@@ -7,6 +7,7 @@ import 'data/user_store.dart';
 import 'l10n/l10n.dart';
 import 'logic/level_math.dart';
 import 'marks.dart';
+import 'models.dart' show GuideWork, World;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -43,8 +44,11 @@ class LevelChip extends StatelessWidget {
   }
 }
 
-/// 레벨 시트의 한 칸 (도감 작품 · 세대 · 라인)
-typedef LitSeries = ({String title, String image, int owned, int total});
+/// 레벨 시트의 한 칸 (도감 작품 · 세대 · 라인). 누르면 그 도감으로 — 건담은 [work], 그 밖은 [world]
+typedef LitSeries = ({String title, String image, int owned, int total, GuideWork? work, World? world});
+
+/// 레벨 시트 칸을 눌렀을 때 그 도감 열기 (앱 셸이 정한다 — 이 파일은 화면을 모른다)
+typedef OpenLitSeries = void Function(BuildContext context, LitSeries series);
 
 /// 레벨 계산 재료
 class LevelData {
@@ -66,7 +70,9 @@ Future<LevelData> loadLevel(Loaders loaders) async {
     if (me.myChannels.contains('gundam')) {
       for (final w in await loaders.guideWorks()) {
         lit += w.owned;
-        if (w.owned > 0) series.add((title: w.name, image: w.image, owned: w.owned, total: w.total));
+        if (w.owned > 0) {
+          series.add((title: w.name, image: w.image, owned: w.owned, total: w.total, work: w, world: null));
+        }
       }
     }
   } on Object {
@@ -75,7 +81,9 @@ Future<LevelData> loadLevel(Loaders loaders) async {
   for (final ch in me.myChannels.where((c) => c != 'gundam')) {
     try {
       for (final w in await loaders.worlds(ch)) {
-        if (w.owned > 0) series.add((title: w.label, image: w.image, owned: w.owned, total: w.total));
+        if (w.owned > 0) {
+          series.add((title: w.label, image: w.image, owned: w.owned, total: w.total, work: null, world: w));
+        }
       }
     } on Object {
       // 그 채널만 건너뛴다
@@ -214,8 +222,11 @@ class _LevelHelp extends StatelessWidget {
 
 /// 왼쪽 위 아바타 옆 Lv — 누르면 레벨 시트
 class LevelButton extends StatefulWidget {
-  const LevelButton({super.key, required this.loaders});
+  const LevelButton({super.key, required this.loaders, this.onOpen});
   final Loaders loaders;
+
+  /// 레벨 시트의 작품 칸을 누르면 (없으면 칸은 보기만)
+  final OpenLitSeries? onOpen;
 
   @override
   State<LevelButton> createState() => _LevelButtonState();
@@ -238,7 +249,7 @@ class _LevelButtonState extends State<LevelButton> {
         final xp = snap.data?.xp ?? collectorXp(owned: UserStore.instance.ownedCount);
         return InkWell(
           borderRadius: BorderRadius.circular(Gp.rSmall),
-          onTap: () => showLevelSheet(context, widget.loaders),
+          onTap: () => showLevelSheet(context, widget.loaders, onOpen: widget.onOpen),
           child: Padding(
             padding: const EdgeInsets.all(4),
             child: LevelChip(level: levelOf(xp).level),
@@ -249,11 +260,11 @@ class _LevelButtonState extends State<LevelButton> {
   }
 }
 
-/// 레벨 시트 — 막대 + 켜진 도감 (작품 그림 · 모은 칸 / 전체)
-Future<void> showLevelSheet(BuildContext context, Loaders loaders) => showGpSheet<void>(
+/// 레벨 시트 — 막대 + 켜진 도감 (작품 그림 · 모은 칸 / 전체). 칸을 누르면 시트를 닫고 그 도감으로 ([onOpen])
+Future<void> showLevelSheet(BuildContext context, Loaders loaders, {OpenLitSeries? onOpen}) => showGpSheet<void>(
   context,
   heightFactor: gpSheetHeight,
-  builder: (_) => FutureBuilder<LevelData>(
+  builder: (sheet) => FutureBuilder<LevelData>(
     future: loadLevel(loaders),
     builder: (context, snap) {
       final d = snap.data;
@@ -279,7 +290,7 @@ Future<void> showLevelSheet(BuildContext context, Loaders loaders) => showGpShee
                     itemCount: d.series.length,
                     itemBuilder: (context, i) {
                       final s = d.series[i];
-                      return Column(
+                      final card = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
@@ -304,6 +315,16 @@ Future<void> showLevelSheet(BuildContext context, Loaders loaders) => showGpShee
                             style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: Gp.own),
                           ),
                         ],
+                      );
+                      if (onOpen == null) return card;
+                      return InkWell(
+                        key: ValueKey('level-series-$i'),
+                        borderRadius: BorderRadius.circular(Gp.radius),
+                        onTap: () {
+                          Navigator.pop(sheet);
+                          onOpen(context, s); // 시트 아래 화면(앱 셸)에서 연다
+                        },
+                        child: card,
                       );
                     },
                   ),

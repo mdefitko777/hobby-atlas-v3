@@ -24,6 +24,7 @@
 // │ R-9  │ LoadingView / ErrorView / EmptyView │ 불러오는 중 · 오류 · 맞는 태그 없음       │ P01 · P09     │
 // │ R-10 │ AppBar 오른쪽 ? (HelpButton)       │ 칸 색 · 누르기 · 아이콘 뜻 한 줄씩        │ P10           │
 // │ R-11 │ TagCollectionSection (F 컬렉션 안)  │ 좋아요 · 구매함 탭 끝의 "태그 · 픽" 줄    │ P06 · P01     │
+// │ R-12 │ TagEdge (r_tag_edge.dart)           │ 화면 오른쪽 끝 손잡이 → 태그 도감 입구 판 (포켓몬 채널, 켤지 한 번 묻기) │ P07 · P06 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 도감 카드 → R(쌓기) → 태그 시트(덮기). 검색 결과 · 컬렉션 줄 → 태그 시트(덮기) → R(쌓기).
 // 태그 리스트 미리보기 → 크게 보기(전체 화면 덮기).
@@ -98,8 +99,11 @@ void toggleTagOwn(BuildContext context, TagCard c) {
 
 /// R-1 태그 도감 입구 — 분류 칸(CategoryTile) 한 벌: 그림 + 이름만 (숫자 없음)
 class TagGameCards extends StatelessWidget {
-  const TagGameCards({super.key, this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 0), this.only});
+  const TagGameCards({super.key, this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 0), this.only, this.onPicked});
   final EdgeInsets padding;
+
+  /// 고른 뒤 (태그 도감을 열기 전에) — 오른쪽 끝 손잡이 판이 자기를 닫는다 (r_tag_edge.dart)
+  final VoidCallback? onPicked;
 
   /// 하나만 (검색에서 게임 이름을 썼을 때)
   final TagGame? only;
@@ -116,7 +120,10 @@ class TagGameCards extends StatelessWidget {
           color: Gp.channelColor('pokemon'),
           icon: g == TagGame.mezastar ? Icons.style_outlined : Icons.catching_pokemon,
           name: g.label,
-          onTap: () => openTagAtlas(context, g), // STATE: 입구 → R 태그 도감
+          onTap: () {
+            onPicked?.call();
+            openTagAtlas(context, g); // STATE: 입구 → R 태그 도감
+          },
         ),
     ],
   );
@@ -970,9 +977,9 @@ class _TagListPreview extends StatelessWidget {
 }
 
 /// R-4c 태그 리스트 크게 보기 (상품 · 태그 그림 크게 보기와 같은 검은 바탕)
-Future<void> openTagList(BuildContext context, TagSet set) => Navigator.of(
-  context,
-).push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => _TagListViewer(set: set)));
+Future<void> openTagList(BuildContext context, TagSet set) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => _TagListViewer(set: set)));
 
 /// 세로로 긴 그림을 폭에 맞춰 위에서부터 — 손가락으로 내려 읽고 두 손가락으로 5배까지. 홍콩은 앞 · 뒤를 이어서.
 /// 옆으로 넘기는 openImageViewer 는 원본 크기로 풀어서(fullSize) 이 그림에는 쓰지 않는다

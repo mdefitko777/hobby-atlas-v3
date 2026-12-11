@@ -188,9 +188,14 @@ void main() {
     await pumpApp(tester, SettingsScreen(notify: store), size: const Size(390, 1400));
     const row = Key('settings-notify');
     expect(inRow(row, notifySummary(store.config)), findsOneWidget);
-    // 설정의 스위치는 채널 맞춰 보기 하나뿐
+    // 설정의 스위치는 채널 맞춰 보기 · 태그 도감 손잡이 둘뿐
+    final others = [
+      const Key('settings-channel-sync'),
+      const Key('settings-json-server'),
+      const Key('settings-tag-edge'),
+    ];
     expect(
-      find.byWidgetPredicate((w) => w is SwitchListTile && w.key != const Key('settings-channel-sync')),
+      find.byWidgetPredicate((w) => w is SwitchListTile && !others.contains(w.key)),
       findsNothing,
       reason: '규칙 스위치 · 칩은 알림 페이지에',
     );

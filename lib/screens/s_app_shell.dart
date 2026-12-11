@@ -44,6 +44,7 @@ import '../notifications/notify_store.dart';
 import '../share/share_intake.dart';
 import '../sync/account.dart';
 import '../theme.dart';
+import '../update/app_update.dart' show appBuild;
 import '../update/update_ui.dart';
 import '../widgets.dart';
 import 'a_home_screen.dart';
@@ -55,11 +56,14 @@ import 'e_camera_screen.dart';
 import 'e_photo_find_screen.dart' show openShared;
 import 'f_collection_screen.dart';
 import 'g_guide_view.dart' show guideHelpSections;
+import 'guide/work_guide_screen.dart' show WorkGuideScreen;
+import 'guide/world_guide.dart' show openWorldKits;
 import 'h_calendar_screen.dart';
 import 'i_profile_screen.dart';
 import 'j_announcement_screen.dart';
 import 'm_friends_drawer.dart';
 import 'n_notifications_screen.dart';
+import 'r_tag_edge.dart';
 import 'u_social.dart' show MyAvatar;
 
 /// 넓은 화면 기준 (Material 3 window size class: expanded ≥ 840dp)
@@ -166,6 +170,8 @@ class _AppShellState extends State<AppShell> {
       _askNotifyOnce();
       askUpdateOnce(context); // 큰 업데이트면 한 번 묻기 (나중에 → ⬇ 아이콘만)
       watchUpdateOnResume(); // 켤 때 못 봤으면(오프라인) 돌아올 때 다시 ⬇ 확인
+      // 포켓몬 채널이면 태그 도감 손잡이를 둘지 한 번 묻기 (R-12). 배포 빌드에서만 — 화면 테스트 · flutter run 은 묻지 않는다
+      if (appBuild > 0) askTagEdgeOnce(context, Marks.read(context).store).ignore();
     });
   }
 
@@ -411,7 +417,18 @@ class _AppShellState extends State<AppShell> {
       children: [
         avatar,
         const SizedBox(width: 6),
-        LevelButton(key: ValueKey(_dataVersion), loaders: widget.loaders), // 새 데이터면 다시 센다
+        LevelButton(
+          key: ValueKey(_dataVersion), // 새 데이터면 다시 센다
+          loaders: widget.loaders,
+          // 레벨 시트의 작품 칸 → 그 도감 (건담 = 작품 도감, 그 밖 = 그 세대 · 작품 상품)
+          onOpen: (context, s) {
+            if (s.work case final w?) {
+              openPage(context, WorkGuideScreen(work: w, loaders: widget.loaders));
+            } else if (s.world case final w?) {
+              openWorldKits(context, w, widget.loaders);
+            }
+          },
+        ),
         const Spacer(),
         const UpdateButton(), // 새 빌드가 있을 때만 ⬇
         search,
@@ -502,81 +519,86 @@ class _AppShellState extends State<AppShell> {
         if (shown != _barShown) setState(() => _barShown = shown); // STATE: 스크롤 방향 → 탭 바 숨김/표시
       },
     );
-    return Scaffold(
-      key: _scaffold,
-      extendBody: true, // 탭 바 뒤로 내용이 비쳐 보이게
-      // S-11 서랍 (M): 아바타 · 홈에서 왼쪽 가장자리를 오른쪽으로 밀기
-      drawer: FriendsDrawer(
-        loaders: widget.loaders,
-        onOpenProfile: _openProfile,
-        onJump: _jumpTo,
-        onHelp: _openHelp,
-        myChannels: _myChannels, // 줄 끝 수를 내 정보 · 컬렉션 탭과 같은 범위에서 센다
-      ),
-      drawerEdgeDragWidth: _tab == 0 ? 56 : 0,
-      drawerScrimColor: Gp.shadow,
-      body: SafeArea(
-        bottom: false,
-        child: wide
-            ? Row(
-                children: [
-                  // S-5 높이가 모자라면 측면 탭이 위아래로 스크롤 (넘침 방지)
-                  LayoutBuilder(
-                    builder: (context, box) => SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: box.maxHeight),
-                        child: IntrinsicHeight(
-                          child: NavigationRail(
-                            selectedIndex: _tab,
-                            labelType: shortLandscape ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-                            onDestinationSelected: (i) => setState(() => _setTab(i)),
-                            // 가로 폰: 탭이 먼저 보이게 — 아바타 · 🔍 / 탭 4개 / 🔔 (카메라는 검색 덮개의 카메라로)
-                            // 찾기는 아바타 아래 (아래 탭 "검색" 둘러보기와 헷갈리지 않게 탭 줄 위에)
-                            leading: shortLandscape
-                                ? Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Column(mainAxisSize: MainAxisSize.min, children: [avatar, search]),
-                                  )
-                                : Column(
-                                    children: [
-                                      const SizedBox(height: 8),
-                                      avatar,
-                                      const SizedBox(height: 8),
-                                      search,
-                                      bell,
-                                      const SizedBox(height: 10),
-                                      _CameraButton(onTap: _openAdd),
-                                      const SizedBox(height: 8),
-                                    ],
-                                  ),
-                            trailing: shortLandscape
-                                ? IconButtonTheme(
-                                    data: const IconButtonThemeData(
-                                      style: ButtonStyle(visualDensity: VisualDensity.compact),
+    // R-12 오른쪽 끝 태그 도감 손잡이 — 포켓몬 채널을 골랐고 켜 둔 기기만
+    final tagEdge = _myChannels.contains('pokemon') && Marks.of(context).store.tagEdgeOn;
+    return TagEdge(
+      enabled: tagEdge,
+      child: Scaffold(
+        key: _scaffold,
+        extendBody: true, // 탭 바 뒤로 내용이 비쳐 보이게
+        // S-11 서랍 (M): 아바타 · 홈에서 왼쪽 가장자리를 오른쪽으로 밀기
+        drawer: FriendsDrawer(
+          loaders: widget.loaders,
+          onOpenProfile: _openProfile,
+          onJump: _jumpTo,
+          onHelp: _openHelp,
+          myChannels: _myChannels, // 줄 끝 수를 내 정보 · 컬렉션 탭과 같은 범위에서 센다
+        ),
+        drawerEdgeDragWidth: _tab == 0 ? 56 : 0,
+        drawerScrimColor: Gp.shadow,
+        body: SafeArea(
+          bottom: false,
+          child: wide
+              ? Row(
+                  children: [
+                    // S-5 높이가 모자라면 측면 탭이 위아래로 스크롤 (넘침 방지)
+                    LayoutBuilder(
+                      builder: (context, box) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: box.maxHeight),
+                          child: IntrinsicHeight(
+                            child: NavigationRail(
+                              selectedIndex: _tab,
+                              labelType: shortLandscape ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+                              onDestinationSelected: (i) => setState(() => _setTab(i)),
+                              // 가로 폰: 탭이 먼저 보이게 — 아바타 · 🔍 / 탭 4개 / 🔔 (카메라는 검색 덮개의 카메라로)
+                              // 찾기는 아바타 아래 (아래 탭 "검색" 둘러보기와 헷갈리지 않게 탭 줄 위에)
+                              leading: shortLandscape
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Column(mainAxisSize: MainAxisSize.min, children: [avatar, search]),
+                                    )
+                                  : Column(
+                                      children: [
+                                        const SizedBox(height: 8),
+                                        avatar,
+                                        const SizedBox(height: 8),
+                                        search,
+                                        bell,
+                                        const SizedBox(height: 10),
+                                        _CameraButton(onTap: _openAdd),
+                                        const SizedBox(height: 8),
+                                      ],
                                     ),
-                                    child: bell,
-                                  )
-                                : null,
-                            destinations: [
-                              for (final t in _tabs)
-                                NavigationRailDestination(
-                                  icon: Icon(t.$1),
-                                  selectedIcon: Icon(t.$2),
-                                  label: Text(tr(t.$3)),
-                                ),
-                            ],
+                              trailing: shortLandscape
+                                  ? IconButtonTheme(
+                                      data: const IconButtonThemeData(
+                                        style: ButtonStyle(visualDensity: VisualDensity.compact),
+                                      ),
+                                      child: bell,
+                                    )
+                                  : null,
+                              destinations: [
+                                for (final t in _tabs)
+                                  NavigationRailDestination(
+                                    icon: Icon(t.$1),
+                                    selectedIcon: Icon(t.$2),
+                                    label: Text(tr(t.$3)),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: body),
-                ],
-              )
-            : twoPane
-            ? _TwoPane(left: narrow)
-            : narrow,
+                    const VerticalDivider(width: 1),
+                    Expanded(child: body),
+                  ],
+                )
+              : twoPane
+              ? _TwoPane(left: narrow)
+              : narrow,
+        ),
       ),
     );
   }

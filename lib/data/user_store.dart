@@ -103,6 +103,13 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
   /// 캘린더 달력을 한 달로 펴 둠 (기기에만) — 처음 값은 오늘이 든 한 주
   bool calendarMonthOpen = false;
 
+  /// 화면 오른쪽 끝 태그 도감 손잡이 (포켓몬 채널일 때만 보인다, lib/screens/r_tag_edge.dart) — 기기에만, 계정에 맞추지 않음.
+  /// [tagEdgeAsked] = 처음 한 번 묻기를 했다 · [tagEdgeY] = 손잡이 높이 (화면 높이의 비율, 위아래로 끌어 옮긴다)
+  bool tagEdgeOn = false;
+  bool tagEdgeAsked = false;
+  double tagEdgeY = defaultTagEdgeY;
+  static const defaultTagEdgeY = 0.62;
+
   /// 친구 쪽 기기 기록 (아바타 · 배경 · 사진 공개 범위 · 알 수도 있는 친구 닫음 · 서랍 본 시각) — lib/data/social_local.dart
   late final SocialLocal social = SocialLocal(_changed);
 
@@ -185,6 +192,13 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
     browseDirOpen = local['browse_dir_open'] != false;
     guideDirOpen = local['guide_dir_open'] != false;
     calendarMonthOpen = local['calendar_month_open'] == true;
+    final edge = jMap(local['tag_edge']);
+    tagEdgeOn = edge['on'] == true;
+    tagEdgeAsked = edge['asked'] == true;
+    tagEdgeY = switch (edge['y']) {
+      final num y => y.toDouble().clamp(0.15, 0.85),
+      _ => defaultTagEdgeY,
+    };
     social.load(local);
     _photos
       ..clear()
@@ -231,6 +245,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
       if (!browseDirOpen) 'browse_dir_open': false,
       if (!guideDirOpen) 'guide_dir_open': false,
       if (calendarMonthOpen) 'calendar_month_open': true,
+      if (tagEdgeOn || tagEdgeAsked) 'tag_edge': {'on': tagEdgeOn, 'asked': tagEdgeAsked, 'y': tagEdgeY},
       ...social.toJson(),
       'photos': [for (final p in _photos) p.toJson()],
       'profile_tags': profileTags,
@@ -382,8 +397,6 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
     _changed(shared: true);
   }
 
-  /// 예약한 상품이 도착했다 — [toOwned] 면 구매함으로 옮기고 예약 총액을 내 구매가로 (예약은 지움으로 남긴다).
-  /// 아니면 도착만 적는다 (좋아요 그대로). 되돌리기는 [undoArrival]
   ({Map<String, Object?>? entry, Preorder pre})? preorderArrived(String kitId, {required bool toOwned}) {
     final pre = preorderOf(kitId);
     if (pre == null) return null;
@@ -448,6 +461,14 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
   void setCalendarMonthOpen(bool open) {
     if (open == calendarMonthOpen) return;
     calendarMonthOpen = open;
+    _changed();
+  }
+
+  /// 태그 도감 손잡이 켜기 · 끄기 (묻기 대화상자 · 설정). 고르면 다시 묻지 않는다
+  void setTagEdge({bool? on, double? y}) {
+    tagEdgeAsked = true;
+    if (on != null) tagEdgeOn = on;
+    if (y != null) tagEdgeY = y.clamp(0.15, 0.85);
     _changed();
   }
 
