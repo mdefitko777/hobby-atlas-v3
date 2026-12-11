@@ -140,18 +140,18 @@ set search_path = public
 as $$
 declare
   me uuid;
-  out jsonb;
+  res jsonb;
 begin
   perform public.gunpula_v3_ensure_self();
   me := auth.uid();
   select coalesce(jsonb_agg(public.gunpula_v3_book_json(b, me) order by b.created_at desc), '[]'::jsonb)
-    into out
+    into res
     from public.gunpula_v3_shared_books b
    where (b.owner_id = me or b.partner_id = me)
      and (b.status in ('pending', 'active')
           or (b.owner_id = me and not b.owner_seen)
           or (b.partner_id = me and not b.partner_seen and b.status <> 'declined'));
-  return out;
+  return res;
 end;
 $$;
 
