@@ -96,6 +96,27 @@ class Account extends ChangeNotifier {
     if (me == null || identical(me, _lastMe)) return;
     _lastMe = me;
     profileImages.sync().ignore();
+    _pushLocalName(me);
+  }
+
+  bool _namePushed = false;
+
+  /// 이 기기에서만 보이던 이름 — 서버 이름이 비어 있을 때 [displayName] 이 대신 보여 주는 것 (아이디 · 메일 앞부분은 빼고)
+  String get localName {
+    for (final n in [sync.workspace?.selfName ?? '', store.member == 'member' ? '' : store.member]) {
+      if (n.trim().isNotEmpty) return n.trim();
+    }
+    return '';
+  }
+
+  /// 서버 이름이 비어 있는데 이 기기엔 이름이 있으면 한 번 올린다.
+  /// 2026-12-11: 내 화면엔 이름이 보여(공유 공간 · 기기 이름) 정한 줄 알았는데, 친구 목록에는 서버 이름이 비어 @아이디만 보였다
+  void _pushLocalName(MeState me) {
+    if (_namePushed || me.displayName.trim().isNotEmpty || me.handle.isEmpty) return;
+    final name = localName;
+    if (name.isEmpty) return;
+    _namePushed = true;
+    friends.setDisplayName(name).catchError((Object _) => _namePushed = false); // 다음 get_me 때 다시
   }
 
   /// 백엔드 없음 (테스트 · 설정 파일 없음) — 늘 로그아웃
