@@ -487,20 +487,13 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
           ),
         SliverToBoxAdapter(
           child: ToolRow(
-            // R-3 다른 탭과 같은 줄: [검색창][필터][격자 · 목록]
+            // R-3 다른 탭과 같은 줄: [검색창][격자 · 목록][필터] — 필터는 늘 오른쪽 끝
             field: GpSearchBar(
               controller: _ctrl,
               hint: tr('이름 · 번호로 찾기'),
               onChanged: (v) => setState(() => _query = v.trim()), // STATE: 찾기 → 칸 거르기
             ),
             tools: [
-              FilterButton(
-                count: _filter.count,
-                onTap: () async {
-                  final f = await _showTagFilter(context, cards: inSet, status: store.tagStatus, initial: _filter);
-                  if (f != null) setState(() => _filter = f); // STATE: 필터 → 칸 거르기
-                },
-              ),
               ViewIconToggle(
                 mine: _list,
                 onChanged: (v) => setState(() => _list = v), // STATE: 보기 방식
@@ -508,6 +501,13 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                 mineIcon: Icons.view_list_outlined,
                 allTip: tr('격자로 보기'),
                 mineTip: tr('목록으로 보기'),
+              ),
+              FilterButton(
+                count: _filter.count,
+                onTap: () async {
+                  final f = await _showTagFilter(context, cards: inSet, status: store.tagStatus, initial: _filter);
+                  if (f != null) setState(() => _filter = f); // STATE: 필터 → 칸 거르기
+                },
               ),
             ],
           ),

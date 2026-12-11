@@ -90,6 +90,15 @@ class ListToolIcons extends StatelessWidget {
     builder: (context, _) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // 보기 바꾸기 먼저 — 필터는 모든 화면에서 오른쪽 끝 (2026-12-11 주인)
+        ViewIconToggle(
+          mine: !tools.grid,
+          onChanged: (list) => tools.setGrid(!list), // STATE: 보기 방식
+          allIcon: Icons.grid_view_outlined,
+          mineIcon: Icons.view_list_outlined,
+          allTip: tr('격자로 보기'),
+          mineTip: tr('목록으로 보기'),
+        ),
         CarryNote(
           carry: tools.carry,
           onChanged: tools.setCarry, // STATE: 이어 쓴 조건 지우기 → 목록
@@ -102,14 +111,6 @@ class ListToolIcons extends StatelessWidget {
                   final picked = await pickKitFilterCarry(context, pool: pool!, current: tools.filter);
                   if (picked != null) tools.setCarry(picked); // STATE: 필터 → 목록
                 },
-        ),
-        ViewIconToggle(
-          mine: !tools.grid,
-          onChanged: (list) => tools.setGrid(!list), // STATE: 보기 방식
-          allIcon: Icons.grid_view_outlined,
-          mineIcon: Icons.view_list_outlined,
-          allTip: tr('격자로 보기'),
-          mineTip: tr('목록으로 보기'),
         ),
       ],
     ),
@@ -334,6 +335,11 @@ class _SectionListViewState extends State<SectionListView> {
                 if (widget.history && _kits.isNotEmpty)
                   TextButton(onPressed: _clearHistory, child: Text(tr('기록 지우기'))), // O-6
                 if (anns == null && _kits.isNotEmpty && widget.tools == null) ...[
+                  IconButton(
+                    tooltip: _grid ? tr('목록으로 보기') : tr('격자로 보기'),
+                    onPressed: () => setState(() => _grid = !_grid), // STATE: 보기 방식
+                    icon: Icon(_grid ? Icons.view_list_outlined : Icons.grid_view_outlined, color: Gp.muted),
+                  ),
                   // 작품을 바꿔 이어 쓴 조건이 있으면 필터 아이콘 왼쪽에 글자 + × (줄은 늘지 않는다)
                   CarryNote(carry: _carry, onChanged: _applyCarry),
                   IconButton(
@@ -345,11 +351,6 @@ class _SectionListViewState extends State<SectionListView> {
                       label: Text('${_filter.count}'),
                       child: Icon(Icons.tune, color: Gp.ink),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: _grid ? tr('목록으로 보기') : tr('격자로 보기'),
-                    onPressed: () => setState(() => _grid = !_grid), // STATE: 보기 방식
-                    icon: Icon(_grid ? Icons.view_list_outlined : Icons.grid_view_outlined, color: Gp.muted),
                   ),
                 ],
               ],
