@@ -1,17 +1,21 @@
-// 화면 R-B: 메자스타 배틀 추천 — 이번 상대 3마리를 고르면, 내 구매함 태그로 가장 많이 때리는 3장 · 턴마다 칠 태그 ·
-// 기믹 쓸 턴 · 서포트 포켓몬을 보여 준다. 계산은 lib/logic/mezastar_battle.dart (추정 · 비공식).
+// 화면 R-B: 메자스타 배틀 추천 — 이번 상대 3마리를 고르면, 태그 도감 전체(또는 내 구매함)에서 가장 많이 때리는 3장 ·
+// 턴마다 칠 태그 · 기믹 쓸 턴 · 서포트 포켓몬을 보여 준다. 계산은 lib/logic/mezastar_battle.dart (추정 · 비공식).
+// 화면 상태(상대 · 순서 · 서포트 · 설정)는 기기에 남겨 뒤로 갔다 와도 그대로 (UserStore.mzBattle).
 //
 // ┌──────── 디자인 가이드 대응표: R-B 배틀 추천 ──────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명                     │ 비즈니스 명칭(한글)                       │ 원칙(P번호) │
-// │ RB-1  │ _FoeSlots (그림 + 이름 3칸)          │ 상대 3마리 고르기 (최신 탄 먼저)            │ P06 · P07   │
-// │ RB-2  │ SquareSegments ×3 · SwitchListTile │ 먼저 치는 상대 · 턴 수 3–5 · 선공(스피드 · 우리 · 상대) · 좋은 볼 노리기 │ P04 │
-// │ RB-3  │ _SupportCard                       │ 서포트 포켓몬 추천 (타입 배율) · 누르면 QR / 다른 티켓 │ P07 │
-// │ RB-4  │ _TeamRow ×3                        │ 고른 3장: 기술 · 상대마다 배율 · 기믹 · 누르면 계산 (RB-6) │ P06 · P08 │
-// │ RB-5  │ _TurnList                          │ 턴 계획: 누가 무엇으로 → 상대 남은 HP · 상대 공격 → 우리 남은 HP · 기절 │ P01 · P10 │
+// │ RB-0  │ _QrStrip                           │ 내 트레이너 ID QR · 서포트 티켓(공식 그림, 펼쳐 고르기) — 누르면 크게 │ P07 · P02 │
+// │ RB-1  │ _FoeSlots (그림 + 타입 아이콘 3칸)   │ 상대 3마리 고르기(필터) → 저장 → 칸을 눌러 치는 순서 1 · 2 · 3 │ P06 · P07 │
+// │ RB-2  │ SquareSegments ×2 · SwitchListTile ×2 │ 선공 · 같은 포켓몬 최대 · 내 태그만 · 좋은 볼 노리기 (턴은 3) │ P04 │
+// │ RB-3  │ (RB-0 안)                           │ 서포트 포켓몬 추천 (타입 배율 순, 첫째 = 추천) │ P07 │
+// │ RB-4  │ _TeamRow ×3                        │ 추천 3장: 그림 · 기술 타입 · 기믹 공식 그림 · 상대마다 배율 · 끝난 뒤 HP 원 · 없는 태그 표시 │ P06 · P08 │
+// │ RB-5  │ _TurnList · _HitLine               │ 턴 계획(그림): 친 태그 → 상대 HP 원(-%) · 상대 공격 → 우리 HP 원 │ P01 · P10 │
 // │ RB-6  │ showGpSheet (_StrikeSheet)          │ 계산 줄: 공격 + 룰렛 ÷ 방어 × 타입 × 같은 타입 × 기술 룰렛 × 기믹 │ P10 │
-// │ RB-7  │ 다른 조합 줄                        │ 2 · 3위 조합으로 바꿔 보기                  │ P07         │
-// │ RB-8  │ FilledButton                       │ 이 판 기록하기 → 한 판 기록 (상대 미리 채움) │ P07         │
+// │ RB-7  │ _AltRow                             │ 다른 좋은 조합 (그림 3장) 으로 바꿔 보기     │ P07         │
+// │ RB-8  │ FilledButton                       │ 저장하면 한 판 기록에 자동으로 · 포획 적으러 가기 │ P07     │
 // └──────────────────────────────────────────────────────────────────────────────────┘
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:flutter/material.dart';
 
@@ -20,13 +24,14 @@ import '../data/tag_atlas.dart';
 import '../detail_pane.dart';
 import '../l10n/l10n.dart';
 import '../logic/mezastar_battle.dart';
+import '../logic/mezastar_play.dart';
 import '../marks.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_mezastar_screen.dart' show typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_play_log_screen.dart' show PlayEditScreen;
-import 'r_qr_wallet.dart' show addQrPhoto, openQrFull;
+import 'r_qr_wallet.dart' show addQrPhoto, openQrFull, openTicketFull;
 
 class BattleScreen extends StatefulWidget {
   const BattleScreen({super.key});
@@ -36,20 +41,31 @@ class BattleScreen extends StatefulWidget {
 }
 
 /// 계산 (다른 isolate) — 조합이 많으면 1초 가까이 걸려 화면이 멈추지 않게
-List<MzPlan> _plan((List<MzFighter>, MzSetup) a) => bestPlans(a.$1, a.$2);
+List<MzPlan> _plan((List<MzFighter>, MzSetup, int) a) => bestPlans(a.$1, a.$2, maxSame: a.$3);
 
 /// 계산 돌리기 — 테스트는 같은 isolate 에서 바로 돌린다
 @visibleForTesting
-Future<List<MzPlan>> Function(List<MzFighter> mine, MzSetup setup) battlePlanner = (m, s) => compute(_plan, (m, s));
+Future<List<MzPlan>> Function(List<MzFighter> pool, MzSetup setup, int maxSame) battlePlanner = (m, s, n) =>
+    compute(_plan, (m, s, n));
 
 class _BattleScreenState extends State<BattleScreen> {
   late Future<MzData> _data = loadMzData();
   final List<TagCard?> _foes = [null, null, null];
-  int _firstFoe = 0;
-  int _turns = 3;
+
+  /// 저장했나 — 저장 뒤 상대 칸을 누르면 치는 순서 (2026-12-12 주인)
+  bool _saved = false;
+
+  /// 치는 순서 (칸 번호, 누른 순서) — 안 누른 칸은 뒤에 칸 순서대로
+  final List<int> _order = [];
   MzFirst _first = MzFirst.speed;
   bool _highBalls = false;
+  bool _onlyMine = false;
+  int _maxSame = 1;
   String? _supportId;
+
+  /// 이 판의 한 판 기록 id ('' = 아직 저장 안 함)
+  String _playId = '';
+  bool _restored = false;
   List<MzPlan>? _plans;
   int _shown = 0;
   bool _busy = false;
@@ -61,6 +77,59 @@ class _BattleScreenState extends State<BattleScreen> {
     MzQrStore.instance.load();
   }
 
+  // ── 상태 남기기 · 되살리기 ──
+
+  void _restore(MzData data) {
+    _restored = true;
+    final m = Marks.read(context).store.mzBattle;
+    final foes = m['foes'];
+    if (foes is List) {
+      for (var i = 0; i < 3 && i < foes.length; i++) {
+        _foes[i] = data.byTag[foes[i]];
+      }
+    }
+    _saved = m['saved'] == true && _foes.any((c) => c != null);
+    final order = m['order'];
+    _order
+      ..clear()
+      ..addAll([
+        if (order is List)
+          for (final v in order)
+            if (v is int && v >= 0 && v < 3 && _foes[v] != null) v,
+      ]);
+    _first = MzFirst.values.where((f) => f.name == m['first']).firstOrNull ?? MzFirst.speed;
+    _highBalls = m['high'] == true;
+    _onlyMine = m['mine'] == true;
+    final same = m['same'];
+    _maxSame = (same is int ? same : 1).clamp(1, 3);
+    final support = m['support'];
+    _supportId = support is String ? support : null;
+    final play = m['play'];
+    _playId = play is String ? play : '';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _recalc(data);
+    });
+  }
+
+  void _persist() => Marks.read(context).store.setMzBattle({
+    'foes': [for (final c in _foes) c?.tagId ?? ''],
+    if (_saved) 'saved': true,
+    if (_order.isNotEmpty) 'order': [..._order],
+    if (_first != MzFirst.speed) 'first': _first.name,
+    if (_highBalls) 'high': true,
+    if (_onlyMine) 'mine': true,
+    if (_maxSame != 1) 'same': _maxSame,
+    'support': ?_supportId,
+    if (_playId.isNotEmpty) 'play': _playId,
+  });
+
+  /// 바꾸고 → 남기고 → 다시 계산
+  void _change(MzData data, VoidCallback f, {bool recalc = true}) {
+    setState(f);
+    _persist();
+    if (recalc) _recalc(data);
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = Marks.of(context).store;
@@ -68,6 +137,20 @@ class _BattleScreenState extends State<BattleScreen> {
       appBar: AppBar(
         title: BarTitle(tr('배틀 추천')),
         actions: [
+          IconButton(
+            key: const Key('battle-new'),
+            tooltip: tr('새 판'),
+            icon: const Icon(Icons.restart_alt),
+            onPressed: () => _data.then((d) {
+              if (!mounted) return;
+              _change(d, () {
+                _foes.fillRange(0, 3, null); // STATE: 새 판 — 상대 · 순서 · 기록 id 비움
+                _order.clear();
+                _saved = false;
+                _playId = '';
+              });
+            }),
+          ),
           HelpButton(title: tr('배틀 추천'), items: _help()),
           const SizedBox(width: 6),
         ],
@@ -80,51 +163,49 @@ class _BattleScreenState extends State<BattleScreen> {
             return ErrorView(message: '${snap.error}', onRetry: () => setState(() => _data = loadMzData()));
           }
           final data = snap.data!;
-          final mine = data.mine(store.tagOwned);
+          if (!_restored) _restore(data);
+          final picked = _foes.any((c) => c != null);
           return ListView(
             padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 32),
             children: [
-              SectionHeader(tr('이번 상대')),
+              _QrStrip(
+                data: data,
+                foes: _foeFighters(),
+                supportId: _supportId,
+                onSupport: (id) => _change(data, () => _supportId = id, recalc: false), // STATE: 서포트 고름
+              ),
+              SectionHeader(tr('이번 상대'), subtitle: _saved ? tr('칸을 눌러 치는 순서 1 · 2 · 3') : ''),
               _FoeSlots(
                 foes: _foes,
-                onPick: (i) async {
+                order: _saved ? _order : const [],
+                onTap: (i) async {
+                  if (_saved) {
+                    if (_foes[i] == null) return;
+                    // STATE: 치는 순서 — 누른 칸은 다음 번호, 다시 누르면 빠짐
+                    _change(data, () => _order.contains(i) ? _order.remove(i) : _order.add(i));
+                    return;
+                  }
                   final c = await pickMzTag(context, data.foePool, title: tr('상대 고르기'));
                   if (c == null || !mounted) return;
-                  setState(() => _foes[i] = c); // STATE: 상대 칸
-                  _recalc(data, mine);
+                  _change(data, () => _foes[i] = c); // STATE: 상대 칸
                 },
-                onClear: (i) {
-                  setState(() => _foes[i] = null); // STATE: 상대 칸 비우기
-                  _recalc(data, mine);
-                },
+                onClear: _saved ? null : (i) => _change(data, () => _foes[i] = null), // STATE: 상대 칸 비우기
               ),
-              const SizedBox(height: 12),
-              _label(tr('먼저 치는 상대')),
-              _pad(
-                SquareSegments<int>(
-                  key: const Key('battle-first-foe'),
-                  values: const [0, 1, 2],
-                  current: _firstFoe,
-                  child: (i) => Text(_foes[i]?.name ?? '${i + 1}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onPick: (i) {
-                    setState(() => _firstFoe = i); // STATE: 먼저 치는 상대
-                    _recalc(data, mine);
-                  },
+              if (picked)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Gp.gutter, 10, Gp.gutter, 0),
+                  child: _saved
+                      ? OutlinedButton(
+                          key: const Key('battle-edit'),
+                          onPressed: () => _change(data, () => _saved = false, recalc: false), // STATE: 상대 고치기
+                          child: Text(tr('상대 고치기')),
+                        )
+                      : FilledButton(
+                          key: const Key('battle-save'),
+                          onPressed: () => _saveFoes(data),
+                          child: Text(tr('저장')),
+                        ),
                 ),
-              ),
-              _label(tr('턴 수')),
-              _pad(
-                SquareSegments<int>(
-                  key: const Key('battle-turns'),
-                  values: const [3, 4, 5],
-                  current: _turns,
-                  child: (n) => Text(trf('{n}턴', {'n': '$n'})),
-                  onPick: (n) {
-                    setState(() => _turns = n); // STATE: 턴 수
-                    _recalc(data, mine);
-                  },
-                ),
-              ),
               _label(tr('먼저 치는 쪽')),
               _pad(
                 SquareSegments<MzFirst>(
@@ -138,23 +219,34 @@ class _BattleScreenState extends State<BattleScreen> {
                       MzFirst.them => '상대 먼저',
                     }),
                   ),
-                  onPick: (f) {
-                    setState(() => _first = f); // STATE: 선공
-                    _recalc(data, mine);
-                  },
+                  onPick: (f) => _change(data, () => _first = f), // STATE: 선공
                 ),
+              ),
+              _label(tr('같은 포켓몬 최대')),
+              _pad(
+                SquareSegments<int>(
+                  key: const Key('battle-max-same'),
+                  values: const [1, 2, 3],
+                  current: _maxSame,
+                  child: (n) => Text(trf('{n}마리', {'n': '$n'})),
+                  onPick: (n) => _change(data, () => _maxSame = n), // STATE: 같은 포켓몬 최대
+                ),
+              ),
+              SwitchListTile(
+                key: const Key('battle-only-mine'),
+                title: Text(tr('내 태그만')),
+                subtitle: Text(tr('끄면 도감 전체에서 고르고 없는 태그는 「없음」')),
+                value: _onlyMine,
+                onChanged: (v) => _change(data, () => _onlyMine = v), // STATE: 내 태그만
               ),
               SwitchListTile(
                 key: const Key('battle-high-balls'),
                 title: Text(tr('좋은 볼 노리기')),
                 subtitle: Text(tr('★5 · ★6 태그를 자리에 남기는 쪽으로')),
                 value: _highBalls,
-                onChanged: (v) {
-                  setState(() => _highBalls = v); // STATE: 좋은 볼 노리기
-                  _recalc(data, mine);
-                },
+                onChanged: (v) => _change(data, () => _highBalls = v), // STATE: 좋은 볼 노리기
               ),
-              ..._result(data, mine),
+              ..._result(data, store.tagOwned),
             ],
           );
         },
@@ -163,7 +255,7 @@ class _BattleScreenState extends State<BattleScreen> {
   }
 
   Widget _label(String s) => Padding(
-    padding: const EdgeInsets.fromLTRB(Gp.gutter, 10, Gp.gutter, 6),
+    padding: const EdgeInsets.fromLTRB(Gp.gutter, 12, Gp.gutter, 6),
     child: Text(
       s,
       style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
@@ -175,10 +267,12 @@ class _BattleScreenState extends State<BattleScreen> {
     child: w,
   );
 
-  List<MzFighter> _foeFighters() => [
+  List<TagCard> _foeCards() => [
     for (final c in _foes)
-      if (c != null) ?fighterOf(c),
+      if (c != null && c.battle != null) c,
   ];
+
+  List<MzFighter> _foeFighters() => [for (final c in _foeCards()) ?fighterOf(c)];
 
   List<int> _foeOrder() {
     final picked = [
@@ -187,21 +281,29 @@ class _BattleScreenState extends State<BattleScreen> {
     ];
     // 칸 번호 → 엔진 칸 번호 (빈 칸 · 수치 없는 칸은 빠진다)
     final idx = {for (final (k, i) in picked.indexed) i: k};
-    final order = [_firstFoe, for (var i = 0; i < 3; i++) i].where(idx.containsKey).toSet().toList();
+    final order = [..._order, for (var i = 0; i < 3; i++) i].where(idx.containsKey).toSet().toList();
     return [for (final i in order) idx[i]!];
   }
 
-  Future<void> _recalc(MzData data, List<TagCard> mine) async {
+  /// 고를 수 있는 태그 — 내 태그만이면 구매함, 아니면 도감 전체 (배틀 수치가 있는 것)
+  List<TagCard> _pool(MzData data, Set<String> owned) => _onlyMine
+      ? data.mine(owned)
+      : [
+          for (final c in data.byTag.values)
+            if (c.battle != null) c,
+        ];
+
+  Future<void> _recalc(MzData data) async {
     final foes = _foeFighters();
-    final my = [for (final c in mine) ?fighterOf(c)];
-    if (foes.isEmpty || my.isEmpty) {
+    final pool = [for (final c in _pool(data, Marks.read(context).store.tagOwned)) ?fighterOf(c)];
+    if (foes.isEmpty || pool.isEmpty) {
       setState(() => _plans = null); // STATE: 계산 지움
       return;
     }
     final ask = ++_ask;
     setState(() => _busy = true); // STATE: 계산 중
-    final setup = MzSetup(foes: foes, foeOrder: _foeOrder(), turns: _turns, first: _first, highBalls: _highBalls);
-    final plans = await battlePlanner(my, setup);
+    final setup = MzSetup(foes: foes, foeOrder: _foeOrder(), first: _first, highBalls: _highBalls);
+    final plans = await battlePlanner(pool, setup, _maxSame);
     if (!mounted || ask != _ask) return;
     setState(() {
       _plans = plans; // STATE: 계산 결과
@@ -210,24 +312,42 @@ class _BattleScreenState extends State<BattleScreen> {
     });
   }
 
-  List<Widget> _result(MzData data, List<TagCard> mine) {
+  /// 저장 → 한 판 기록에 이 판 (처음이면 새로, 다음부터는 같은 판을 고침) — 2026-12-12 주인: 자동으로 기록에
+  void _saveFoes(MzData data, {bool toast = true}) {
+    final store = Marks.read(context).store;
+    final foes = _foes.whereType<TagCard>().toList();
+    if (foes.isEmpty) return;
+    final old = _playId.isEmpty ? null : store.mzPlay(_playId);
+    final id = old?.id ?? 'mz-${DateTime.now().microsecondsSinceEpoch}-${math.Random().nextInt(1 << 20)}';
+    store.saveMzPlay(
+      MzPlay(
+        id: id,
+        at: old?.at ?? DateTime.now(),
+        store: old?.store ?? (mzStores(store.mzPlays).firstOrNull ?? ''),
+        startPrice: old?.startPrice ?? mzDefaultPrice,
+        foes: [for (final f in foes) f.tagId],
+        foeGrades: [for (final f in foes) f.grade ?? 0],
+        captures: old?.captures ?? const [],
+      ),
+    );
+    _change(data, () {
+      _playId = id; // STATE: 이 판 기록 id
+      _saved = true;
+      _order.clear();
+    }, recalc: false);
+    if (toast) showToast(context, tr('한 판 기록에 저장했어요'));
+  }
+
+  List<Widget> _result(MzData data, Set<String> owned) {
     final foes = _foeFighters();
-    if (mine.isEmpty) {
+    final pool = _pool(data, owned);
+    if (pool.isEmpty) {
       return [EmptyView(message: tr('구매함에 메자스타 태그를 넣으면 추천해 드려요'))];
     }
     if (foes.isEmpty) return const [];
-    final foeCards = [
-      for (final c in _foes)
-        if (c != null && c.battle != null) c,
-    ];
+    final mineTags = {for (final c in data.mine(owned)) c.tagId};
+    final foeCards = _foeCards();
     final missing = _foes.where((c) => c != null && c.battle == null).length;
-    final supports = data.supports;
-    final ranked = rankSupports([
-      for (final s in supports)
-        if (s.types.isNotEmpty) MzSupport(id: s.id, type: s.types.first),
-    ], foes);
-    final supportCard =
-        supports.where((s) => s.id == (_supportId ?? ranked.firstOrNull?.$1.id)).firstOrNull ?? supports.firstOrNull;
     final plans = _plans;
     final plan = plans == null || plans.isEmpty ? null : plans[_shown.clamp(0, plans.length - 1)];
     TagCard cardOf(MzFighter f) => data.byTag[f.id]!;
@@ -240,28 +360,14 @@ class _BattleScreenState extends State<BattleScreen> {
             style: TextStyle(fontSize: Gp.t12, color: Gp.danger),
           ),
         ),
-      if (supportCard != null) ...[
-        SectionHeader(tr('서포트 포켓몬')),
-        _SupportCard(
-          card: supportCard,
-          foes: foeCards,
-          recommended: supportCard.id == ranked.firstOrNull?.$1.id,
-          onTap: () => MzQrStore.instance.has(supportCard.id)
-              ? openQrFull(context, supportCard.id, supportCard.name)
-              : addQrPhoto(context, supportCard.id),
-          onChange: () async {
-            final c = await pickMzTag(context, supports, title: tr('서포트 포켓몬'));
-            if (c != null && mounted) setState(() => _supportId = c.id); // STATE: 서포트 고름
-          },
-        ),
-      ],
       SectionHeader(
-        tr('내 태그에서 고른 3장'),
-        subtitle: trf('구매함 {n}장 중', {'n': '${mine.length}'}),
+        tr('추천 3장'),
+        subtitle: _onlyMine ? trf('구매함 {n}장 중', {'n': '${pool.length}'}) : tr('도감 전체에서'),
         trailing: _busy ? MiniSpinner() : null,
       ),
       if (plan == null && !_busy) EmptyView(message: tr('계산할 수 없어요')),
       if (plan != null) ...[
+        _FoeHeader(foeCards),
         for (final (i, f) in plan.team.indexed)
           _TeamRow(
             key: ValueKey('battle-team-$i'),
@@ -269,25 +375,21 @@ class _BattleScreenState extends State<BattleScreen> {
             fighter: f,
             foes: [for (final c in foeCards) fighterOf(c)!],
             left: plan.teamLeft[i],
+            missing: !mineTags.contains(f.id),
             onTap: () => _showStrikes(cardOf(f), f, foeCards),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Gp.gutter, 2, Gp.gutter, 0),
-          child: Text(
-            trf('칸 = {names} 순서 · 같은 타입 ×1.2 포함', {'names': foeCards.map((c) => c.name).join(' · ')}),
-            style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
-          ),
-        ),
         SectionHeader(tr('턴 계획')),
         _TurnList(plan: plan, foeCards: foeCards, teamCards: [for (final f in plan.team) cardOf(f)]),
         if (plans!.length > 1) ...[
-          SectionHeader(tr('다른 조합')),
+          SectionHeader(tr('다른 좋은 조합')),
           for (final (i, p) in plans.indexed)
             if (i != _shown)
-              ListTile(
+              _AltRow(
                 key: ValueKey('battle-alt-$i'),
-                title: Text(p.team.map((f) => cardOf(f).name).join(' · ')),
-                trailing: const Icon(Icons.chevron_right),
+                cards: [for (final f in p.team) cardOf(f)],
+                missing: [for (final f in p.team) !mineTags.contains(f.id)],
+                foesDown: p.foesDown,
+                foeCount: foeCards.length,
                 onTap: () => setState(() => _shown = i), // STATE: 다른 조합 보기
               ),
         ],
@@ -296,8 +398,12 @@ class _BattleScreenState extends State<BattleScreen> {
           child: FilledButton.icon(
             key: const Key('battle-log'),
             icon: const Icon(Icons.edit_note_outlined),
-            label: Text(tr('이 판 기록하기')),
-            onPressed: () => openPage(context, PlayEditScreen(foes: foeCards)),
+            label: Text(tr('포획 적기')),
+            onPressed: () {
+              final store = Marks.read(context).store;
+              if (_playId.isEmpty || store.mzPlay(_playId) == null) _saveFoes(data, toast: false);
+              openPage(context, PlayEditScreen(play: store.mzPlay(_playId), foes: foeCards));
+            },
           ),
         ),
         Padding(
@@ -322,56 +428,246 @@ class _BattleScreenState extends State<BattleScreen> {
     HelpItem(Icons.groups_outlined, tr('기술은 상대 3마리를 모두 같은 피해로 쳐요')),
     HelpItem(Icons.heart_broken_outlined, tr('HP 가 0 이 되면 기절 — 우리 태그도 기절할 수 있어요')),
     HelpItem(Icons.auto_awesome_outlined, tr('메가진화 · 다이맥스 · Z기술은 한 판에 한 번')),
+    HelpItem(Icons.save_outlined, tr('저장하면 한 판 기록에 이 판이 들어가요')),
   ];
 }
 
-/// RB-1 상대 3칸
+/// RB-0 QR 줄: 트레이너 ID · 서포트 티켓 (공식 그림) — 누르면 크게, 아래 펼침으로 다른 티켓
+class _QrStrip extends StatelessWidget {
+  const _QrStrip({required this.data, required this.foes, required this.supportId, required this.onSupport});
+  final MzData data;
+  final List<MzFighter> foes;
+  final String? supportId;
+  final ValueChanged<String> onSupport;
+
+  @override
+  Widget build(BuildContext context) {
+    final supports = data.supports;
+    final byId = {for (final s in supports) s.id: s};
+    final ranked = [
+      for (final (s, _) in rankSupports([
+        for (final s in supports)
+          if (s.types.isNotEmpty) MzSupport(id: s.id, type: s.types.first),
+      ], foes))
+        ?byId[s.id],
+      for (final s in supports)
+        if (s.types.isEmpty) s,
+    ];
+    final best = foes.isEmpty ? null : ranked.firstOrNull;
+    final card = byId[supportId] ?? best ?? supports.firstOrNull;
+    return ListenableBuilder(
+      listenable: MzQrStore.instance,
+      builder: (context, _) {
+        final id = MzQrStore.instance[mzAccountQr];
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 12, Gp.gutter, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _QrTile(
+                  key: const Key('battle-id-qr'),
+                  label: tr('내 트레이너 ID'),
+                  onTap: () =>
+                      id == null ? addQrPhoto(context, mzAccountQr) : openQrFull(context, mzAccountQr, tr('내 트레이너 ID')),
+                  child: id == null
+                      ? Center(
+                          child: Text(
+                            tr('사진으로 넣기'),
+                            style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                          ),
+                        )
+                      : ColoredBox(color: Colors.white, child: CroppedImage(id.bytes, id.box)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: card == null
+                    ? const SizedBox.shrink()
+                    : Column(
+                        children: [
+                          _QrTile(
+                            key: const Key('battle-support'),
+                            label: card.id == best?.id ? tr('추천 서포트') : tr('서포트'),
+                            onTap: () => openTicketFull(context, card),
+                            child: AppImage(card.image, fit: BoxFit.contain),
+                          ),
+                          const SizedBox(height: 4),
+                          DropdownButton<String>(
+                            key: const Key('battle-support-pick'),
+                            isExpanded: true,
+                            underline: const SizedBox.shrink(),
+                            value: card.id,
+                            items: [for (final s in ranked) DropdownMenuItem(value: s.id, child: _TicketItem(s))],
+                            onChanged: (v) {
+                              if (v == null) return;
+                              // 같은 티켓을 다시 고르면 크게 (2026-12-12 주인: 다시 누르면 큰 그림)
+                              v == card.id ? openTicketFull(context, card) : onSupport(v);
+                            },
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TicketItem extends StatelessWidget {
+  const _TicketItem(this.card);
+  final TagCard card;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      SizedBox.square(dimension: 28, child: AppImage(card.image, fit: BoxFit.contain)),
+      const SizedBox(width: 6),
+      if (card.types.isNotEmpty) ...[typeIcon(card.types.first, size: 14), const SizedBox(width: 4)],
+      Expanded(
+        child: Text(
+          card.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+        ),
+      ),
+    ],
+  );
+}
+
+class _QrTile extends StatelessWidget {
+  const _QrTile({super.key, required this.label, required this.onTap, required this.child});
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Gp.panel,
+    borderRadius: BorderRadius.circular(Gp.radius),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(Gp.radius),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 96,
+              child: Center(child: AspectRatio(aspectRatio: 1, child: child)),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// 둥근 번호 (치는 순서 · 턴)
+class _NumDot extends StatelessWidget {
+  const _NumDot(this.n, {super.key, this.size = 24});
+  final int n;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: Gp.accent, shape: BoxShape.circle),
+    child: Text(
+      '$n',
+      style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: Colors.white),
+    ),
+  );
+}
+
+/// RB-1 상대 3칸 — 저장 뒤엔 누른 순서 번호
 class _FoeSlots extends StatelessWidget {
-  const _FoeSlots({required this.foes, required this.onPick, required this.onClear});
+  const _FoeSlots({required this.foes, required this.order, required this.onTap, required this.onClear});
   final List<TagCard?> foes;
-  final ValueChanged<int> onPick, onClear;
+  final List<int> order;
+  final ValueChanged<int> onTap;
+  final ValueChanged<int>? onClear;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < 3; i++) ...[
           if (i > 0) const SizedBox(width: 8),
+          Expanded(child: foes[i] == null ? _empty(i) : _filled(i, foes[i]!)),
+        ],
+      ],
+    ),
+  );
+
+  Widget _empty(int i) => InkWell(
+    key: ValueKey('battle-foe-$i'),
+    borderRadius: BorderRadius.circular(Gp.radius),
+    onTap: () => onTap(i),
+    child: Container(
+      height: 112,
+      decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.radius)),
+      child: Icon(Icons.add, color: Gp.muted),
+    ),
+  );
+
+  Widget _filled(int i, TagCard c) {
+    final n = order.indexOf(i);
+    return Stack(
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Gp.radius),
+            border: Border.all(color: n >= 0 ? Gp.accent : Colors.transparent, width: 2),
+          ),
+          child: MzTagChip(key: ValueKey('battle-foe-$i'), card: c, size: 80, showTypes: true, onTap: () => onTap(i)),
+        ),
+        if (n >= 0) Positioned(left: 4, top: 4, child: _NumDot(n + 1, key: ValueKey('battle-foe-order-$i'))),
+        if (onClear case final clear?)
+          Positioned(
+            right: 0,
+            top: 0,
+            child: IconButton(
+              key: ValueKey('battle-foe-clear-$i'),
+              visualDensity: VisualDensity.compact,
+              tooltip: tr('비우기'),
+              icon: const Icon(Icons.close, size: Gp.iS),
+              onPressed: () => clear(i),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 배율 칸 위 상대 그림 줄 (칸 = 상대 순서)
+class _FoeHeader extends StatelessWidget {
+  const _FoeHeader(this.foes);
+  final List<TagCard> foes;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gp.gutter + 68, 0, Gp.gutter + 54, 2),
+    child: Row(
+      children: [
+        for (final (i, c) in foes.indexed) ...[
+          if (i > 0) const SizedBox(width: 4),
           Expanded(
-            child: foes[i] == null
-                ? InkWell(
-                    key: ValueKey('battle-foe-$i'),
-                    borderRadius: BorderRadius.circular(Gp.radius),
-                    onTap: () => onPick(i),
-                    child: Container(
-                      height: 112,
-                      decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.radius)),
-                      child: Icon(Icons.add, color: Gp.muted),
-                    ),
-                  )
-                : Stack(
-                    children: [
-                      MzTagChip(
-                        key: ValueKey('battle-foe-$i'),
-                        card: foes[i]!,
-                        size: 80,
-                        caption: foes[i]!.types.map((t) => tr(typeLabels[t] ?? t)).join(' · '),
-                        onTap: () => onPick(i),
-                      ),
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: IconButton(
-                          key: ValueKey('battle-foe-clear-$i'),
-                          visualDensity: VisualDensity.compact,
-                          tooltip: tr('비우기'),
-                          icon: const Icon(Icons.close, size: Gp.iS),
-                          onPressed: () => onClear(i),
-                        ),
-                      ),
-                    ],
-                  ),
+            child: SizedBox(height: 28, child: AppImage(c.image, fit: BoxFit.contain)),
           ),
         ],
       ],
@@ -398,7 +694,7 @@ class _MultCells extends StatelessWidget {
               borderRadius: BorderRadius.circular(Gp.rSmall),
             ),
             child: Text(
-              multLabel(m),
+              '×${multLabel(m)}',
               style: TextStyle(fontSize: Gp.t12, color: multColor(m), fontWeight: FontWeight.w600),
             ),
           ),
@@ -408,45 +704,49 @@ class _MultCells extends StatelessWidget {
   );
 }
 
-/// RB-3 서포트 포켓몬
-class _SupportCard extends StatelessWidget {
-  const _SupportCard({
-    required this.card,
-    required this.foes,
-    required this.recommended,
-    required this.onTap,
-    required this.onChange,
-  });
-  final TagCard card;
-  final List<TagCard> foes;
-  final bool recommended;
-  final VoidCallback onTap, onChange;
+/// 「없음」 표시 (도감 전체에서 고른 태그 중 구매함에 없는 것)
+class _MissingMark extends StatelessWidget {
+  const _MissingMark();
 
   @override
-  Widget build(BuildContext context) {
-    final type = card.types.firstOrNull ?? '';
-    return ThumbRow(
-      key: const Key('battle-support'),
-      image: card.image,
-      title: card.name,
-      titleLead: type.isEmpty ? null : typeIcon(type, size: 16),
-      subtitle: joinDot([
-        card.local,
-        if (recommended) tr('이번 상대에게 추천'),
-        if (MzQrStore.instance.has(card.id)) tr('누르면 QR') else tr('누르면 QR 넣기'),
-      ]),
-      trailing: IconButton(
-        key: const Key('battle-support-change'),
-        tooltip: tr('다른 티켓'),
-        icon: const Icon(Icons.swap_horiz),
-        onPressed: onChange,
-      ),
-      onTap: onTap,
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+    decoration: BoxDecoration(color: Gp.danger, borderRadius: BorderRadius.circular(Gp.rSmall)),
+    child: Text(
+      tr('없음'),
+      style: TextStyle(fontSize: Gp.t11, fontWeight: FontWeight.w700, color: Colors.white),
+    ),
+  );
 }
 
-/// RB-4 고른 태그 한 줄
+/// 태그 그림 (없는 태그면 흐리게 + 「없음」)
+class _TagPic extends StatelessWidget {
+  const _TagPic(this.card, {required this.size, this.missing = false});
+  final TagCard card;
+  final double size;
+  final bool missing;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: Opacity(
+            opacity: missing ? 0.55 : 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Gp.radius),
+              child: AppImage(card.image, fit: BoxFit.contain),
+            ),
+          ),
+        ),
+        if (missing) const Positioned(left: 0, bottom: 0, child: _MissingMark()),
+      ],
+    ),
+  );
+}
+
+/// RB-4 추천 태그 한 줄
 class _TeamRow extends StatelessWidget {
   const _TeamRow({
     super.key,
@@ -454,12 +754,14 @@ class _TeamRow extends StatelessWidget {
     required this.fighter,
     required this.foes,
     required this.left,
+    required this.missing,
     required this.onTap,
   });
   final TagCard card;
   final MzFighter fighter;
   final List<MzFighter> foes;
   final double left;
+  final bool missing;
   final VoidCallback onTap;
 
   @override
@@ -468,20 +770,14 @@ class _TeamRow extends StatelessWidget {
     final mults = [
       for (final f in foes) typeMult(move.type, f.types) * (fighter.types.contains(move.type) ? mzStab : 1),
     ];
-    final gimmick = card.battle!.gimmick;
+    final gimmick = gimmickIcon(card.battle!.gimmick, size: 18);
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 6),
         child: Row(
           children: [
-            SizedBox.square(
-              dimension: 56,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(Gp.radius),
-                child: AppImage(card.image, fit: BoxFit.contain),
-              ),
-            ),
+            _TagPic(card, size: 56, missing: missing),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -489,45 +785,26 @@ class _TeamRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
+                      typeIcon(move.type, size: 16),
+                      const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          '${card.name} · ${move.label}',
+                          card.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      typeIcon(move.type, size: 14),
+                      if (gimmick != null) ...[const SizedBox(width: 4), gimmick],
                     ],
                   ),
-                  if (gimmick.isNotEmpty)
-                    Text(
-                      gimmickLabel(gimmick),
-                      style: TextStyle(fontSize: Gp.t11, color: Gp.accent),
-                    ),
                   const SizedBox(height: 4),
                   _MultCells(mults),
                 ],
               ),
             ),
             const SizedBox(width: 10),
-            Column(
-              children: [
-                Text(
-                  left <= 0 ? tr('기절') : '${(left * 100).round()}%',
-                  style: TextStyle(
-                    fontSize: Gp.t14,
-                    fontWeight: FontWeight.w700,
-                    color: left <= 0 ? Gp.danger : Gp.ink,
-                  ),
-                ),
-                Text(
-                  tr('끝난 뒤 HP'),
-                  style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
-                ),
-              ],
-            ),
+            HpRing(image: card.image, after: left, size: 44, label: false),
           ],
         ),
       ),
@@ -535,119 +812,178 @@ class _TeamRow extends StatelessWidget {
   }
 }
 
-/// RB-5 턴 계획
+/// RB-7 다른 좋은 조합 (그림 3장 + 쓰러뜨리는 상대 수 점)
+class _AltRow extends StatelessWidget {
+  const _AltRow({
+    super.key,
+    required this.cards,
+    required this.missing,
+    required this.foesDown,
+    required this.foeCount,
+    required this.onTap,
+  });
+  final List<TagCard> cards;
+  final List<bool> missing;
+  final int foesDown, foeCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 6),
+      child: Row(
+        children: [
+          for (final (i, c) in cards.indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            _TagPic(c, size: 48, missing: missing[i]),
+          ],
+          const Spacer(),
+          // 쓰러뜨리는 상대 수 = 빨간 점
+          for (var i = 0; i < foeCount; i++)
+            Padding(
+              padding: const EdgeInsets.only(left: 3),
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: i < foesDown ? Gp.danger : Gp.line),
+              ),
+            ),
+          const SizedBox(width: 6),
+          Icon(Icons.chevron_right, color: Gp.muted),
+        ],
+      ),
+    ),
+  );
+}
+
+/// RB-5 턴 계획 — 그림: 친 태그(기술 타입 · 기믹) → 맞은 쪽 HP 원 (깎인 만큼 옅은 빨강 · -%)
 class _TurnList extends StatelessWidget {
   const _TurnList({required this.plan, required this.foeCards, required this.teamCards});
   final MzPlan plan;
   final List<TagCard> foeCards, teamCards;
 
-  String _hp(List<TagCard> cards, List<double> left) => [
-    for (final (i, c) in cards.indexed) '${c.name} ${left[i] <= 0 ? tr('기절') : '${(left[i] * 100).round()}%'}',
-  ].join(' · ');
-
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (final t in plan.turns)
-        Padding(
+  Widget build(BuildContext context) {
+    var foeHp = [for (final _ in foeCards) 1.0];
+    var teamHp = [for (final _ in teamCards) 1.0];
+    final rows = <Widget>[];
+    for (final t in plan.turns) {
+      final lines = <Widget>[];
+      void ours() {
+        final h = t.ours;
+        if (h == null) return;
+        final who = teamCards[h.attacker];
+        lines.add(
+          _HitLine(
+            key: ValueKey('battle-turn-${t.turn}-ours'),
+            attacker: who,
+            moveType: h.move.type,
+            gimmick: h.gimmick == null ? null : who.battle!.gimmick,
+            targets: foeCards,
+            before: foeHp,
+            after: h.left,
+          ),
+        );
+        foeHp = h.left;
+      }
+
+      void theirs() {
+        final h = t.theirs;
+        if (h == null) return;
+        lines.add(
+          _HitLine(
+            key: ValueKey('battle-turn-${t.turn}-theirs'),
+            attacker: foeCards[h.attacker],
+            moveType: h.move.type,
+            foe: true,
+            targets: teamCards,
+            before: teamHp,
+            after: h.left,
+          ),
+        );
+        teamHp = h.left;
+      }
+
+      if (t.usFirst) {
+        ours();
+        theirs();
+      } else {
+        theirs();
+        ours();
+      }
+      rows.add(
+        Container(
           key: ValueKey('battle-turn-${t.turn}'),
-          padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 8),
+          margin: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 8),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+          decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.radius)),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 44,
-                child: Text(
-                  trf('{n}턴', {'n': '${t.turn}'}),
-                  style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final line in [
-                      if (t.usFirst) _ours(t) else _theirs(t),
-                      if (t.usFirst) _theirs(t) else _ours(t),
-                    ])
-                      ?line,
-                  ],
-                ),
-              ),
+              _NumDot(t.turn, size: 26),
+              const SizedBox(width: 8),
+              Expanded(child: Column(children: lines)),
             ],
           ),
         ),
-      if (plan.foesDown > 0 || plan.oursDown > 0)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
-          child: Text(
-            trf('상대 {a}마리 쓰러뜨림 · 우리 {b}마리 기절', {'a': '${plan.foesDown}', 'b': '${plan.oursDown}'}),
-            style: TextStyle(fontSize: Gp.t12, color: plan.oursDown > 0 ? Gp.danger : Gp.muted),
-          ),
-        ),
-    ],
-  );
-
-  Widget? _ours(MzTurn t) {
-    final h = t.ours;
-    if (h == null) {
-      return Text(
-        tr('우리: 칠 수 있는 태그가 없어요'),
-        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
       );
     }
-    final who = teamCards[h.attacker];
-    final g = h.gimmick;
-    final move = who.battle!.moves.where((m) => m.name == h.move.name).firstOrNull;
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '${who.name} · ${move?.label ?? h.move.name}',
-            style: TextStyle(fontWeight: FontWeight.w600, color: Gp.ink),
-          ),
-          if (g != null)
-            TextSpan(
-              text: '  ${gimmickLabel(who.battle!.gimmick)}',
-              style: TextStyle(color: Gp.accent),
-            ),
-          TextSpan(
-            text: '\n→ ${_hp(foeCards, h.left)}',
-            style: TextStyle(color: Gp.muted),
-          ),
-        ],
-      ),
-      style: const TextStyle(fontSize: Gp.t12),
-    );
+    return Column(children: rows);
   }
+}
 
-  Widget? _theirs(MzTurn t) {
-    final h = t.theirs;
-    if (h == null) return null;
-    final who = foeCards[h.attacker];
-    final move = who.battle!.moves.where((m) => m.name == h.move.name).firstOrNull;
-    final downs = [
-      for (final (i, l) in h.left.indexed)
-        if (l <= 0 && h.damage[i] > 0) teamCards[i].name,
-    ];
-    return Text.rich(
-      TextSpan(
+/// 한 번 치기: [attacker] 그림(+ 기술 타입 · 기믹) → [targets] HP 원
+class _HitLine extends StatelessWidget {
+  const _HitLine({
+    super.key,
+    required this.attacker,
+    required this.moveType,
+    required this.targets,
+    required this.before,
+    required this.after,
+    this.gimmick,
+    this.foe = false,
+  });
+  final TagCard attacker;
+  final String moveType;
+  final String? gimmick;
+  final bool foe;
+  final List<TagCard> targets;
+  final List<double> before, after;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = gimmick == null ? null : gimmickIcon(gimmick!, size: 18);
+    final tint = foe ? Gp.danger : Gp.accent;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
         children: [
-          TextSpan(
-            text: trf('상대 {name}', {'name': who.name}),
-            style: TextStyle(color: Gp.ink),
+          SizedBox.square(
+            dimension: 52,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: tint.withValues(alpha: 0.10)),
+                    child: ClipOval(child: AppImage(attacker.image, fit: BoxFit.contain)),
+                  ),
+                ),
+                Positioned(right: 0, bottom: 0, child: typeIcon(moveType, size: 18)),
+                if (g != null) Positioned(left: 0, top: 0, child: g),
+              ],
+            ),
           ),
-          TextSpan(
-            text: ' · ${move?.label ?? h.move.name}',
-            style: TextStyle(color: Gp.ink),
-          ),
-          TextSpan(
-            text: '\n→ ${_hp(teamCards, h.left)}',
-            style: TextStyle(color: downs.isEmpty ? Gp.muted : Gp.danger),
-          ),
+          Icon(Icons.chevron_right, color: tint),
+          for (final (i, c) in targets.indexed)
+            Expanded(
+              child: Center(
+                child: HpRing(image: c.image, before: before[i], after: after[i], size: 42),
+              ),
+            ),
         ],
       ),
-      style: const TextStyle(fontSize: Gp.t12),
     );
   }
 }

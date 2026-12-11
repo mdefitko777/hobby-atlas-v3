@@ -88,7 +88,14 @@ class _TagEdgeState extends State<TagEdge> {
                 bottom: 0,
                 left: left ? (_open ? 0 : -(panelW + 24)) : (_open ? box.maxWidth - panelW : box.maxWidth + 24),
                 width: panelW,
-                child: _TagEdgePanel(left: left, onClose: () => _setOpen(false)),
+                child: _TagEdgePanel(
+                  left: left,
+                  onClose: () => _setOpen(false),
+                  // 도구 화면에서 돌아오면 판을 다시 연다 (홈으로 떨어지지 않게)
+                  onReopen: () {
+                    if (mounted && widget.enabled) _setOpen(true);
+                  },
+                ),
               ),
               if (!_open)
                 AnimatedPositioned(
@@ -191,8 +198,9 @@ class _TagEdgeHandle extends StatelessWidget {
 
 /// 판 — 제목 · ✕ + 태그 도감 입구 칸 (도감 › 포켓몬 의 태그 줄과 같은 칸)
 class _TagEdgePanel extends StatelessWidget {
-  const _TagEdgePanel({required this.onClose, this.left = false});
+  const _TagEdgePanel({required this.onClose, this.onReopen, this.left = false});
   final VoidCallback onClose;
+  final VoidCallback? onReopen;
 
   /// 왼쪽에서 나오면 오른쪽 모서리가 둥글다
   final bool left;
@@ -228,7 +236,7 @@ class _TagEdgePanel extends StatelessWidget {
             ),
             TagGameCards(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), onPicked: onClose),
             // 메자스타 도구 (기계 앞에서 바로 QR · 기록)
-            MzToolRow(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), onPicked: onClose),
+            MzToolRow(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), onPicked: onClose, onReturned: onReopen),
           ],
         ),
       ),

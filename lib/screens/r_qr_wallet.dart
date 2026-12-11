@@ -3,12 +3,14 @@
 // ┌──────── 디자인 가이드 대응표: R-QR QR 지갑 ───────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명                    │ 비즈니스 명칭(한글)                       │ 원칙(P번호) │
 // │ QR-1  │ _QrCard (트레이너 ID)              │ 내 트레이너 ID QR: 넣기 · 바꾸기 · 지우기 (이 기기에만) │ P07 · P05 │
-// │ QR-2  │ ThumbRow (서포트 티켓 줄)           │ 지금 서포트 포켓몬 티켓: 공식 그림 · 기술 · n탄 · QR 넣음 표시 │ P06 · P07 │
+// │ QR-2  │ ThumbRow (서포트 티켓 줄)           │ 지금 서포트 포켓몬 티켓: 공식 그림 · 기술 · n탄 — 누르면 공식 티켓 크게 (QR-5) │ P06 · P07 │
 // │ QR-3  │ addQrPhoto (카메라 · 갤러리 → 틀)    │ 사진에서 QR 을 찾아 자동으로 자르고, 못 찾으면 손으로 틀 │ P07 · P09 │
 // │ QR-4  │ QrFullScreen (흰 바탕)             │ QR 크게 보기 — 기계에 갖다 대기             │ P02 · P08   │
+// │ QR-5  │ TicketFullScreen (흰 바탕)         │ 서포트 티켓 크게: 공식 그림에서 QR 을 찾아 크게 (못 찾으면 티켓 전체) · 내 사진이 있으면 그것 │ P02 · P07 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
-// 사진 · 틀은 이 기기 파일(mezastar_qr.json)에만 — 계정 · 다른 기기로 가지 않는다 (트레이너 ID 는 내 계정 열쇠).
-// 공유 사이트의 티켓 QR 그림은 넣지 않는다 — 내가 가진 티켓을 직접 찍는다.
+// 사진 · 틀은 이 기기 파일(mezastar_qr.json)에만 — 계정 · 다른 기기로 가지 않는다 (트레이너 ID 는 내 계정 열쇠 —
+// 로그인해도 다른 기기에서 보이지 않는다, 기기마다 한 번 찍는다).
+// 서포트 티켓은 공식 사이트 그림에 QR 이 들어 있어 사진 없이 바로 크게 (2026-12-12 주인: 직접 올리지 않게).
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -16,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../data/mezastar_qr.dart';
+import '../data/net_image_files.dart';
 import '../data/qr_finder.dart';
 import '../data/tag_atlas.dart';
 import '../l10n/l10n.dart';
@@ -93,10 +96,8 @@ class _QrWalletScreenState extends State<QrWalletScreen> {
                         if (s.supportSet > 0) trf('{n}탄', {'n': '${s.supportSet}'}),
                       ]),
                       leading: s.types.isEmpty ? null : typeIcon(s.types.first),
-                      trailing: qr.has(s.id)
-                          ? Icon(Icons.qr_code_2, color: Gp.accent)
-                          : Icon(Icons.add_a_photo_outlined, color: Gp.muted),
-                      onTap: () => qr.has(s.id) ? openQrFull(context, s.id, s.name) : addQrPhoto(context, s.id),
+                      trailing: Icon(Icons.qr_code_2, color: Gp.accent),
+                      onTap: () => openTicketFull(context, s),
                     ),
               ],
             );
@@ -250,6 +251,94 @@ class QrFullScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(24),
                   child: CroppedImage(e.bytes, e.box, key: const Key('qr-full-image')),
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+/// QR-5 서포트 티켓 크게 — 내가 찍어 넣은 사진이 있으면 그것, 아니면 공식 티켓 그림
+Future<void> openTicketFull(BuildContext context, TagCard card) => Navigator.of(context).push<void>(
+  MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) =>
+        MzQrStore.instance.has(card.id) ? QrFullScreen(qrKey: card.id, label: card.name) : TicketFullScreen(card: card),
+  ),
+);
+
+/// 공식 티켓 그림 받기 — 테스트는 바꿔 끼운다
+@visibleForTesting
+Future<Uint8List?> Function(String url) ticketBytes = (url) async {
+  try {
+    return await (await NetImageFiles.manager.getSingleFile(url)).readAsBytes();
+  } on Object {
+    return null;
+  }
+};
+
+class TicketFullScreen extends StatefulWidget {
+  const TicketFullScreen({super.key, required this.card});
+  final TagCard card;
+
+  @override
+  State<TicketFullScreen> createState() => _TicketFullScreenState();
+}
+
+class _TicketFullScreenState extends State<TicketFullScreen> {
+  Uint8List? _bytes;
+  CropBox? _box;
+  bool _whole = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _find();
+  }
+
+  Future<void> _find() async {
+    final b = await ticketBytes(widget.card.image);
+    if (b == null || !mounted) return;
+    final box = await qrFinder(b);
+    if (mounted) {
+      setState(() {
+        _bytes = b; // STATE: 티켓 그림 · QR 틀
+        _box = box;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes, box = _box;
+    final qr = bytes != null && box != null && !_whole;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        title: Text(widget.card.name),
+        actions: [
+          if (box != null)
+            IconButton(
+              key: const Key('ticket-whole'),
+              tooltip: _whole ? tr('QR 만') : tr('티켓 전체'),
+              icon: Icon(_whole ? Icons.qr_code_2 : Icons.crop_free),
+              onPressed: () => setState(() => _whole = !_whole), // STATE: QR 만 ↔ 티켓 전체
+            ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: qr
+                ? CroppedImage(bytes, box, key: const Key('ticket-qr'))
+                : InteractiveViewer(
+                    maxScale: 4,
+                    child: AppImage(widget.card.image, key: const Key('ticket-image'), fit: BoxFit.contain),
+                  ),
+          ),
         ),
       ),
     );

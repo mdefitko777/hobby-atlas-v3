@@ -44,7 +44,7 @@ class MzQrStore extends ChangeNotifier {
           if (img.isEmpty) continue;
           _items[e.key] = MzQrEntry(
             base64Decode(img),
-            b.length == 4 ? (left: b[0], top: b[1], right: b[2], bottom: b[3]) : fullCrop,
+            b.length == 4 ? usableBox((left: b[0], top: b[1], right: b[2], bottom: b[3])) : fullCrop,
           );
         }
       } on FormatException {
@@ -56,7 +56,7 @@ class MzQrStore extends ChangeNotifier {
   }
 
   Future<void> put(String key, Uint8List bytes, CropBox box) async {
-    _items[key] = MzQrEntry(bytes, box);
+    _items[key] = MzQrEntry(bytes, usableBox(box));
     notifyListeners();
     await _save();
   }
@@ -102,10 +102,13 @@ CropBox qrBoxFrom(List<(double, double)> corners, double width, double height, {
   }
   final side = (r - l) > (b - t) ? (r - l) : (b - t);
   final pad = side * margin;
-  return (
+  return usableBox((
     left: ((l - pad) / width).clamp(0.0, 1.0),
     top: ((t - pad) / height).clamp(0.0, 1.0),
     right: ((r + pad) / width).clamp(0.0, 1.0),
     bottom: ((b + pad) / height).clamp(0.0, 1.0),
-  );
+  ));
 }
+
+/// 너무 작거나 뒤집힌 틀(옛 버전이 저장한 0 크기 틀 포함)은 사진 전체로 — 빈 칸이 보이지 않게
+CropBox usableBox(CropBox b) => (b.right - b.left) < 0.02 || (b.bottom - b.top) < 0.02 ? fullCrop : b;
