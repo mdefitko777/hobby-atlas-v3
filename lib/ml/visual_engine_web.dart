@@ -20,3 +20,10 @@ Future<({String model, List<VisualHit> hits})> search(
   CropBox? crop,
   Map<String, String> alias = const {},
 }) async => (model: '', hits: const <VisualHit>[]);
+
+Future<Float32List> embed(Uint8List photo, {CropBox? crop}) async =>
+    throw UnsupportedError(tr('이 기기에서는 생김새로 찾기를 못 해요'));
+
+Future<Uint8List?> readExtra(String name) async => null;
+
+Future<void> writeExtra(String name, Uint8List bytes) async {}

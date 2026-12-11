@@ -131,6 +131,22 @@ class VisualSearch extends ChangeNotifier {
     return r.hits;
   }
 
+  /// 사진 → 길이 1 벡터 (받아 둔 모델). 모델이 없으면 null
+  Future<Float32List?> embed(Uint8List photo, {CropBox? crop}) async {
+    if (debugEmbed case final f?) return f(photo, crop);
+    if (_state != VisualState.ready) return null;
+    return impl.embed(photo, crop: crop);
+  }
+
+  /// 테스트가 모델 대신 넣는다 (넣으면 배틀 추천의 사진 버튼도 보인다)
+  Future<Float32List?> Function(Uint8List photo, CropBox? crop)? debugEmbed;
+
+  /// 받아 둔 모델 이름 (덧붙이 파일이 같은 모델 것인지)
+  String? get modelId => impl.installedId();
+
+  Future<Uint8List?> readExtra(String name) => impl.readExtra(name);
+  Future<void> writeExtra(String name, Uint8List bytes) => impl.writeExtra(name, bytes);
+
   @visibleForTesting
   void debugSet(VisualState s) => _set(s);
 }

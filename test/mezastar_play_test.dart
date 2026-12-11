@@ -14,6 +14,8 @@ import 'package:hobby_atlas/logic/mezastar_battle.dart';
 import 'package:hobby_atlas/logic/mezastar_play.dart';
 import 'package:hobby_atlas/logic/photo_crop.dart' show fullCrop;
 import 'package:hobby_atlas/marks.dart';
+import 'package:hobby_atlas/ml/mz_tag_vectors.dart';
+import 'package:hobby_atlas/screens/r_battle_parts.dart';
 import 'package:hobby_atlas/screens/r_battle_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_tools.dart';
 import 'package:hobby_atlas/screens/r_play_log_screen.dart';
@@ -411,7 +413,8 @@ void main() {
       MzQrStore.instance.debugReset();
       final raw = _withBattle();
       TagAtlas.source = (file) async => file == mezastarIntlFile ? raw : null;
-      battlePlanner = (m, s, n) async => bestPlans(m, s, maxSame: n);
+      battlePlanner = (m, s, n) async => bestPlans(m, s, maxSame: n, limit: 6);
+      battleUpgrader = (o, a, s, n) async => upgrades(o, a, s, maxSame: n);
       ticketBytes = (_) async => null;
     });
     tearDown(() {
@@ -487,6 +490,41 @@ void main() {
       expect(store.mzPlays, hasLength(1));
       expect(store.mzPlays.single.foes, hasLength(2));
 
+      // 두 줄을 A · B 로 → 비교 화면
+      await tester.tap(find.byKey(const ValueKey('battle-cmp-r0')));
+      await _settle(tester);
+      expect(find.byKey(const Key('battle-compare')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('battle-cmp-r1')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('battle-compare')));
+      await _settle(tester);
+      expect(find.byType(BattleCompareScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-compare-team-1')), findsOneWidget);
+      await tester.pageBack();
+      await _settle(tester);
+
+      // 덱 저장 → 내 덱 시트에 내 3장 + 그때 상대
+      await tester.tap(find.byKey(const ValueKey('battle-deck-save-r0')));
+      await _settle(tester);
+      final decks = store.mzBattle['decks']! as List;
+      expect(decks, hasLength(1));
+      expect((decks.single as Map)['foes'], hasLength(2));
+      await tester.tap(find.byKey(const Key('battle-decks')));
+      await _settle(tester);
+      final deckId = (decks.single as Map)['id'];
+      expect(find.byKey(ValueKey('battle-deck-$deckId')), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('battle-deck-foes-$deckId')));
+      await _settle(tester);
+      expect(store.mzBattle['my'], hasLength(3)); // 덱 → 내 3장
+      expect(find.byKey(const ValueKey('battle-cmp-my')), findsOneWidget); // 1위와 같은 3장 → 차이 글 없음
+
+      // 내 3장 칸 바꾸기 → 1위와 비교
+      await tester.tap(find.byKey(const ValueKey('battle-my-0')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-001')));
+      await _settle(tester);
+      expect((store.mzBattle['my']! as List).first, 'mz-intl:1-1-001');
+
       // 나온 룰렛 → 남은 턴 다시 짜기 · 지우기
       final roulette = find.byWidgetPredicate(
         (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('battle-roulette-1-'),
@@ -499,16 +537,158 @@ void main() {
       await _settle(tester);
       expect(find.byKey(const Key('battle-roulette-clear')), findsNothing);
 
+      // 상대 HP 원 → 실제 결과 적기
+      final hit = find.byKey(const ValueKey('battle-turn-1-ours-hit-0'));
+      await tester.scrollUntilVisible(hit, 200);
+      await tester.tap(hit);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('battle-record-down')));
+      await _settle(tester);
+      expect(store.mzBattle['calib'], hasLength(1));
+
       // 계산 줄
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-team-0')), -200);
       await tester.tap(find.byKey(const ValueKey('battle-team-0')));
       await _settle(tester);
-      expect(find.textContaining('피해 = 40'), findsOneWidget);
+      expect(find.textContaining('피해 = 20'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10)); // 시트 닫기
+      await _settle(tester);
 
       // 뒤로 갔다 다시 열어도 상대 · 저장 상태 그대로
       await _pump(tester, const SizedBox(), store);
       await _pump(tester, const BattleScreen(), store);
       expect(find.byKey(const ValueKey('battle-foe-order-1')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-team-0')), findsOneWidget);
+
+      // 둘이서: 보스 1칸 · 같이 하는 사람 3칸 · 서포트 없음
+      await tester.tap(find.text('둘이서'));
+      await _settle(tester);
+      expect(store.mzBattle['mode'], 'duo');
+      expect(find.byKey(const ValueKey('battle-foe-1')), findsNothing);
+      expect(find.byKey(const Key('battle-support')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('battle-mate-0')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-003')));
+      await _settle(tester);
+      expect((store.mzBattle['mate']! as List).first, 'mz-intl:1-1-003');
+      expect(find.byKey(const ValueKey('battle-turn-1-mate')), findsOneWidget);
+    });
+
+    test('서포트 확률 1/3 → 2/4 → 3/5 · 3 대 3 은 가장 높은 등급이 쓰러지면 끝', () {
+      expect([supportChance(0), supportChance(1), supportChance(2)], [1 / 3, 2 / 4, 3 / 5]);
+      expect(
+        [supportLabel(1 / 3), supportLabel(2 / 4), supportLabel(3 / 5), supportLabel(0)],
+        ['1/3', '2/4', '3/5', ''],
+      );
+      final foes = [
+        _f('tough', ['Normal'], hp: 5000, grade: 3),
+        _f('boss', ['Fire'], hp: 60, grade: 5),
+      ];
+      final team = [
+        _f('w', ['Water'], move: 'Water', atk: 200),
+        _f('g', ['Grass'], move: 'Grass'),
+      ];
+      final p = simulate(team, MzSetup(foes: foes), [0, 1, 0], const {});
+      expect(p.winTurn, 1);
+      expect(p.turns, hasLength(1)); // 이기면 판이 끝난다
+      expect(p.foeLeft[0], greaterThan(0)); // 낮은 등급은 남아도 이김
+      // 서포트: 첫 공격은 1/3
+      expect(p.turns.first.ours!.chance, closeTo(1 / 3, 1e-9));
+    });
+
+    test('둘이서: 두 사람이 턴마다 친다 · 서포트 없음 · 보스 HP 배수', () {
+      final boss = [
+        _f('boss', ['Normal'], hp: 2000, atk: 10, grade: 6),
+      ];
+      final me = [
+        _f('a', ['Fighting'], move: 'Fighting'),
+        _f('b', ['Normal']),
+      ];
+      final mate = [
+        _f('m1', ['Fighting'], move: 'Fighting'),
+        _f('m2', ['Normal']),
+      ];
+      final duo = bestForTeam(me, MzSetup(foes: boss, mode: MzMode.duo, partner: mate))!;
+      expect(duo.turns.every((t) => t.mate != null), isTrue);
+      expect(duo.turns.first.ours!.chance, 0);
+      final solo = bestForTeam(me, MzSetup(foes: boss, mode: MzMode.boss))!;
+      final duoAlone = bestForTeam(me, MzSetup(foes: boss, mode: MzMode.duo))!;
+      // 혼자 · 서포트 +10 없음 · HP 2배 → 깎는 비율이 절반보다 작다
+      expect(duoAlone.dealt, lessThan(solo.dealt / 2 + 1e-9));
+      expect(duo.dealt, greaterThan(duoAlone.dealt));
+    });
+
+    test('기록으로 맞추기: 3건부터 중앙값 · 0.4–2.5 로 자름', () {
+      expect(calibScale([(0.2, 0.3), (0.2, 0.4)]), 1);
+      expect(calibScale([(0.2, 0.3), (0.2, 0.4), (0.2, 0.2)]), closeTo(1.5, 1e-9));
+      expect(calibScale([(0.1, 1), (0.1, 1), (0.1, 1)]), 2.5);
+    });
+
+    test('한 장만 더 있으면: 없는 태그로 바꾸면 빨리 이기는 것만', () {
+      final foes = [
+        _f('boss', ['Fire'], hp: 400, grade: 5),
+      ];
+      final owned = [
+        _f('n1', ['Normal']),
+        _f('n2', ['Normal'], atk: 90),
+        _f('n3', ['Normal'], atk: 80),
+      ];
+      final all = [
+        ...owned,
+        _f('water', ['Water'], move: 'Water', atk: 220),
+        _f('bug', ['Bug'], move: 'Bug', atk: 20),
+      ];
+      final ups = upgrades(owned, all, MzSetup(foes: foes));
+      expect(ups.map((u) => u.tag.id), contains('water'));
+      expect(ups.map((u) => u.tag.id), isNot(contains('bug')));
+      expect(ups.first.plan.dealt, greaterThan(ups.first.base.dealt));
+    });
+
+    test('두 계획 차이 글 · 덱 JSON · 사진 칸 · 벡터 파일', () {
+      final a = MzPlan(
+        team: const [],
+        turns: const [],
+        score: 0,
+        foeLeft: const [0.0],
+        teamLeft: const [1.0],
+        winTurn: 2,
+      );
+      final b = MzPlan(
+        team: const [],
+        turns: const [],
+        score: 0,
+        foeLeft: const [0.5],
+        teamLeft: const [0.0],
+        winTurn: 3,
+      );
+      expect(planGap(a, b), ['1턴 빠름', '피해 +50%p', '기절 1 적음']);
+      final d = MzDeck(
+        id: 'd1',
+        name: '물 덱',
+        tags: const ['x', 'y'],
+        foes: const ['f'],
+        mode: MzMode.boss,
+        at: DateTime(2026, 12, 12),
+      );
+      final back = MzDeck.fromJson(jsonDecode(jsonEncode(d.toJson())))!;
+      expect(
+        [back.name, back.tags, back.foes, back.mode],
+        [
+          '물 덱',
+          ['x', 'y'],
+          ['f'],
+          MzMode.boss,
+        ],
+      );
+      expect(screenSlots(3)[1], (left: 1 / 3, top: 0.0, right: 2 / 3, bottom: 1.0));
+      final table = {
+        'a': Float32List.fromList([1, 0]),
+        'b': Float32List.fromList([0, 1]),
+      };
+      expect(rankByVector(Float32List.fromList([0.1, 0.9]), table).first.$1, 'b');
+      final dec = decodeVectors(encodeVectors('m', table))!;
+      expect(dec.model, 'm');
+      expect(dec.table['b'], [0, 1]);
     });
 
     test('필터 세대 · 탄: 도감 번호 → 세대 · JSON 으로 남겼다 되살림', () {
