@@ -25,6 +25,7 @@
 // │ R-9  │ LoadingView / ErrorView / EmptyView │ 불러오는 중 · 오류 · 맞는 태그 없음       │ P01 · P09     │
 // │ R-10 │ AppBar 오른쪽 ? (HelpButton)       │ 칸 색 · 누르기 · 아이콘 뜻 한 줄씩        │ P10           │
 // │ R-11 │ TagCollectionSection (F 컬렉션 안)  │ 좋아요 · 구매함 탭 끝의 "태그 · 픽" 줄    │ P06 · P01     │
+// │ R-14 │ 태그 시트 SoftTag 「{이름} 표시」     │ 친구와 같이 쓰는 도감에서 친구가 표시한 칸 (u_books.dart UB-4) │ P01 │
 // │ R-12 │ TagEdge (r_tag_edge.dart)           │ 화면 오른쪽 끝 손잡이 → 태그 도감 입구 판 (포켓몬 채널, 켤지 한 번 묻기) │ P07 · P06 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 도감 카드 → R(쌓기) → 태그 시트(덮기). 검색 결과 · 컬렉션 줄 → 태그 시트(덮기) → R(쌓기).
@@ -46,6 +47,8 @@ import '../l10n/l10n.dart';
 import '../level.dart';
 import '../marks.dart';
 import '../models.dart' show CollectStatus;
+import '../sync/account.dart' show AccountScope;
+import '../sync/books_service.dart' show bookKindMezastar;
 import '../theme.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart' show allChannelId;
@@ -869,6 +872,9 @@ class _TagSheet extends StatelessWidget {
                 SoftTag(where, color: Gp.ink),
                 if (card.badge.isNotEmpty) SoftTag(tr(card.badge), color: Gp.star),
                 if (card.supportSet > 0) SoftTag(trf('{n}탄', {'n': '${card.supportSet}'}), color: Gp.ink),
+                // UB-4 같이 쓰는 도감에서 친구가 마지막으로 표시한 칸 (u_books.dart)
+                if (AccountScope.of(context).books.activeOf(bookKindMezastar) case final b? when b.byFriend(card.id))
+                  SoftTag(trf('{name} 표시', {'name': b.friend.name}), color: Gp.channelColor('pokemon')),
                 if (card.grade != null && card.rarityLabel.isNotEmpty) SoftTag(tr(card.rarityLabel), color: Gp.star),
                 for (final t in card.types) TypeBadge(t),
               ],

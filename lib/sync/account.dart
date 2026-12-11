@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../data/photo_files.dart';
 import '../data/user_store.dart';
 import '../l10n/l10n.dart';
+import 'books_service.dart';
 import 'device_state_sync.dart';
 import 'friends_service.dart';
 import 'photo_restore.dart';
@@ -27,6 +28,7 @@ class Account extends ChangeNotifier {
   }) : _rpc = rpc,
        store = store ?? UserStore.instance {
     friends = FriendsService(() => _rpc);
+    books = BooksService(rpc: () => _rpc, store: this.store, debounce: debounce);
     sync = SyncService(
       auth: auth,
       rpc: () => _rpc,
@@ -64,6 +66,23 @@ class Account extends ChangeNotifier {
     profileImages.addListener(notifyListeners);
     auth.addListener(_photosOnSignIn);
     friends.addListener(_onMe);
+    books.addListener(notifyListeners);
+    friends.addListener(_booksTick);
+  }
+
+  DateTime? _booksAt;
+
+  /// 친구 목록(get_me)을 받을 때마다 같이 쓰는 도감도 (10초에 한 번까지) · 로그아웃하면 비운다
+  void _booksTick() {
+    if (friends.me == null) {
+      if (books.books.isNotEmpty) books.clear();
+      _booksAt = null;
+      return;
+    }
+    final now = DateTime.now();
+    if (_booksAt != null && now.difference(_booksAt!) < const Duration(seconds: 10)) return;
+    _booksAt = now;
+    books.refresh().ignore();
   }
 
   /// 로그인하면 못 올린 사진을 올린다 (로그아웃 동안 친구에게 보이기로 둔 것) · 못 보낸 공개 범위도 ·
@@ -129,6 +148,9 @@ class Account extends ChangeNotifier {
   final RpcClient _rpc;
   final UserStore store;
   late final FriendsService friends;
+
+  /// 친구와 같이 쓰는 도감 (docs/supabase-v3-books.sql)
+  late final BooksService books;
   late final SyncService sync;
 
   /// 사진 공유 (친구에게 보이기 → Storage) · 친구 사진 벽 · 공개 범위
@@ -181,6 +203,9 @@ class Account extends ChangeNotifier {
   /// 받은 친구 요청 수 (🔔 배지)
   int get incomingCount => signedIn ? friends.incoming.length : 0;
 
+  /// 친구 쪽 빨간 숫자 = 받은 친구 요청 + 같이 쓰는 도감 새 소식(요청 · 수락 · 거절 · 그만둠)
+  int get friendsBadge => incomingCount + (signedIn ? books.noticeCount : 0);
+
   Future<void> sendCode(String email) => auth.sendCode(email);
   Future<void> verifyCode(String email, String code) => auth.verifyCode(email, code);
 
@@ -207,6 +232,7 @@ class Account extends ChangeNotifier {
     if (PhotoFiles.fetchMissing == photoRestore.fetch) PhotoFiles.fetchMissing = null;
     sync.onResume = null;
     sync.dispose();
+    books.dispose();
     friends.dispose();
     super.dispose();
   }

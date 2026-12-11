@@ -182,6 +182,122 @@ class FakeServer implements RpcClient {
   /// 친구 [viewer] 가 get_friend_wall('나') 를 불렀을 때 받을 내 사진 id (서버 쪽 흉내)
   List<String> myWallAs(String viewer) => photosVisible(owner: handle ?? '', viewer: viewer) ? [...myPhotos.keys] : [];
 
+  // ── 같이 쓰는 도감 (docs/supabase-v3-books.sql 흉내). 사람은 @아이디, 나 = [handle] ──
+  final List<Map<String, Object?>> books = [];
+  int _bookSeq = 0;
+  String get _meH => handle ?? 'me';
+
+  Map<String, Object?> _bookClean(Object? raw, String by, {bool allowNone = false}) => {
+    for (final e in (raw is Map ? raw : const {}).entries)
+      if ('${e.key}'.startsWith('mz-') &&
+          e.value is Map &&
+          (['owned', 'liked'].contains((e.value as Map)['s']) || (allowNone && (e.value as Map)['s'] == 'none')))
+        '${e.key}': {
+          's': (e.value as Map)['s'],
+          'by': by,
+          'at': '2026-12-11T00:00:${(_bookSeq++).toString().padLeft(2, '0')}Z',
+        },
+  };
+
+  static int _rank(Object? v) => switch ((v as Map?)?['s']) {
+    'owned' => 2,
+    'liked' => 1,
+    _ => 0,
+  };
+
+  Map<String, Object?> _bookJson(Map<String, Object?> b, String me) {
+    final owner = b['owner'] == me;
+    final items = b['items']! as Map<String, Object?>;
+    return {
+      'id': b['id'],
+      'kind': b['kind'],
+      'status': b['status'],
+      'role': owner ? 'owner' : 'partner',
+      'incoming': b['status'] == 'pending' && b['partner'] == me,
+      'notice': owner ? b['owner_seen'] != true : b['partner_seen'] != true,
+      'ended_by_me': b['ended_by'] == me,
+      'friend': _profile('${owner ? b['partner'] : b['owner']}'),
+      'items': {
+        for (final e in items.entries)
+          e.key: {
+            's': (e.value! as Map)['s'],
+            'by': (e.value! as Map)['by'] == me ? 'me' : 'friend',
+            'at': (e.value! as Map)['at'],
+          },
+      },
+      'revision': b['revision'],
+    };
+  }
+
+  List<Object?> _booksOf(String me) => [
+    for (final b in books.reversed)
+      if ((b['owner'] == me || b['partner'] == me) &&
+          (['pending', 'active'].contains(b['status']) ||
+              (b['owner'] == me && b['owner_seen'] != true) ||
+              (b['partner'] == me && b['partner_seen'] != true && b['status'] != 'declined')))
+        _bookJson(b, me),
+  ];
+
+  Map<String, Object?> _book(Object? id) =>
+      books.firstWhere((b) => b['id'] == id, orElse: () => throw const RpcException('22023', 'gunpula book not found'));
+
+  /// 친구 [from] 이 나에게 요청을 보낸 것처럼 → 책 id
+  String bookInviteFrom(String from, Map<String, Object?> items) {
+    final id = 'book-${books.length + 1}';
+    books.add({
+      'id': id,
+      'kind': 'mezastar',
+      'owner': from,
+      'partner': _meH,
+      'status': 'pending',
+      'items': _bookClean(items, from),
+      'revision': 0,
+      'owner_seen': true,
+      'partner_seen': false,
+    });
+    return id;
+  }
+
+  /// 친구가 내 요청을 수락한 것처럼 (친구 표시를 합친다)
+  void bookFriendRespond(String id, {required bool accept, Map<String, Object?> items = const {}}) {
+    final b = _book(id);
+    if (!accept) {
+      b
+        ..['status'] = 'declined'
+        ..['owner_seen'] = false
+        ..['partner_seen'] = true;
+      return;
+    }
+    final mine = b['items']! as Map<String, Object?>;
+    final theirs = _bookClean(items, '${b['partner']}');
+    b['items'] = {
+      ...mine,
+      for (final e in theirs.entries)
+        if (!mine.containsKey(e.key) || _rank(e.value) > _rank(mine[e.key])) e.key: e.value,
+    };
+    b
+      ..['status'] = 'active'
+      ..['revision'] = (b['revision']! as int) + 1
+      ..['owner_seen'] = false
+      ..['partner_seen'] = true;
+  }
+
+  /// 친구가 칸을 바꾼 것처럼
+  void bookFriendSave(String id, String friend, Map<String, Object?> changes) {
+    final b = _book(id);
+    b['items'] = {...b['items']! as Map<String, Object?>, ..._bookClean(changes, friend, allowNone: true)};
+    b['revision'] = (b['revision']! as int) + 1;
+  }
+
+  /// 친구가 그만둔 것처럼
+  void bookFriendEnd(String id, String friend) {
+    final b = _book(id);
+    b
+      ..['status'] = 'ended'
+      ..['ended_by'] = friend;
+    b['owner'] == friend ? b['partner_seen'] = false : b['owner_seen'] = false;
+  }
+
   Map<String, Object?>? _state() => v2Payload == null
       ? null
       : {
@@ -353,6 +469,78 @@ class FakeServer implements RpcClient {
         if (u == null) throw const RpcException('22023', 'gunpula user not found');
         if (!friends.contains(h)) throw const RpcException('42501', 'gunpula not friends');
         return roundTrip({..._profile(h), 'collection': u.collection, 'updated_at': '2026-10-31T09:00:00Z'});
+      case 'gunpula_v3_get_books':
+        return roundTrip(_booksOf(_meH));
+      case 'gunpula_v3_book_invite':
+        final to = '${p['p_handle']}';
+        if (!users.containsKey(to)) throw const RpcException('22023', 'gunpula user not found');
+        if (!friends.contains(to)) throw const RpcException('42501', 'gunpula not friends');
+        final live = books.where(
+          (b) =>
+              ['pending', 'active'].contains(b['status']) &&
+              ((b['owner'] == _meH && b['partner'] == to) || (b['owner'] == to && b['partner'] == _meH)),
+        );
+        if (live.isNotEmpty) {
+          if (live.first['partner'] == _meH && live.first['status'] == 'pending') {
+            throw const RpcException('23505', 'gunpula book request waiting for you');
+          }
+          throw const RpcException('23505', 'gunpula book exists');
+        }
+        books.add({
+          'id': 'book-${books.length + 1}',
+          'kind': p['p_kind'],
+          'owner': _meH,
+          'partner': to,
+          'status': 'pending',
+          'items': _bookClean(p['p_items'], _meH),
+          'revision': 0,
+          'owner_seen': true,
+          'partner_seen': false,
+        });
+        return roundTrip(_booksOf(_meH));
+      case 'gunpula_v3_book_respond':
+        final b = _book(p['p_book']);
+        if (b['partner'] != _meH || b['status'] != 'pending') {
+          throw const RpcException('22023', 'gunpula book not found');
+        }
+        if (p['p_accept'] == true) {
+          final theirs = b['items']! as Map<String, Object?>;
+          final mine = _bookClean(p['p_items'], _meH);
+          b['items'] = {
+            ...theirs,
+            for (final e in mine.entries)
+              if (!theirs.containsKey(e.key) || _rank(e.value) > _rank(theirs[e.key])) e.key: e.value,
+          };
+          b
+            ..['status'] = 'active'
+            ..['revision'] = (b['revision']! as int) + 1;
+        } else {
+          b['status'] = 'declined';
+        }
+        b
+          ..['owner_seen'] = false
+          ..['partner_seen'] = true;
+        return roundTrip(_booksOf(_meH));
+      case 'gunpula_v3_book_save':
+        final b = _book(p['p_book']);
+        if (b['status'] != 'active') throw const RpcException('22023', 'gunpula book not active');
+        b['items'] = {...b['items']! as Map<String, Object?>, ..._bookClean(p['p_changes'], _meH, allowNone: true)};
+        b['revision'] = (b['revision']! as int) + 1;
+        return roundTrip(_bookJson(b, _meH));
+      case 'gunpula_v3_book_end':
+        final b = _book(p['p_book']);
+        final wasPending = b['status'] == 'pending';
+        b
+          ..['status'] = 'ended'
+          ..['ended_by'] = _meH;
+        b['owner_seen'] = b['owner'] == _meH;
+        b['partner_seen'] = b['partner'] == _meH || wasPending;
+        return roundTrip(_booksOf(_meH));
+      case 'gunpula_v3_book_seen':
+        final b = _book(p['p_book']);
+        if (b['owner'] == _meH) b['owner_seen'] = true;
+        if (b['partner'] == _meH && b['status'] != 'pending') b['partner_seen'] = true;
+        return roundTrip(_booksOf(_meH));
     }
     throw RpcException('PGRST202', 'Could not find the function public.$fn');
   }
