@@ -281,6 +281,18 @@ Future<({String model, List<VisualHit> hits})> search(
 }) async {
   final e = _installedMemo ?? await installed();
   if (e == null) throw StateError(tr('모델을 아직 받지 않았어요'));
+  final query = await embed(photo, crop: crop);
+  final path = '${(await _dir()).path}/${e.vectors.file}';
+  return Isolate.run(() {
+    final index = VisualIndex.parse(File(path).readAsBytesSync());
+    return (model: index.model, hits: index.nearest(query, k: null, alias: alias));
+  });
+}
+
+/// 사진 → 길이 1 벡터 (표 없이 — 배틀 추천이 메자스타 태그 그림끼리 비교할 때)
+Future<Float32List> embed(Uint8List photo, {CropBox? crop}) async {
+  final e = _installedMemo ?? await installed();
+  if (e == null) throw StateError(tr('모델을 아직 받지 않았어요'));
   final input = await prepareVisualInput(photo, crop);
   final turn = _queue;
   final mine = Completer<void>();
@@ -296,10 +308,14 @@ Future<({String model, List<VisualHit> hits})> search(
   } finally {
     mine.complete();
   }
-  final query = l2normalize(raw);
-  final path = '${(await _dir()).path}/${e.vectors.file}';
-  return Isolate.run(() {
-    final index = VisualIndex.parse(File(path).readAsBytesSync());
-    return (model: index.model, hits: index.nearest(query, k: null, alias: alias));
-  });
+  return l2normalize(raw);
 }
+
+/// 모델 폴더 안 덧붙이 파일 (배틀 추천의 태그 그림 벡터) — 없으면 null
+Future<Uint8List?> readExtra(String name) async {
+  final f = File('${(await _dir()).path}/$name');
+  return f.existsSync() ? f.readAsBytes() : null;
+}
+
+Future<void> writeExtra(String name, Uint8List bytes) async =>
+    File('${(await _dir()).path}/$name').writeAsBytes(bytes, flush: true);

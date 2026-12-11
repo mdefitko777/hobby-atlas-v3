@@ -1,0 +1,996 @@
+// 화면 R-B 배틀 추천의 조각들 — 출력 순위 줄 · 피해 막대 · 두 팀 비교 화면 · 실제 결과 적기 · 내 덱 · 화면 찍어 상대 채우기.
+// 본 화면은 r_battle_screen.dart. 계산은 lib/logic/mezastar_battle.dart (추정 · 비공식).
+//
+// ┌──────── 디자인 가이드 대응표: R-B 조각 ────────────────────────────────────────────┐
+// │ 번호   │ Flutter 위젯명          │ 비즈니스 명칭(한글)                                 │ 원칙(P번호) │
+// │ RB-10 │ DamageBar               │ 피해 막대: 진함 = 룰렛 가장 작게 · 옅음 = 가장 크게 · 파란 금 = 1위  │ P01 │
+// │ RB-11 │ RankRow · WinTag        │ 출력 순위 한 줄: 순위 · 그림 3장 · 「n턴」 · 비교 칸(A · B) · 덱 저장 │ P06 · P07 │
+// │ RB-12 │ BattleCompareScreen     │ 두 팀 비교: A | B — 이긴 턴 · 막대 · 기절 · 굉장함 · 턴마다 상대 HP 원 · 차이 │ P01 · P10 │
+// │ RB-13 │ showRecordSheet         │ 실제 결과 적기: 예상 HP 원 ↔ 실제(밀기) · 쓰러짐 · 기록 n번       │ P07 │
+// │ RB-14 │ showDeckSheet           │ 내 덱: 내 3장 + 그때 상대 3마리 · 날짜 · 그때 상대로 불러오기 · 이름 · 지우기 │ P07 │
+// │ RB-15 │ PhotoFoeSheet           │ 화면 찍어 상대 채우기: 칸마다 맞힌 포켓몬 · 등급 고르기 · 다른 후보 · 넣기 │ P06 │
+// │ RB-16 │ showWhySheet            │ 왜 이 조합? (누르면만)                                       │ P10 │
+// └──────────────────────────────────────────────────────────────────────────────────┘
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../data/tag_atlas.dart';
+import '../l10n/l10n.dart';
+import '../logic/mezastar_battle.dart';
+import '../ml/mz_tag_vectors.dart';
+import '../ml/visual_search.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'r_mezastar_tools.dart';
+
+/// 비교 A · B 색
+Color cmpColor(int i) => i == 0 ? Gp.accent : Gp.star;
+
+/// 「n턴」 이긴 턴 · 못 이기면 「n마리」 쓰러뜨림 · 둘 다 없으면 null
+String? winLabel(MzPlan p) => p.winTurn > 0
+    ? trf('{n}턴', {'n': '${p.winTurn}'})
+    : p.foesDown > 0
+    ? trf('{n}마리', {'n': '${p.foesDown}'})
+    : null;
+
+/// 두 계획 차이 — A 쪽에서 본 말 (비교 화면 아래 · 내 3장 줄)
+List<String> planGap(MzPlan a, MzPlan b) {
+  final out = <String>[];
+  if (a.winTurn > 0 && b.winTurn > 0 && a.winTurn != b.winTurn) {
+    final d = (a.winTurn - b.winTurn).abs();
+    out.add(a.winTurn < b.winTurn ? trf('{n}턴 빠름', {'n': '$d'}) : trf('{n}턴 느림', {'n': '$d'}));
+  } else if (a.winTurn > 0 && b.winTurn == 0) {
+    out.add(tr('혼자 이김'));
+  } else if (a.winTurn == 0 && b.winTurn > 0) {
+    out.add(tr('못 이김'));
+  }
+  final dd = ((a.dealt - b.dealt) * 100).round();
+  if (dd != 0) out.add(dd > 0 ? trf('피해 +{n}%p', {'n': '$dd'}) : trf('피해 -{n}%p', {'n': '${-dd}'}));
+  final fd = a.oursDown - b.oursDown;
+  if (fd != 0) out.add(fd < 0 ? trf('기절 {n} 적음', {'n': '${-fd}'}) : trf('기절 {n} 많음', {'n': '$fd'}));
+  return out;
+}
+
+/// RB-10 피해 막대 (0–1)
+class DamageBar extends StatelessWidget {
+  const DamageBar({super.key, required this.low, required this.high, this.marker, this.color, this.height = 8});
+  final double low, high;
+  final double? marker;
+  final Color? color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Gp.danger;
+    return SizedBox(
+      height: height + 4,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth;
+          double x(double v) => w * v.clamp(0.0, 1.0);
+          return Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              Container(
+                height: height,
+                decoration: BoxDecoration(color: Gp.soft, borderRadius: BorderRadius.circular(height / 2)),
+              ),
+              Container(
+                width: x(math.max(low, high)),
+                height: height,
+                decoration: BoxDecoration(
+                  color: c.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(height / 2),
+                ),
+              ),
+              Container(
+                width: x(low),
+                height: height,
+                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(height / 2)),
+              ),
+              if (marker case final m?)
+                Positioned(
+                  left: (x(m) - 1.5).clamp(0, math.max(0, w - 3)),
+                  top: 0,
+                  bottom: 0,
+                  child: Container(width: 3, color: Gp.accent),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 빨간 「n턴」 · 「n마리」 (둥근 알약 아님 — 작은 네모)
+class WinTag extends StatelessWidget {
+  const WinTag(this.plan, {super.key});
+  final MzPlan plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = winLabel(plan);
+    if (s == null) return const SizedBox.shrink();
+    final win = plan.winTurn > 0;
+    final c = win ? Gp.danger : Gp.muted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Gp.rSmall)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (win) ...[Icon(Icons.flag, size: 12, color: c), const SizedBox(width: 2)],
+          Text(
+            s,
+            style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: c),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 태그 그림 (없는 태그면 흐리게 + 「없음」)
+class BattlePic extends StatelessWidget {
+  const BattlePic(this.card, {super.key, required this.size, this.missing = false});
+  final TagCard card;
+  final double size;
+  final bool missing;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: Opacity(
+            opacity: missing ? 0.55 : 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Gp.rSmall),
+              child: AppImage(card.image, fit: BoxFit.contain),
+            ),
+          ),
+        ),
+        if (missing)
+          Positioned(
+            left: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              decoration: BoxDecoration(color: Gp.danger, borderRadius: BorderRadius.circular(Gp.rSmall)),
+              child: Text(
+                tr('없음'),
+                style: TextStyle(fontSize: Gp.t11 - 1, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// 비교 칸 — 비었으면 빈 네모, 고르면 A · B 색 글자
+class CmpBox extends StatelessWidget {
+  const CmpBox({super.key, required this.slot, required this.onTap});
+
+  /// null = 안 고름, 0 = A, 1 = B
+  final int? slot;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = slot;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Gp.rSmall),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Container(
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: s == null ? null : cmpColor(s),
+            borderRadius: BorderRadius.circular(Gp.rSmall),
+            border: Border.all(color: s == null ? Gp.faint : cmpColor(s), width: 1.5),
+          ),
+          child: s == null
+              ? null
+              : Text(
+                  s == 0 ? 'A' : 'B',
+                  style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w800, color: Colors.white),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// RB-11 출력 순위 한 줄
+class RankRow extends StatelessWidget {
+  const RankRow({
+    super.key,
+    required this.id,
+    required this.lead,
+    required this.cards,
+    required this.missing,
+    required this.plan,
+    required this.selected,
+    required this.cmp,
+    required this.onTap,
+    required this.onCheck,
+    required this.onSave,
+    this.saved = false,
+    this.marker,
+    this.gap = '',
+  });
+
+  /// 키 꼬리 ('r0' · 'my')
+  final String id;
+  final Widget lead;
+  final List<TagCard> cards;
+  final List<bool> missing;
+  final MzPlan plan;
+  final bool selected, saved;
+  final int? cmp;
+  final double? marker;
+  final String gap;
+  final VoidCallback onTap, onCheck, onSave;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(Gp.gutter, 3, Gp.gutter, 3),
+    decoration: BoxDecoration(
+      color: Gp.panel,
+      borderRadius: BorderRadius.circular(Gp.radius),
+      border: Border.all(color: selected ? Gp.accent : Gp.line, width: selected ? 1.5 : 0.5),
+    ),
+    child: InkWell(
+      key: ValueKey('battle-rank-$id'),
+      borderRadius: BorderRadius.circular(Gp.radius),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 2, 8),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                lead,
+                const SizedBox(width: 6),
+                for (final (i, c) in cards.indexed) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  BattlePic(c, size: 40, missing: missing[i]),
+                ],
+                const SizedBox(width: 6),
+                WinTag(plan),
+                const Spacer(),
+                CmpBox(key: ValueKey('battle-cmp-$id'), slot: cmp, onTap: onCheck),
+                IconButton(
+                  key: ValueKey('battle-deck-save-$id'),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: tr('덱에 저장'),
+                  icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: Gp.iM),
+                  onPressed: onSave,
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: DamageBar(low: plan.low, high: plan.high, marker: marker),
+            ),
+            if (gap.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  gap,
+                  style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// 순위 숫자
+class RankNum extends StatelessWidget {
+  const RankNum(this.n, {super.key});
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 18,
+    child: Text(
+      '$n',
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w800, color: n == 1 ? Gp.accent : Gp.muted),
+    ),
+  );
+}
+
+/// 턴마다 상대가 남은 HP (우리 · 같이 하는 사람이 친 뒤)
+List<List<double>> foeLeftByTurn(MzPlan p, int foeCount) {
+  var left = List<double>.filled(foeCount, 1);
+  return [
+    for (final t in p.turns) ...[
+      () {
+        for (final h in [t.ours, t.mate]) {
+          if (h != null) left = h.left;
+        }
+        return left;
+      }(),
+    ],
+  ];
+}
+
+/// 상대에게 굉장한(×1.6 이상) 기술을 가진 태그 수
+int superCount(MzPlan p, List<MzFighter> foes) =>
+    p.team.where((f) => foes.any((foe) => typeMult(f.main.type, foe.types) > 1.5)).length;
+
+/// RB-12 두 팀 비교
+class BattleCompareScreen extends StatelessWidget {
+  const BattleCompareScreen({
+    super.key,
+    required this.plans,
+    required this.teams,
+    required this.foeCards,
+    required this.foes,
+  });
+
+  /// [A, B]
+  final List<MzPlan> plans;
+  final List<List<TagCard>> teams;
+  final List<TagCard> foeCards;
+  final List<MzFighter> foes;
+
+  @override
+  Widget build(BuildContext context) {
+    final byTurn = [for (final p in plans) foeLeftByTurn(p, foeCards.length)];
+    final turns = math.max(byTurn[0].length, byTurn[1].length);
+    Widget pair(Widget Function(int i) f, {IconData? icon}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 26,
+            child: icon == null ? null : Icon(icon, size: Gp.iS, color: Gp.muted),
+          ),
+          for (var i = 0; i < 2; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: f(i))],
+        ],
+      ),
+    );
+    Text num(String s, int i) => Text(
+      s,
+      style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: cmpColor(i)),
+    );
+    final gap = planGap(plans[0], plans[1]);
+    return Scaffold(
+      appBar: AppBar(title: BarTitle(tr('두 팀 비교'))),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, MediaQuery.paddingOf(context).bottom + 24),
+        children: [
+          pair(
+            (i) => Container(
+              key: ValueKey('battle-compare-team-$i'),
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(Gp.radius),
+                border: Border.all(color: cmpColor(i), width: 1.5),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    i == 0 ? 'A' : 'B',
+                    style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w800, color: cmpColor(i)),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final c in teams[i])
+                        Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: BattlePic(c, size: 38)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          pair(
+            (i) => Align(alignment: Alignment.centerLeft, child: WinTag(plans[i])),
+            icon: Icons.flag_outlined,
+          ),
+          pair(
+            (i) => Row(
+              children: [
+                Expanded(
+                  child: DamageBar(low: plans[i].low, high: plans[i].high, color: cmpColor(i)),
+                ),
+                const SizedBox(width: 6),
+                num('${(plans[i].dealt * 100).round()}%', i),
+              ],
+            ),
+            icon: Icons.local_fire_department_outlined,
+          ),
+          pair((i) => num('${plans[i].oursDown}', i), icon: Icons.heart_broken_outlined),
+          pair((i) => num('×1.6 · ${superCount(plans[i], foes)}', i), icon: Icons.bolt_outlined),
+          const Divider(height: 20),
+          for (var t = 0; t < turns; t++)
+            pair(
+              (i) => t >= byTurn[i].length
+                  ? const SizedBox(height: 34)
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        for (final (k, c) in foeCards.indexed)
+                          HpRing(
+                            image: c.image,
+                            before: t == 0 ? 1 : byTurn[i][t - 1][k],
+                            after: byTurn[i][t][k],
+                            size: foeCards.length > 1 ? 34 : 44,
+                            label: false,
+                          ),
+                      ],
+                    ),
+              icon: switch (t) {
+                0 => Icons.looks_one_outlined,
+                1 => Icons.looks_two_outlined,
+                _ => Icons.looks_3_outlined,
+              },
+            ),
+          if (gap.isNotEmpty) ...[
+            const Divider(height: 20),
+            Text(
+              key: const Key('battle-compare-gap'),
+              'A ${joinDot(gap)}',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// RB-13 실제 결과 적기 → 이 공격으로 실제로 깎인 HP 비율 (0–1). [before] = 맞기 전 남은 비율, [predicted] = 계산이 본 깎임
+Future<double?> showRecordSheet(
+  BuildContext context, {
+  required TagCard foe,
+  required double before,
+  required double predicted,
+  required int count,
+}) => showGpSheet<double>(
+  context,
+  builder: (sheet) => _RecordSheet(foe: foe, before: before, predicted: predicted, count: count),
+);
+
+class _RecordSheet extends StatefulWidget {
+  const _RecordSheet({required this.foe, required this.before, required this.predicted, required this.count});
+  final TagCard foe;
+  final double before, predicted;
+  final int count;
+
+  @override
+  State<_RecordSheet> createState() => _RecordSheetState();
+}
+
+class _RecordSheetState extends State<_RecordSheet> {
+  /// 맞은 뒤 남은 HP (실제)
+  late double _after = (widget.before - widget.predicted).clamp(0.0, widget.before);
+
+  @override
+  Widget build(BuildContext context) {
+    final guess = (widget.before - widget.predicted).clamp(0.0, 1.0);
+    Widget label(String s) => SizedBox(
+      width: 36,
+      child: Text(
+        s,
+        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              HpRing(image: widget.foe.image, before: widget.before, after: guess, size: 64),
+              const SizedBox(width: 28),
+              HpRing(image: widget.foe.image, before: widget.before, after: _after, size: 64),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              label(tr('예상')),
+              Expanded(
+                child: DamageBar(low: 1 - guess, high: 1 - guess, color: Gp.faint),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              label(tr('실제')),
+              Expanded(
+                child: Slider(
+                  key: const Key('battle-record-slider'),
+                  value: 1 - _after,
+                  min: 1 - widget.before,
+                  max: 1,
+                  onChanged: (v) => setState(() => _after = 1 - v), // STATE: 실제 깎인 만큼
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(Icons.track_changes, size: Gp.iS, color: Gp.muted),
+              const SizedBox(width: 4),
+              Text(
+                trf('기록 {n}번', {'n': '${widget.count}'}),
+                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+              ),
+              const Spacer(),
+              OutlinedButton(
+                key: const Key('battle-record-down'),
+                onPressed: () => Navigator.pop(context, widget.before),
+                child: Text(tr('쓰러짐')),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                key: const Key('battle-record-save'),
+                onPressed: () => Navigator.pop(context, widget.before - _after),
+                child: Text(tr('기록')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 저장한 덱 — 내 3장 + 그때 상대 (주인 2026-12-12: 덱에 상대 조합도 보이게)
+class MzDeck {
+  const MzDeck({
+    required this.id,
+    required this.name,
+    required this.tags,
+    required this.foes,
+    required this.mode,
+    required this.at,
+  });
+  final String id, name;
+
+  /// 태그 id (tagId)
+  final List<String> tags, foes;
+  final MzMode mode;
+  final DateTime at;
+
+  MzDeck renamed(String n) => MzDeck(id: id, name: n, tags: tags, foes: foes, mode: mode, at: at);
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'tags': tags,
+    'foes': foes,
+    'mode': mode.name,
+    'at': at.toIso8601String(),
+  };
+
+  static MzDeck? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'], tags = raw['tags'];
+    if (id is! String || tags is! List) return null;
+    final foes = raw['foes'];
+    return MzDeck(
+      id: id,
+      name: raw['name'] is String ? raw['name'] as String : '',
+      tags: [for (final t in tags) '$t'],
+      foes: [
+        if (foes is List)
+          for (final t in foes) '$t',
+      ],
+      mode: MzMode.values.where((m) => m.name == raw['mode']).firstOrNull ?? MzMode.wild,
+      at: DateTime.tryParse('${raw['at']}') ?? DateTime(2026),
+    );
+  }
+}
+
+/// RB-14 내 덱 시트 — [onUse] 내 3장에 넣기 · [onFoes] 그때 상대로 · [onRename] · [onDelete]
+Future<void> showDeckSheet(
+  BuildContext context, {
+  required List<MzDeck> decks,
+  required TagCard? Function(String tagId) card,
+  required ValueChanged<MzDeck> onUse,
+  required ValueChanged<MzDeck> onFoes,
+  required void Function(MzDeck, String) onRename,
+  required ValueChanged<MzDeck> onDelete,
+}) => showGpSheet<void>(
+  context,
+  tall: true,
+  builder: (sheet) => StatefulBuilder(
+    builder: (context, setSheet) {
+      Widget pics(List<String> ids, double size) => Row(
+        children: [
+          for (final id in ids)
+            if (card(id) case final c?)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: BattlePic(c, size: size),
+              ),
+        ],
+      );
+      return SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.7,
+        child: decks.isEmpty
+            ? Center(child: Icon(Icons.bookmark_border, size: 40, color: Gp.faint))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 24),
+                children: [
+                  Text(
+                    tr('내 덱'),
+                    style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.ink),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final d in decks)
+                    Container(
+                      key: ValueKey('battle-deck-${d.id}'),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(
+                        color: Gp.panel,
+                        borderRadius: BorderRadius.circular(Gp.radius),
+                        border: Border.all(color: Gp.line, width: 0.5),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(Gp.radius),
+                        onTap: () {
+                          Navigator.pop(context);
+                          onUse(d);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 4, 2, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      d.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: ValueKey('battle-deck-rename-${d.id}'),
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: tr('이름 바꾸기'),
+                                    icon: Icon(Icons.edit_outlined, size: Gp.iS, color: Gp.muted),
+                                    onPressed: () async {
+                                      final n = await _askName(context, d.name);
+                                      if (n == null || n.isEmpty) return;
+                                      onRename(d, n);
+                                      setSheet(() {});
+                                    },
+                                  ),
+                                  IconButton(
+                                    key: ValueKey('battle-deck-delete-${d.id}'),
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: tr('지우기'),
+                                    icon: Icon(Icons.delete_outline, size: Gp.iS, color: Gp.muted),
+                                    onPressed: () {
+                                      onDelete(d);
+                                      setSheet(() {});
+                                    },
+                                  ),
+                                ],
+                              ),
+                              pics(d.tags, 44),
+                              if (d.foes.isNotEmpty) ...[
+                                const Divider(height: 12),
+                                Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 34,
+                                      child: Text(
+                                        tr('상대'),
+                                        style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+                                      ),
+                                    ),
+                                    pics(d.foes, 26),
+                                    const Spacer(),
+                                    Text(
+                                      '${d.at.month}/${d.at.day}',
+                                      style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+                                    ),
+                                    IconButton(
+                                      key: ValueKey('battle-deck-foes-${d.id}'),
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: tr('그때 상대로 불러오기'),
+                                      icon: Icon(Icons.history, size: Gp.iM, color: Gp.accent),
+                                      onPressed: () {
+                                        Navigator.pop(context);
+                                        onFoes(d);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      );
+    },
+  ),
+);
+
+Future<String?> _askName(BuildContext context, String initial) {
+  final ctl = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text(tr('덱 이름')),
+      content: TextField(key: const Key('battle-deck-name'), controller: ctl, autofocus: true),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('취소'))),
+        FilledButton(onPressed: () => Navigator.pop(d, ctl.text.trim()), child: Text(tr('확인'))),
+      ],
+    ),
+  ).whenComplete(ctl.dispose);
+}
+
+/// RB-16 왜 이 조합?
+Future<void> showWhySheet(BuildContext context, List<String> lines) => showGpSheet<void>(
+  context,
+  builder: (sheet) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('왜 이 조합?'),
+          style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.ink),
+        ),
+        const SizedBox(height: 8),
+        for (final l in lines)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              children: [
+                Icon(Icons.check, size: Gp.iS, color: Gp.accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l,
+                    style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  ),
+);
+
+/// 사진 칸 하나의 후보 — 포켓몬(이름)마다 가장 비슷한 점수, 그 포켓몬의 태그들(등급)
+typedef PhotoGuess = List<({String species, double score, List<TagCard> cards})>;
+
+/// 비슷한 순서 (태그 id, 점수) → 포켓몬마다 묶음 (앞 [limit] 마리)
+PhotoGuess groupGuesses(List<(String id, double score)> ranked, Map<String, TagCard> byTag, {int limit = 6}) {
+  final order = <String>[];
+  final best = <String, double>{};
+  final cards = <String, List<TagCard>>{};
+  for (final (id, s) in ranked) {
+    final c = byTag[id];
+    if (c == null) continue;
+    if (!best.containsKey(c.name)) {
+      order.add(c.name);
+      best[c.name] = s;
+    }
+    (cards[c.name] ??= []).add(c);
+  }
+  return [
+    for (final n in order.take(limit))
+      (species: n, score: best[n]!, cards: cards[n]!..sort((a, b) => (a.grade ?? 0).compareTo(b.grade ?? 0))),
+  ];
+}
+
+/// RB-15 화면 찍어 상대 채우기 — 사진을 칸 [slots] 개로 나눠 맞힌다. 넣기 → 칸마다 태그 (못 고른 칸 null)
+class PhotoFoeSheet extends StatefulWidget {
+  const PhotoFoeSheet({super.key, required this.photo, required this.slots, required this.pool, required this.bytesOf});
+  final Uint8List photo;
+  final int slots;
+  final List<TagCard> pool;
+  final Future<Uint8List?> Function(String url) bytesOf;
+
+  @override
+  State<PhotoFoeSheet> createState() => _PhotoFoeSheetState();
+}
+
+class _PhotoFoeSheetState extends State<PhotoFoeSheet> {
+  List<PhotoGuess>? _guess;
+  late final List<TagCard?> _pick = List.filled(widget.slots, null);
+  (int, int) _progress = (0, 0);
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  Future<void> _run() async {
+    try {
+      final byTag = {for (final c in widget.pool) c.tagId: c};
+      final table = await ensureTagVectors(
+        {for (final c in widget.pool) c.tagId: c.image},
+        widget.bytesOf,
+        onProgress: (d, t) {
+          if (mounted) setState(() => _progress = (d, t)); // STATE: 태그 그림 준비
+        },
+      );
+      final out = <PhotoGuess>[];
+      for (final box in screenSlots(widget.slots)) {
+        final q = await VisualSearch.instance.embed(widget.photo, crop: box);
+        out.add(q == null ? const [] : groupGuesses(rankByVector(q, table), byTag));
+      }
+      if (!mounted) return;
+      setState(() {
+        _guess = out; // STATE: 맞힌 결과 — 칸마다 첫 후보의 가장 낮은 등급
+        for (var i = 0; i < out.length; i++) {
+          _pick[i] = out[i].firstOrNull?.cards.first;
+        }
+      });
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = '$e'); // STATE: 실패
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _guess;
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.7,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 20),
+        child: Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(Gp.radius),
+              child: SizedBox(
+                height: 90,
+                width: double.infinity,
+                child: Image.memory(widget.photo, fit: BoxFit.cover),
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (_error.isNotEmpty)
+              Expanded(
+                child: Center(
+                  child: Text(_error, style: TextStyle(color: Gp.danger)),
+                ),
+              )
+            else if (g == null)
+              Expanded(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      MiniSpinner(),
+                      if (_progress.$2 > 0) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          '${_progress.$1} / ${_progress.$2}',
+                          style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              )
+            else
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < g.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(child: _slot(i, g[i])),
+                    ],
+                  ],
+                ),
+              ),
+            FilledButton(
+              key: const Key('battle-photo-apply'),
+              onPressed: g == null ? null : () => Navigator.pop(context, [..._pick]),
+              child: Text(tr('넣기')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _slot(int i, PhotoGuess g) {
+    final cur = _pick[i];
+    final species = g.where((x) => x.cards.contains(cur)).firstOrNull ?? g.firstOrNull;
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          if (cur != null)
+            BattlePic(cur, size: 72)
+          else
+            SizedBox.square(dimension: 72, child: Icon(Icons.help_outline, color: Gp.faint)),
+          const SizedBox(height: 4),
+          if (species != null)
+            Wrap(
+              spacing: 3,
+              runSpacing: 3,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final c in species.cards)
+                  _GradeChip(
+                    key: ValueKey('battle-photo-$i-${c.tagId}'),
+                    label: c.grade == null ? '–' : '★${c.grade}',
+                    on: c == cur,
+                    onTap: () => setState(() => _pick[i] = c), // STATE: 등급 고름
+                  ),
+              ],
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final x in g.where((x) => x != species).take(4))
+                InkWell(
+                  onTap: () => setState(() => _pick[i] = x.cards.first), // STATE: 다른 후보
+                  child: BattlePic(x.cards.first, size: 32),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GradeChip extends StatelessWidget {
+  const _GradeChip({super.key, required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: on ? Gp.accent : Gp.soft,
+    borderRadius: BorderRadius.circular(Gp.rSmall),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(Gp.rSmall),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          label,
+          style: TextStyle(fontSize: Gp.t11, fontWeight: FontWeight.w700, color: on ? Colors.white : Gp.ink),
+        ),
+      ),
+    ),
+  );
+}

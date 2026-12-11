@@ -250,13 +250,18 @@ Future<TagCard?> pickMzTag(
   List<TagCard> pool, {
   required String title,
   List<TagSet> sets = const [],
-}) => showGpSheet<TagCard>(context, tall: true, keyboard: true, builder: (sheet) => _TagPicker(pool, title, sets));
+  ({String label, List<TagCard> pool})? first,
+}) =>
+    showGpSheet<TagCard>(context, tall: true, keyboard: true, builder: (sheet) => _TagPicker(pool, title, sets, first));
 
 class _TagPicker extends StatefulWidget {
-  const _TagPicker(this.pool, this.title, this.sets);
+  const _TagPicker(this.pool, this.title, this.sets, this.first);
   final List<TagCard> pool;
   final String title;
   final List<TagSet> sets;
+
+  /// 먼저 보여 줄 좁은 목록 (둘이서: 같이 쓰는 도감) — 위 칸으로 「전체」와 바꾼다
+  final ({String label, List<TagCard> pool})? first;
 
   @override
   State<_TagPicker> createState() => _TagPickerState();
@@ -267,12 +272,15 @@ class _TagPickerState extends State<_TagPicker> {
 
   /// 태그 도감과 같은 필터 (등급 · 타입 · ♡ · 리본) — 2026-12-12 주인: 이름으로만 찾기 너무 어렵다
   TagFilter _filter = TagFilter();
+  late bool _narrow = widget.first != null;
+
+  List<TagCard> get _src => _narrow ? widget.first!.pool : widget.pool;
 
   @override
   Widget build(BuildContext context) {
     final store = Marks.of(context).store;
     final hits = [
-      for (final c in widget.pool)
+      for (final c in _src)
         if (c.matches(_q) && _filter.hit(c, store.tagStatus(c.id))) c,
     ];
     return SizedBox(
@@ -308,7 +316,7 @@ class _TagPickerState extends State<_TagPicker> {
                   onTap: () async {
                     final f = await showTagFilter(
                       context,
-                      cards: widget.pool,
+                      cards: _src,
                       status: store.tagStatus,
                       initial: _filter,
                       sets: widget.sets,
@@ -320,6 +328,17 @@ class _TagPickerState extends State<_TagPicker> {
               ],
             ),
           ),
+          if (widget.first case final f?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 0),
+              child: SquareSegments<bool>(
+                key: const Key('mz-pick-source'),
+                values: const [true, false],
+                current: _narrow,
+                child: (v) => Text(v ? f.label : tr('전체')),
+                onPick: (v) => setState(() => _narrow = v), // STATE: 좁은 목록 ↔ 전체
+              ),
+            ),
           const SizedBox(height: 8),
           Expanded(
             child: GridView.builder(
