@@ -227,7 +227,8 @@ class ToolRow extends StatelessWidget {
           if (field case final f?) ...[Expanded(child: f), const SizedBox(width: 4)],
           // leading 은 남는 자리를 전부 받는다 — Flexible + Spacer 로 반씩 나누면 탭 줄이
           // 320dp 에서 17px 까지 눌려 "전체 · 종류 · 세대" 가 보이지 않았다
-          if (leading case final l?) Expanded(child: l) else const Spacer(),
+          // 검색창이 있으면 검색창이 남는 자리를 다 받는다 — 전에는 Spacer 와 반씩 나눠 검색창이 「이름…」 만큼 눌렸다 (2026-12-11)
+          if (leading case final l?) Expanded(child: l) else if (field == null) const Spacer(),
           ...tools,
         ],
       ),

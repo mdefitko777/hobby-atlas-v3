@@ -123,4 +123,5 @@ const Map<String, String> zhMezastar = {
   'QR 을 못 찾았어요 — 틀을 맞춰 주세요': '没找到 QR — 请调整框',
   'QR 을 넣었어요': '已添加 QR',
   'QR 이 없어요': '没有 QR',
+  '찾기 닫기': '关闭查找',
 };
