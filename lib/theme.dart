@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'data/blob_store.dart';
+import 'widgets/routes.dart' show ReduceMotionTransitions;
 
 /// 한 벌의 색 — 낮([GpPalette.light])과 밤([GpPalette.night]).
 /// 색이 아닌 값(크기 · 모서리 · 글자 크기)은 두 벌이 같으므로 [Gp] 에 const 로 남아 있다.
@@ -336,6 +337,10 @@ ThemeData buildGpTheme() {
     scaffoldBackgroundColor: Gp.bg,
     dividerColor: Gp.line,
     splashFactory: NoSplash.splashFactory,
+    // 기본 넘김 그대로, 휴대폰의 「애니메이션 제거」만 따른다 (lib/widgets/routes.dart)
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {for (final p in TargetPlatform.values) p: const ReduceMotionTransitions()},
+    ),
     textTheme: base.textTheme.apply(bodyColor: Gp.ink, displayColor: Gp.ink),
     appBarTheme: AppBarTheme(
       backgroundColor: Gp.bg,

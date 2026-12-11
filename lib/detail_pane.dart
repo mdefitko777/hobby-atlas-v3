@@ -4,11 +4,11 @@
 //   왼쪽에서 열기 → 오른쪽 칸의 내용을 바꿈 (메신저에서 대화방을 고르듯)
 //   오른쪽 안에서 열기 → 오른쪽 칸 안에서 쌓기 (‹ 로 돌아감)
 // 상태관리 패키지 없이: 칸 Navigator 의 GlobalKey 하나 + "칸 안쪽" 표시 InheritedWidget
-// + 지금 열린 것(id)은 맨 위 PaneHost 의 setState 로 (좋아요 · 구매함 MarksHost 와 같은 방식).
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
+// + 지금 열린 것(id)은 맨 위 PaneHost 의 setState 로.
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
+import 'widgets/routes.dart';
 
 /// 오른쪽 자세히 칸의 Navigator — 앱에 칸은 하나뿐. 넓은 화면에서만 붙어 있다(아니면 currentState == null)
 final detailPaneKey = GlobalKey<NavigatorState>();
@@ -70,18 +70,18 @@ void openPage(BuildContext context, Widget page, {String? id}) {
   // 앱 셸(맨 아래 화면: 왼쪽 · 서랍 · 🔔 ⚙)에서 연 것만 칸으로. 위에 덮인 전체 화면(카메라 결과 등)에서는 그 위에 쌓기
   final fromShell = ModalRoute.of(context)?.isFirst ?? false;
   if (nav == null || (!inside && !fromShell)) {
-    Navigator.of(context, rootNavigator: true).push(CupertinoPageRoute<void>(builder: (_) => page));
+    Navigator.of(context, rootNavigator: true).push(GpSlideRoute<void>(builder: (_) => page));
     return;
   }
   if (inside) {
-    nav.push(CupertinoPageRoute<void>(builder: (_) => page)); // 칸 안에서 더 들어가기
+    nav.push(GpSlideRoute<void>(builder: (_) => page)); // 칸 안에서 더 들어가기
   } else {
     // 왼쪽에서 고름 → 칸 내용을 바꿈 (빈 칸 안내 위에 하나만) + 왼쪽에서 그 줄을 칠함
     _selectPane(context, id);
     nav.pushAndRemoveUntil(
       PageRouteBuilder<void>(
         pageBuilder: (_, _, _) => page,
-        transitionDuration: const Duration(milliseconds: 180),
+        transitionDuration: fadeDuration(context, const Duration(milliseconds: 180)),
         transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
       ),
       (r) => r.isFirst,

@@ -125,7 +125,9 @@ void main() {
 
   group('UserStore: 휴지통 · 수량 · 최근 본', () {
     test('휴지통은 저장되고 30일 지나면 버린다 · 다시 넣은 상품은 휴지통에 안 보인다', () {
-      final now = DateTime.utc(2026, 11, 2);
+      // 오늘 기준 — 저장 파일을 다시 읽을 때(debugLoadJson) 지금 시각으로 30일을 넘긴 것을 버려서,
+      // 고정 날짜(11/2)로 두면 12/3 부터 'new' 도 버려져 실패했다
+      final now = DateTime.now().toUtc();
       final me = UserStore.memory()
         ..trashAdd(['old'], owned: true, now: now.subtract(const Duration(days: 31)))
         ..trashAdd(['new', 'back'], owned: false, now: now);

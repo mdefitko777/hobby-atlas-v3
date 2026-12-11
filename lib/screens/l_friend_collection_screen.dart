@@ -13,7 +13,6 @@
 // v3: 친구의 좋아요 · 구매함 id 는 Gunpula v3 get_friend_collection (I 화면이 받아서 넘겨 줌), 도감 칸은 그 구매함으로 센다.
 //     친구 사진 수 = 친구가 공개한 사진(get_friend_wall)의 상품을 같은 도감 셈(friendGuide)에 넣은 것.
 //     "손으로 켜기"(guide_manual_lit)는 서버에 없어 친구 쪽 비교에는 들어가지 않는다 (산 상품 기준).
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -35,7 +34,7 @@ void openFriendCollection(
   List<String> photoKitIds = const [],
 }) {
   Navigator.of(context).push(
-    CupertinoPageRoute<void>(
+    GpSlideRoute<void>(
       builder: (_) => FriendCollectionScreen(friend: friend, initial: tab, loaders: loaders, photoKitIds: photoKitIds),
     ),
   );

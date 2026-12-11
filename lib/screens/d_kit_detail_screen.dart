@@ -41,6 +41,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../logic/data_labels.dart';
+import '../logic/form_rules.dart';
 import '../logic/friends.dart';
 import '../logic/kit_link.dart';
 import '../logic/kit_rules.dart' show kitPrice, kitWorkTitle, shopUrl;
@@ -181,58 +182,74 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
     );
   }
 
-  /// D-5c 내 구매가 입력 (바텀 시트 + 숫자 칸)
+  /// D-5c 내 구매가 입력 (바텀 시트 + 숫자 칸). Form 이 먼저 검사한다 — 글자 · 음수 · 1,000만 원 넘음 (lib/logic/form_rules.dart)
   void _editPaid() {
     final ctrl = TextEditingController(text: _paid?.toString() ?? '');
+    final formKey = GlobalKey<FormState>();
     showGpSheet<void>(
       context,
       tall: true,
       builder: (sheet) => Padding(
         padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(sheet).bottom + 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SectionHeader(tr('내 구매가'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 12)),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              // 안 적은 동안 지출 합계에 들어가는 어림값 (정가 × 환율) — 상세 줄에서 빼고 여기에만
-              decoration: InputDecoration(
-                hintText: switch (Catalog.instance.listPriceKrw(k.id)) {
-                  final int w => trf('정가로 ≈ {price}', {'price': won(w)}),
-                  _ => tr('예: 38000'),
+        child: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeader(tr('내 구매가'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 12)),
+              TextFormField(
+                key: const Key('paid-field'),
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (v) => switch (purchasePriceProblem(v ?? '')) {
+                  null => null,
+                  PriceProblem.notNumber => tr('숫자만 적어 주세요'),
+                  PriceProblem.negative => tr('0원보다 작을 수 없어요'),
+                  PriceProblem.tooBig => tr('1,000만 원까지 적을 수 있어요'),
                 },
-                suffixText: tr('원'),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              trf('정가 {price} · 컬렉션 지출 합계에 들어가요', {'price': kitPrice(k)}),
-              style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: () {
-                final v = int.tryParse(ctrl.text.replaceAll(',', '').trim());
-                Navigator.pop(sheet);
-                final before = _paid;
-                setState(() => _paid = v); // STATE: 구매가 → 줄 금액
-                UserStore.instance.setPurchasePrice(k.id, v); // 보관 장소 · 메모는 그대로
-                showToast(
-                  context,
-                  v == null ? tr('구매가를 지웠어요') : trf('구매가 {price}을 적었어요', {'price': won(v)}),
-                  onUndo: () {
-                    setState(() => _paid = before);
-                    UserStore.instance.setPurchasePrice(k.id, before);
+                // 안 적은 동안 지출 합계에 들어가는 어림값 (정가 × 환율) — 상세 줄에서 빼고 여기에만
+                decoration: InputDecoration(
+                  hintText: switch (Catalog.instance.listPriceKrw(k.id)) {
+                    final int w => trf('정가로 ≈ {price}', {'price': won(w)}),
+                    _ => tr('예: 38000'),
                   },
-                );
-              },
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-              child: Text(tr('적기')),
-            ),
-          ],
+                  suffixText: tr('원'),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                trf('정가 {price} · 컬렉션 지출 합계에 들어가요', {'price': kitPrice(k)}),
+                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                key: const Key('paid-save'),
+                onPressed: () {
+                  if (!formKey.currentState!.validate()) return; // 틀린 칸 아래에 까닭이 뜨고 시트는 그대로
+                  final v = parsePurchasePrice(ctrl.text);
+                  Navigator.pop(sheet);
+                  final before = _paid;
+                  // 내 기록은 위 MarksHost 의 한 벌 (앱에서는 UserStore.instance 와 같다)
+                  final store = Marks.maybeRead(context)?.store ?? UserStore.instance;
+                  setState(() => _paid = v); // STATE: 구매가 → 줄 금액
+                  store.setPurchasePrice(k.id, v); // 보관 장소 · 메모는 그대로
+                  showToast(
+                    context,
+                    v == null ? tr('구매가를 지웠어요') : trf('구매가 {price}을 적었어요', {'price': won(v)}),
+                    onUndo: () {
+                      setState(() => _paid = before);
+                      store.setPurchasePrice(k.id, before);
+                    },
+                  );
+                },
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                child: Text(tr('적기')),
+              ),
+            ],
+          ),
         ),
       ),
     );
