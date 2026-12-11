@@ -75,7 +75,7 @@ class DeviceSection {
 
 /// 계정에 맞추는 local_state 키. 안 맞추는 것(기기에만): recent_viewed · photos(사진은 photo_restore 가 따로) ·
 /// profile_images · photo_privacy(서버 표가 따로) · friends_seen_at · friend_avatars(캐시) · 알림 상태(NotifyStore) ·
-/// tag_edge · mz_prices · book_synced(같이 쓰는 도감과 마지막으로 맞춘 것) · 메자스타 QR(lib/data/mezastar_qr.dart, 파일 따로)
+/// tag_edge · mz_prices · book_synced(같이 쓰는 도감과 마지막으로 맞춘 것) · mz_battle(배틀 추천 화면 상태) · 메자스타 QR(lib/data/mezastar_qr.dart, 파일 따로)
 const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.set('bbx_owned_parts'),
   DeviceSection.map('bbx_manual_map'),

@@ -4,7 +4,8 @@
 // ┌──────── 디자인 가이드 대응표: R 메자스타 도구 입구 ───────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명                │ 비즈니스 명칭(한글)                          │ 원칙(P번호) │
 // │ R-13  │ MzToolRow (아이콘 + 이름 4칸)  │ 태그 도감 KR 위 · 손잡이 판: 배틀 추천 · 한 판 기록 · 통계 · QR │ P07 · P06 │
-// │ R-13a │ pickMzTag (시트: 찾기 + 격자)  │ 상대 · 노린 포켓몬 · 받은 태그 고르기 (최신 탄 먼저, 그림 + 이름만) │ P06 · P07 │
+// │ R-13a │ pickMzTag (시트: 찾기 · 필터 + 격자) │ 상대 · 노린 포켓몬 · 받은 태그 고르기 — 필터는 태그 도감과 같은 시트(등급 · 타입 · ♡ · 리본) │ P06 · P07 │
+// │ R-13c │ gimmickIcon · HpRing           │ 기믹 = 게임 공식 도구 그림(키스톤 · 다이맥스 밴드 · Z링 · 테라스탈 오브), HP 원 = 남은 HP · 깎인 만큼 │ P01 · P08 │
 // │ R-13b │ CroppedImage                 │ 사진에서 고른 틀만 그리기 (QR)               │ P02         │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 import 'dart:async';
@@ -18,9 +19,11 @@ import '../detail_pane.dart';
 import '../l10n/l10n.dart';
 import '../logic/mezastar_battle.dart';
 import '../logic/photo_crop.dart';
+import '../marks.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_screen.dart';
+import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, typeIcon;
 import 'r_play_log_screen.dart';
 import 'r_play_stats_screen.dart';
 import 'r_qr_wallet.dart';
@@ -112,6 +115,7 @@ MzFighter? fighterOf(TagCard c) {
     grade: c.grade ?? 0,
     gimmick: gimmickOf(b.gimmick),
     wheel: b.wheel,
+    species: c.name,
     moves: [
       for (final m in b.moves) MzMove(name: m.name, type: m.type, category: m.category, ar: m.ar, gimmick: m.gimmick),
     ],
@@ -130,6 +134,31 @@ String gimmickLabel(String g) => tr(switch (g) {
   _ => g,
 });
 
+/// 기믹 아이콘 — 본가 게임의 공식 도구 그림 (PokeAPI sprites, 볼 아이콘과 같은 곳). 없는 기믹이면 null
+/// (2026-12-12 주인: 배틀 추천 아이콘은 직접 그리지 말고 공식 그림으로)
+String? gimmickIconUrl(String g) {
+  final item = switch (g) {
+    'Mega Evolution' => 'key-stone',
+    'Dynamax' || 'Gigantamax' => 'dynamax-band',
+    'Z-Move' || 'Z-Move Signature' => 'z-ring',
+    'Terastal' || 'Terastallize' => 'tera-orb',
+    _ => null,
+  };
+  return item == null ? null : 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/$item.png';
+}
+
+Widget? gimmickIcon(String g, {double size = 20}) {
+  final url = gimmickIconUrl(g);
+  if (url == null) return null;
+  return Tooltip(
+    message: gimmickLabel(g),
+    child: SizedBox.square(
+      dimension: size,
+      child: AppImage(url, fit: BoxFit.contain),
+    ),
+  );
+}
+
 /// 배율 글자 (2.56 · 1.6 · 1 · 0.65)
 String multLabel(double m) {
   final s = m.toStringAsFixed(2);
@@ -142,19 +171,33 @@ Color multColor(double m) => m > 1.05 ? Gp.own : (m < 0.95 ? Gp.danger : Gp.mute
 // ── R-13 입구 줄 ──────────────────────────────────────────────────────────────────
 
 class MzToolRow extends StatelessWidget {
-  const MzToolRow({super.key, this.onPicked, this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter)});
+  const MzToolRow({
+    super.key,
+    this.onPicked,
+    this.onReturned,
+    this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter),
+  });
 
   /// 누른 뒤 (손잡이 판을 닫을 때)
   final VoidCallback? onPicked;
+
+  /// 연 화면에서 돌아온 뒤 (손잡이 판을 다시 열 때 — 2026-12-12 주인: 뒤로 가면 홈으로 떨어졌다)
+  final VoidCallback? onReturned;
   final EdgeInsets padding;
+
+  void _open(BuildContext context, Widget page) {
+    final back = onReturned;
+    if (back == null) return openPage(context, page);
+    Navigator.of(context, rootNavigator: true).push(GpSlideRoute<void>(builder: (_) => page)).then((_) => back());
+  }
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      (const Key('mz-tool-battle'), Icons.bolt_outlined, '배틀 추천', () => openPage(context, const BattleScreen())),
-      (const Key('mz-tool-log'), Icons.edit_note_outlined, '한 판 기록', () => openPage(context, const PlayLogScreen())),
-      (const Key('mz-tool-stats'), Icons.insights_outlined, '통계', () => openPage(context, const PlayStatsScreen())),
-      (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', () => openPage(context, const QrWalletScreen())),
+      (const Key('mz-tool-battle'), Icons.bolt_outlined, '배틀 추천', () => _open(context, const BattleScreen())),
+      (const Key('mz-tool-log'), Icons.edit_note_outlined, '한 판 기록', () => _open(context, const PlayLogScreen())),
+      (const Key('mz-tool-stats'), Icons.insights_outlined, '통계', () => _open(context, const PlayStatsScreen())),
+      (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', () => _open(context, const QrWalletScreen())),
     ];
     return Padding(
       padding: padding,
@@ -216,11 +259,15 @@ class _TagPicker extends StatefulWidget {
 class _TagPickerState extends State<_TagPicker> {
   String _q = '';
 
+  /// 태그 도감과 같은 필터 (등급 · 타입 · ♡ · 리본) — 2026-12-12 주인: 이름으로만 찾기 너무 어렵다
+  TagFilter _filter = TagFilter();
+
   @override
   Widget build(BuildContext context) {
+    final store = Marks.of(context).store;
     final hits = [
       for (final c in widget.pool)
-        if (c.matches(_q)) c,
+        if (c.matches(_q) && _filter.hit(c, store.tagStatus(c.id))) c,
     ];
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.8,
@@ -234,11 +281,35 @@ class _TagPickerState extends State<_TagPicker> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
-            child: TextField(
-              key: const Key('mz-pick-search'),
-              decoration: InputDecoration(hintText: tr('이름 · 번호'), prefixIcon: const Icon(Icons.search), isDense: true),
-              onChanged: (v) => setState(() => _q = v), // STATE: 찾기 글자
+            padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('mz-pick-search'),
+                    decoration: InputDecoration(
+                      hintText: tr('이름 · 번호'),
+                      prefixIcon: const Icon(Icons.search),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _q = v), // STATE: 찾기 글자
+                  ),
+                ),
+                const SizedBox(width: 4),
+                FilterButton(
+                  key: const Key('mz-pick-filter'),
+                  count: _filter.count,
+                  onTap: () async {
+                    final f = await showTagFilter(
+                      context,
+                      cards: widget.pool,
+                      status: store.tagStatus,
+                      initial: _filter,
+                    );
+                    if (f != null && mounted) setState(() => _filter = f); // STATE: 필터 → 칸 거르기
+                  },
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -267,7 +338,17 @@ class _TagPickerState extends State<_TagPicker> {
 
 /// 태그 그림 + 이름 (고르기 시트 · 상대 칸)
 class MzTagChip extends StatelessWidget {
-  const MzTagChip({super.key, required this.card, this.onTap, this.size = 72, this.caption = ''});
+  const MzTagChip({
+    super.key,
+    required this.card,
+    this.onTap,
+    this.size = 72,
+    this.caption = '',
+    this.showTypes = false,
+  });
+
+  /// 이름 아래 타입 아이콘 (태그 도감과 같은 색 아이콘)
+  final bool showTypes;
   final TagCard card;
   final VoidCallback? onTap;
   final double size;
@@ -297,6 +378,17 @@ class MzTagChip extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
         ),
+        if (showTypes && card.types.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final t in card.types)
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: typeIcon(t, size: 16)),
+              ],
+            ),
+          ),
         if (caption.isNotEmpty)
           Text(
             caption,
@@ -377,4 +469,89 @@ class _CropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CropPainter old) => old.img != img || old.box != box;
+}
+
+// ── R-13c HP 원 ──────────────────────────────────────────────────────────────────
+
+/// 태그 그림 둘레 원 = 남은 HP (초록 · 노랑 · 빨강), 이번에 깎인 만큼은 옅은 빨강. 아래 「-34%」 · 기절이면 흐리게 + ✕
+class HpRing extends StatelessWidget {
+  const HpRing({super.key, required this.image, required this.after, this.before, this.size = 44, this.label = true});
+  final String image;
+
+  /// 0–1 남은 HP (맞은 뒤) · 맞기 전 (없으면 깎인 칸 없이)
+  final double after;
+  final double? before;
+  final double size;
+
+  /// 아래에 깎인 % 를 적을까
+  final bool label;
+
+  static Color colorOf(double left) => left > 0.5 ? Gp.own : (left > 0.2 ? Gp.star : Gp.danger);
+
+  @override
+  Widget build(BuildContext context) {
+    final down = after <= 0;
+    final lost = ((before ?? after) - after).clamp(0.0, 1.0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(
+          dimension: size,
+          child: CustomPaint(
+            painter: _RingPainter(after: after.clamp(0, 1), lost: lost, track: Gp.line, lostColor: Gp.danger),
+            child: Padding(
+              padding: EdgeInsets.all(size * 0.12),
+              child: Opacity(
+                opacity: down ? 0.35 : 1,
+                child: ClipOval(
+                  child: ColoredBox(
+                    color: Gp.soft,
+                    child: AppImage(image, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (label)
+          SizedBox(
+            height: 16,
+            child: down
+                ? Icon(Icons.close, size: 14, color: Gp.danger)
+                : lost > 0.005
+                ? Text(
+                    '-${(lost * 100).round()}%',
+                    style: TextStyle(fontSize: Gp.t11, fontWeight: FontWeight.w700, color: Gp.danger),
+                  )
+                : null,
+          ),
+      ],
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.after, required this.lost, required this.track, required this.lostColor});
+  final double after, lost;
+  final Color track, lostColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.09;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    Paint p(Color c) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt
+      ..color = c;
+    const start = -1.5708; // 12시
+    canvas.drawArc(rect, 0, 6.2832, false, p(track));
+    if (after > 0) canvas.drawArc(rect, start, 6.2832 * after, false, p(HpRing.colorOf(after)));
+    if (lost > 0) {
+      canvas.drawArc(rect, start + 6.2832 * after, 6.2832 * lost, false, p(lostColor.withValues(alpha: 0.35)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.after != after || old.lost != lost || old.track != track;
 }

@@ -180,7 +180,7 @@ class TagFilter {
       (types.isEmpty || c.types.any(types.contains));
 }
 
-Future<TagFilter?> _showTagFilter(
+Future<TagFilter?> showTagFilter(
   BuildContext context, {
   required List<TagCard> cards,
   required CollectStatus Function(String id) status,
@@ -532,7 +532,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
               FilterButton(
                 count: _filter.count,
                 onTap: () async {
-                  final f = await _showTagFilter(context, cards: inSet, status: store.tagStatus, initial: _filter);
+                  final f = await showTagFilter(context, cards: inSet, status: store.tagStatus, initial: _filter);
                   if (f != null) setState(() => _filter = f); // STATE: 필터 → 칸 거르기
                 },
               ),

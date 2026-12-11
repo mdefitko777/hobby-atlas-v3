@@ -12,6 +12,7 @@ import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/detail_pane.dart';
 import 'package:hobby_atlas/logic/mezastar_battle.dart';
 import 'package:hobby_atlas/logic/mezastar_play.dart';
+import 'package:hobby_atlas/logic/photo_crop.dart' show fullCrop;
 import 'package:hobby_atlas/marks.dart';
 import 'package:hobby_atlas/screens/r_battle_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_tools.dart';
@@ -396,6 +397,8 @@ void main() {
       final edge = qrBoxFrom(const [(0, 0), (50, 0), (50, 50), (0, 50)], 100, 100);
       expect((edge.left, edge.top), (0.0, 0.0));
       expect(qrBoxFrom(const [], 100, 100), (left: 0.0, top: 0.0, right: 1.0, bottom: 1.0));
+      // 옛 버전이 저장한 0 크기 틀 → 사진 전체 (빈 칸이 보이지 않게)
+      expect(usableBox((left: 0.5, top: 0.5, right: 0.5, bottom: 0.5)), fullCrop);
     });
   });
 
@@ -407,7 +410,8 @@ void main() {
       MzQrStore.instance.debugReset();
       final raw = _withBattle();
       TagAtlas.source = (file) async => file == mezastarIntlFile ? raw : null;
-      battlePlanner = (m, s) async => bestPlans(m, s);
+      battlePlanner = (m, s, n) async => bestPlans(m, s, maxSame: n);
+      ticketBytes = (_) async => null;
     });
     tearDown(() {
       try {
@@ -433,34 +437,81 @@ void main() {
       }
     });
 
-    testWidgets('배틀 추천: 구매함이 비면 안내 · 상대를 고르면 내 태그 3장 · 턴 계획 · 서포트', (tester) async {
+    testWidgets('배틀 추천: 도감 전체에서 추천 · 없는 태그 표시 · 저장 → 한 판 기록 · 칸 눌러 순서 · 3턴 · 다시 열면 그대로', (tester) async {
       final empty = UserStore.memory();
       await _pump(tester, const BattleScreen(), empty);
+      await tester.tap(find.byKey(const Key('battle-only-mine')));
+      await _settle(tester);
       expect(find.text('구매함에 메자스타 태그를 넣으면 추천해 드려요'), findsOneWidget);
 
-      final store = UserStore.memory()
-        ..setTagOwned('mz-intl:1-1-001@KR', true)
-        ..setTagOwned('mz-intl:1-1-002@KR', true)
-        ..setTagOwned('mz-intl:1-1-003@KR', true)
-        ..setTagOwned('mz-intl:R-1-1@KR:stardust-1', true);
+      final store = UserStore.memory()..setTagOwned('mz-intl:1-1-001@KR', true);
+      await _pump(tester, const SizedBox(), store);
       await _pump(tester, const BattleScreen(), store);
+      expect(find.byKey(const Key('battle-id-qr')), findsOneWidget);
+      expect(find.byKey(const Key('battle-turns')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('battle-foe-0')));
       await _settle(tester);
+      expect(find.byKey(const Key('mz-pick-filter')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-002')));
       await _settle(tester);
       expect(find.byKey(const ValueKey('battle-team-0')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-team-2')), findsOneWidget);
+      expect(find.text('없음'), findsWidgets); // 구매함에 없는 태그도 추천
       expect(find.byKey(const ValueKey('battle-turn-1')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-turn-3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-turn-4')), findsNothing);
+      expect(find.byType(HpRing), findsWidgets);
       expect(find.byKey(const Key('battle-support')), findsOneWidget);
-      // 턴 수 5
-      await tester.tap(find.descendant(of: find.byKey(const Key('battle-turns')), matching: find.text('5턴')));
+
+      // 저장 → 한 판 기록에 자동으로 · 칸을 누르면 순서 번호
+      await tester.tap(find.byKey(const Key('battle-save')));
       await _settle(tester);
-      expect(find.byKey(const ValueKey('battle-turn-5')), findsOneWidget);
+      expect(store.mzPlays, hasLength(1));
+      expect(store.mzPlays.single.foes, ['mz-intl:1-1-002']);
+      await tester.tap(find.byKey(const ValueKey('battle-foe-0')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('battle-foe-order-0')), findsOneWidget);
+      // 다시 저장해도 같은 판을 고친다
+      await tester.tap(find.byKey(const Key('battle-edit')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('battle-save')));
+      await _settle(tester);
+      expect(store.mzPlays, hasLength(1));
+
       // 계산 줄
       await tester.tap(find.byKey(const ValueKey('battle-team-0')));
       await _settle(tester);
       expect(find.textContaining('피해 = 40'), findsOneWidget);
+
+      // 뒤로 갔다 다시 열어도 상대 · 저장 상태 그대로
+      await _pump(tester, const SizedBox(), store);
+      await _pump(tester, const BattleScreen(), store);
+      expect(find.byKey(const Key('battle-edit')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-team-0')), findsOneWidget);
+    });
+
+    test('같은 포켓몬 최대: 1 이면 셋 다 다른 포켓몬 · 2 면 같은 태그 두 장까지', () {
+      final foes = [
+        _f('f1', ['Fire']),
+      ];
+      final mine = [
+        _f('water', ['Water'], move: 'Water'),
+        _f('grass', ['Grass'], move: 'Grass'),
+        _f('bug', ['Bug'], move: 'Bug'),
+        _f('normal', ['Normal']),
+      ];
+      for (final p in bestPlans(mine, MzSetup(foes: foes))) {
+        expect(p.team.map((f) => f.id).toSet(), hasLength(3));
+      }
+      final two = bestPlans(mine, MzSetup(foes: foes), maxSame: 2);
+      expect(two.first.team.where((f) => f.id == 'water').length, 2);
+      for (final p in two) {
+        final counts = <String, int>{};
+        for (final f in p.team) {
+          counts[f.id] = (counts[f.id] ?? 0) + 1;
+        }
+        expect(counts.values.every((n) => n <= 2), isTrue);
+      }
     });
 
     testWidgets('한 판 기록: 빈 가게 · 볼 안 고름은 저장 안 됨 → 고치면 저장 · 받은 태그는 구매함 · 되돌리기', (tester) async {
@@ -538,6 +589,12 @@ void main() {
       await _pump(tester, const QrWalletScreen(), UserStore.memory());
       expect(find.text('따라큐'), findsOneWidget);
       expect(find.textContaining('2탄'), findsOneWidget);
+      // 서포트 티켓: 사진 없이 공식 그림 크게
+      await tester.tap(find.byKey(const ValueKey('qr-support-mz-support:KR:1')));
+      await _settle(tester);
+      expect(find.byType(TicketFullScreen), findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+      await _settle(tester);
 
       await tester.tap(find.byKey(const Key('qr-account')));
       await _settle(tester);

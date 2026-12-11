@@ -8,7 +8,8 @@
 //   · 친 태그는 다음 턴 피로 → 못 친다. 그다음 턴엔 다시 칠 수 있다 (A → B → A).
 //   · HP 가 0 이 되면 기절 — 우리 쪽도 기절한다. 기절한 태그는 더 못 친다.
 //   · 상대는 정해 준 순서대로 한 마리씩 친다 (기절한 상대는 건너뛴다). 누가 먼저 치는지는 고를 수 있다.
-//   · 한 판 3턴 (포획하면 1턴씩 늘어 최대 5턴) — 턴 수는 고른다.
+//   · 한 판 3턴 (2026-12-12 주인: 턴 수는 3 하나).
+//   · 상대 공격은 우리 공격보다 약하다 — [mzFoeScale] (2026-12-12 주인: 상대 피해가 너무 컸다).
 //   · 기믹은 한 판에 종류마다 한 번: 메가 = 그 뒤로 능력치 +15, 다이맥스 = 다음 두 번 공격 +100 · 다이 기술,
 //     Z기술 = 그 한 번 ×1.2 (주인이 준 일본 플레이어 실측표).
 // 피해 = K × (공격 + 룰렛) ÷ 방어 × 타입 배율 × 같은 타입 1.2 × 기술 룰렛 배율 × 기믹 — 타입 배율은 일본 실측 1.6 · 0.65 · 0.4.
@@ -127,8 +128,13 @@ class MzFighter {
     this.grade = 0,
     this.gimmick = MzGimmick.none,
     this.wheel = const [],
+    this.species = '',
   });
   final String id;
+
+  /// 같은 포켓몬 세기 (이름) — 없으면 [id]
+  final String species;
+  String get kind => species.isEmpty ? id : species;
   final List<String> types;
   final int hp, atk, def, spa, spd, spe, energy, grade;
 
@@ -151,6 +157,12 @@ class MzFighter {
 
 /// 피해 크기 맞춤 (보통 태그끼리 한 번에 HP 의 3분의 1쯤이 되게)
 const mzDamageScale = 40.0;
+
+/// 상대(야생) 공격은 우리 공격의 절반쯤 — 실제 판에서 한 번에 우리 HP 의 15–25% 정도
+const mzFoeScale = 0.5;
+
+/// 한 판 턴 수
+const mzTurns = 3;
 
 /// 한 번 치기의 계산 — 상세 시트가 줄마다 보여 준다
 class MzStrike {
@@ -229,7 +241,7 @@ class MzSetup {
   const MzSetup({
     required this.foes,
     this.foeOrder = const [0, 1, 2],
-    this.turns = 3,
+    this.turns = mzTurns,
     this.first = MzFirst.speed,
     this.highBalls = false,
   });
@@ -381,7 +393,7 @@ MzPlan simulate(List<MzFighter> team, MzSetup s, List<int> order, Map<int, int> 
           dmg.add(0);
           continue;
         }
-        final d = strike(f, move, team[i]).damage;
+        final d = strike(f, move, team[i]).damage * mzFoeScale;
         final real = math.min(d, ourHp[i]);
         ourHp[i] -= real;
         dmg.add(real);
@@ -450,15 +462,18 @@ double soloScore(MzFighter f, List<MzFighter> foes) {
   return sum;
 }
 
-/// 가장 좋은 계획 [limit] 개 (팀이 서로 다른 것). [mine] = 내 태그 (배틀 수치가 있는 것)
-List<MzPlan> bestPlans(List<MzFighter> mine, MzSetup s, {int candidates = 12, int limit = 3}) {
+/// 가장 좋은 계획 [limit] 개 (팀이 서로 다른 것). [mine] = 고를 수 있는 태그 (배틀 수치가 있는 것).
+/// [maxSame] = 한 팀에 같은 포켓몬(이름이 같은 태그 · 같은 태그 여러 장) 최대 몇 마리 — 1 이면 셋 다 다른 포켓몬
+List<MzPlan> bestPlans(List<MzFighter> mine, MzSetup s, {int candidates = 14, int limit = 5, int maxSame = 1}) {
   if (mine.isEmpty || s.foes.isEmpty) return const [];
   final ranked = [...mine]..sort((a, b) => soloScore(b, s.foes).compareTo(soloScore(a, s.foes)));
   final pool = ranked.take(candidates).toList();
-  final size = math.min(3, pool.length);
-  final orders = attackOrders(size, s.turns);
   final plans = <MzPlan>[];
+  final seen = <String>{};
   void tryTeam(List<MzFighter> team) {
+    final key = ([for (final f in team) f.id]..sort()).join('|');
+    if (!seen.add(key)) return;
+    final orders = attackOrders(team.length, s.turns);
     MzPlan? best;
     for (final order in orders) {
       // 기믹이 있는 칸마다 켤 턴 (그 칸이 치는 턴 중 하나, 또는 안 씀) — 종류마다 한 판 한 번
@@ -492,16 +507,27 @@ List<MzPlan> bestPlans(List<MzFighter> mine, MzSetup s, {int candidates = 12, in
     if (best != null) plans.add(best);
   }
 
-  if (size < 3) {
+  bool fits(List<MzFighter> team) {
+    final counts = <String, int>{};
+    for (final f in team) {
+      if ((counts[f.kind] = (counts[f.kind] ?? 0) + 1) > maxSame) return false;
+    }
+    return true;
+  }
+
+  if (pool.length < 3 && maxSame <= 1) {
     tryTeam(pool);
   } else {
+    // 같은 칸을 여러 번 고를 수 있게 (a ≤ b ≤ c) — 같은 포켓몬 수는 [fits] 가 막는다
     for (var a = 0; a < pool.length; a++) {
-      for (var b = a + 1; b < pool.length; b++) {
-        for (var c = b + 1; c < pool.length; c++) {
-          tryTeam([pool[a], pool[b], pool[c]]);
+      for (var b = a; b < pool.length; b++) {
+        for (var c = b; c < pool.length; c++) {
+          final team = [pool[a], pool[b], pool[c]];
+          if (fits(team)) tryTeam(team);
         }
       }
     }
+    if (plans.isEmpty) tryTeam(pool.take(3).toList());
   }
   plans.sort((a, b) => b.score.compareTo(a.score));
   return plans.take(limit).toList();

@@ -28,6 +28,14 @@ mixin _MezastarLocal on ChangeNotifier {
     _changed();
   }
 
+  /// 배틀 추천 화면 상태 (상대 · 순서 · 서포트 · 설정 · 이어 쓰는 한 판 id) — 뒤로 가도 그대로. 기기에만
+  Map<String, Object?> mzBattle = {};
+
+  void setMzBattle(Map<String, Object?> v) {
+    mzBattle = v;
+    _changed();
+  }
+
   MzPlay? mzPlay(String id) => mzPlays.where((p) => p.id == id).firstOrNull;
 
   /// 같은 id 면 고치고, 없으면 시각 순서 자리에 넣는다 (새 판이 앞)
@@ -70,6 +78,7 @@ mixin _MezastarLocal on ChangeNotifier {
       ..clear()
       ..addAll(jList(local['mz_plays']).map(MzPlay.fromJson).nonNulls)
       ..sort((a, b) => b.at.compareTo(a.at));
+    mzBattle = Map.of(jMap(local['mz_battle']));
     final book = jMap(local['book_synced']);
     bookSyncedId = jStr(book['id']);
     bookSynced
@@ -83,6 +92,7 @@ mixin _MezastarLocal on ChangeNotifier {
   /// 비어 있거나 처음 값이면 적지 않는다 — 저장 파일 모양(골든)을 그대로 두려고
   Map<String, Object?> _mezastarJson() => {
     if (mzPlays.isNotEmpty) 'mz_plays': [for (final p in mzPlays) p.toJson()],
+    if (mzBattle.isNotEmpty) 'mz_battle': mzBattle,
     if (bookSyncedId.isNotEmpty) 'book_synced': {'id': bookSyncedId, 'items': bookSynced},
     if (mzStartPrice != mzDefaultPrice || mzCapturePrice != mzDefaultPrice)
       'mz_prices': {'start': mzStartPrice, 'capture': mzCapturePrice},
