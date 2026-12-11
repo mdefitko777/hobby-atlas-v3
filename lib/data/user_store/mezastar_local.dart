@@ -1,0 +1,70 @@
+// 메자스타 한 판 기록 (lib/logic/mezastar_play.dart) · 기본 금액. payload 에 넣지 않음.
+// 기록은 계정 기기 기록으로 맞춘다 (device_state 'mz_plays' — 내 기기들끼리만, 다른 사용자와 섞이지 않음).
+// 기본 금액은 이 기기에만 (가게마다 달라 기기를 따라간다).
+part of '../user_store.dart';
+
+mixin _MezastarLocal on ChangeNotifier {
+  void _changed();
+  String _now();
+
+  /// 한 판 기록 — 새 판부터
+  final List<MzPlay> mzPlays = [];
+
+  /// 한 번 금액 기본값 (원) — 기록 칸에 미리 채운다
+  int mzStartPrice = mzDefaultPrice;
+  int mzCapturePrice = mzDefaultPrice;
+
+  MzPlay? mzPlay(String id) => mzPlays.where((p) => p.id == id).firstOrNull;
+
+  /// 같은 id 면 고치고, 없으면 시각 순서 자리에 넣는다 (새 판이 앞)
+  void saveMzPlay(MzPlay p) {
+    final stamped = MzPlay(
+      id: p.id,
+      at: p.at,
+      store: p.store.trim(),
+      startPrice: p.startPrice,
+      foes: p.foes,
+      foeGrades: p.foeGrades,
+      captures: p.captures,
+      updatedAt: _now(),
+    );
+    mzPlays.removeWhere((x) => x.id == p.id);
+    final i = mzPlays.indexWhere((x) => x.at.isBefore(stamped.at));
+    i < 0 ? mzPlays.add(stamped) : mzPlays.insert(i, stamped);
+    _changed();
+  }
+
+  /// 지우기 → 지운 기록 (되돌리기용). 없으면 null
+  MzPlay? deleteMzPlay(String id) {
+    final p = mzPlay(id);
+    if (p == null) return null;
+    mzPlays.remove(p);
+    _changed();
+    return p;
+  }
+
+  void setMzPrices({int? start, int? capture}) {
+    final s = start ?? mzStartPrice, c = capture ?? mzCapturePrice;
+    if (s == mzStartPrice && c == mzCapturePrice) return;
+    mzStartPrice = s;
+    mzCapturePrice = c;
+    _changed();
+  }
+
+  void _loadMezastar(Map<String, Object?> local) {
+    mzPlays
+      ..clear()
+      ..addAll(jList(local['mz_plays']).map(MzPlay.fromJson).nonNulls)
+      ..sort((a, b) => b.at.compareTo(a.at));
+    final prices = jMap(local['mz_prices']);
+    mzStartPrice = prices['start'] is num ? jInt(prices['start']) : mzDefaultPrice;
+    mzCapturePrice = prices['capture'] is num ? jInt(prices['capture']) : mzDefaultPrice;
+  }
+
+  /// 비어 있거나 처음 값이면 적지 않는다 — 저장 파일 모양(골든)을 그대로 두려고
+  Map<String, Object?> _mezastarJson() => {
+    if (mzPlays.isNotEmpty) 'mz_plays': [for (final p in mzPlays) p.toJson()],
+    if (mzStartPrice != mzDefaultPrice || mzCapturePrice != mzDefaultPrice)
+      'mz_prices': {'start': mzStartPrice, 'capture': mzCapturePrice},
+  };
+}

@@ -1,0 +1,560 @@
+// 메자스타 도구 — 배틀 계산(피로 · 기절 · 기믹 한 번) · 한 판 기록 · 통계 · 입력 검사 · 저장 · QR 틀 · 화면 4개
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hobby_atlas/data/blob_store.dart';
+import 'package:hobby_atlas/data/mezastar_qr.dart';
+import 'package:hobby_atlas/data/tag_atlas.dart';
+import 'package:hobby_atlas/data/user_store.dart';
+import 'package:hobby_atlas/detail_pane.dart';
+import 'package:hobby_atlas/logic/mezastar_battle.dart';
+import 'package:hobby_atlas/logic/mezastar_play.dart';
+import 'package:hobby_atlas/marks.dart';
+import 'package:hobby_atlas/screens/r_battle_screen.dart';
+import 'package:hobby_atlas/screens/r_mezastar_tools.dart';
+import 'package:hobby_atlas/screens/r_play_log_screen.dart';
+import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
+import 'package:hobby_atlas/screens/r_qr_wallet.dart';
+import 'package:hobby_atlas/screens/t_photo_screen.dart' show photoPicker;
+import 'package:hobby_atlas/theme.dart';
+
+MzFighter _f(
+  String id,
+  List<String> types, {
+  int hp = 300,
+  int atk = 100,
+  int def = 100,
+  int spe = 100,
+  String move = 'Normal',
+  MzGimmick gimmick = MzGimmick.none,
+  int grade = 3,
+}) => MzFighter(
+  id: id,
+  types: types,
+  hp: hp,
+  atk: atk,
+  def: def,
+  spa: atk,
+  spd: def,
+  spe: spe,
+  energy: 100,
+  grade: grade,
+  gimmick: gimmick,
+  moves: [
+    MzMove(name: '$id-move', type: move, category: 'Physical'),
+    if (gimmick != MzGimmick.none) MzMove(name: '$id-g', type: move, category: 'Physical', gimmick: true),
+  ],
+);
+
+MzPlay _play(
+  String id,
+  DateTime at, {
+  String store = '잠실',
+  int start = 1500,
+  List<int> foeGrades = const [],
+  List<MzCapture> caps = const [],
+}) => MzPlay(
+  id: id,
+  at: at,
+  store: store,
+  startPrice: start,
+  foes: [for (var i = 0; i < foeGrades.length; i++) 'mz-intl:x-$i'],
+  foeGrades: foeGrades,
+  captures: caps,
+);
+
+/// 작은 fixtures 에 배틀 수치 · 서포트 티켓을 붙인다 (실제 데이터 모양 — data/atlas/mezastar-intl.json)
+Object? _withBattle() {
+  final raw = jsonDecode(File('test/fixtures/mezastar-intl.sample.json').readAsStringSync()) as Map<String, Object?>;
+  Map<String, Object?> move(String name, String type, String ko) => {
+    'name': name,
+    'type': type,
+    'category': 'Special',
+    'ar': 100,
+    'ko': ko,
+  };
+  final battle = <String, Map<String, Object?>>{
+    'mz-intl:R-1-1': {
+      'stats': {'hp': 200, 'atk': 90, 'def': 70, 'spa': 90, 'spd': 70, 'spe': 160, 'energy': 60},
+      'move': move('Thunderbolt', 'Electric', '10만볼트'),
+    },
+    'mz-intl:1-1-001': {
+      'stats': {'hp': 320, 'atk': 140, 'def': 120, 'spa': 190, 'spd': 120, 'spe': 150, 'energy': 120},
+      'move': move('Psystrike', 'Psychic', '사이코브레이크'),
+      'move2': move('Mega Psystrike', 'Psychic', '메가 사이코브레이크'),
+      'gimmick': 'Mega Evolution',
+      'wheel': [10, 20, 35],
+    },
+    'mz-intl:1-1-002': {
+      'stats': {'hp': 300, 'atk': 120, 'def': 120, 'spa': 120, 'spd': 120, 'spe': 120, 'energy': 110},
+      'move': move('Psychic', 'Psychic', '사이코키네시스'),
+    },
+    'mz-intl:1-1-003': {
+      'stats': {'hp': 310, 'atk': 170, 'def': 130, 'spa': 100, 'spd': 130, 'spe': 160, 'energy': 120},
+      'move': move('Behemoth Blade', 'Steel', '거대한 칼'),
+    },
+  };
+  for (final t in (raw['tags']! as List).cast<Map<String, Object?>>()) {
+    final b = battle[t['id']];
+    if (b != null) t.addAll(b);
+    // 화면 테스트: 인터넷 그림 주소를 지운다
+    for (final p in (t['printings']! as List).cast<Map<String, Object?>>()) {
+      p.removeWhere((k, _) => k.startsWith('img'));
+    }
+    t.remove('dex');
+  }
+  raw['support_tickets'] = [
+    {
+      'id': 'mz-support:KR:1',
+      'region': 'KR',
+      'name': '따라큐',
+      'status': 'current',
+      'move': '섀도볼',
+      'type': 'Ghost',
+      'set': 1,
+    },
+    {
+      'id': 'mz-support:KR:2',
+      'region': 'KR',
+      'name': '거북왕',
+      'status': 'current',
+      'move': '하이드로펌프',
+      'type': 'Water',
+      'set': 2,
+    },
+  ];
+  for (final s in (raw['sets']! as List).cast<Map<String, Object?>>()) {
+    for (final r in (s['releases'] as List? ?? const []).cast<Map<String, Object?>>()) {
+      r.remove('checklist');
+    }
+  }
+  return raw;
+}
+
+Future<void> _pump(WidgetTester tester, Widget home, UserStore store) async {
+  tester.view.physicalSize = const Size(390, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildGpTheme(),
+      builder: (context, child) => MarksHost(
+        store: store,
+        child: PaneHost(child: child!),
+      ),
+      home: home,
+    ),
+  );
+  await _settle(tester);
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
+void main() {
+  group('배틀 계산', () {
+    test('타입 배율: 두 타입이면 곱한다 · 효과 없음은 0.4', () {
+      expect(typeMult('Fire', ['Grass', 'Bug']), closeTo(2.56, 1e-9));
+      expect(typeMult('Water', ['Fire']), mzSuper);
+      expect(typeMult('Fire', ['Water']), mzNotVery);
+      expect(typeMult('Normal', ['Ghost']), mzImmune);
+      expect(typeMult('Electric', ['Ground']), mzImmune);
+      expect(typeMult('Normal', ['Normal']), 1);
+    });
+
+    test('피로: 바로 앞 턴에 친 태그는 못 치고 · 그다음 턴엔 다시 친다 (A→B→A)', () {
+      final orders = attackOrders(3, 3);
+      expect(orders, hasLength(12));
+      for (final o in orders) {
+        for (var i = 1; i < o.length; i++) {
+          expect(o[i], isNot(o[i - 1]));
+        }
+      }
+      expect(orders, anyElement(equals([0, 1, 0])));
+      expect(attackOrders(1, 3), [
+        [0, -1, 0],
+      ]);
+    });
+
+    test('같은 타입 기술은 ×1.2 · 계산 줄의 값이 피해와 맞는다', () {
+      final a = _f('a', ['Fire'], move: 'Fire');
+      final b = _f('b', ['Water'], move: 'Fire');
+      final foe = _f('foe', ['Grass']);
+      final sa = strike(a, a.main, foe), sb = strike(b, b.main, foe);
+      expect(sa.stab, mzStab);
+      expect(sb.stab, 1);
+      expect(sa.damage / sb.damage, closeTo(mzStab, 1e-9));
+      expect(sa.damage, closeTo(mzDamageScale * (sa.off + sa.roulette) / sa.defStat * sa.type * sa.stab, 1e-9));
+    });
+
+    test('우리 태그도 기절한다 — 기절한 칸은 다음 턴에 치지 않는다', () {
+      final glass = _f('glass', ['Grass'], hp: 40, spe: 10);
+      final mates = [
+        _f('m1', ['Normal'], spe: 10),
+        _f('m2', ['Normal'], spe: 10),
+      ];
+      final foe = _f('foe', ['Fire'], atk: 300, spe: 200, move: 'Fire');
+      final plan = simulate([glass, ...mates], MzSetup(foes: [foe]), [0, 1, 0], const {});
+      expect(plan.teamLeft[0], 0);
+      expect(plan.oursDown, greaterThanOrEqualTo(1));
+      // 1턴: 상대가 빨라 먼저 치고 glass 가 쓰러져 우리 쪽은 아무도 못 친다
+      expect(plan.turns.first.usFirst, isFalse);
+      expect(plan.turns.first.ours, isNull);
+    });
+
+    test('추천: 상대에게 굉장한 타입을 고르고 · 같은 기믹은 한 판 한 번', () {
+      final foes = [
+        _f('f1', ['Fire']),
+        _f('f2', ['Fire']),
+        _f('f3', ['Rock']),
+      ];
+      final mine = [
+        _f('water', ['Water'], move: 'Water'),
+        _f('grass', ['Grass'], move: 'Grass'),
+        _f('mega1', ['Normal'], gimmick: MzGimmick.mega),
+        _f('mega2', ['Normal'], gimmick: MzGimmick.mega),
+        _f('bug', ['Bug'], move: 'Bug'),
+      ];
+      final plans = bestPlans(mine, MzSetup(foes: foes));
+      expect(plans, isNotEmpty);
+      expect(plans.first.team.map((f) => f.id), contains('water'));
+      for (final p in plans) {
+        final megas = p.turns.where((t) => t.ours?.gimmick == MzGimmick.mega).length;
+        expect(megas, lessThanOrEqualTo(1));
+      }
+    });
+
+    test('좋은 볼 노리기: ★6 를 끝까지 남기는 쪽 점수가 오른다', () {
+      final foe = _f('foe', ['Normal'], hp: 900, atk: 10);
+      final team = [
+        _f('a', ['Normal'], grade: 6),
+        _f('b', ['Normal']),
+        _f('c', ['Normal']),
+      ];
+      final off = simulate(team, MzSetup(foes: [foe]), [0, 1, 0], const {});
+      final on = simulate(team, MzSetup(foes: [foe], highBalls: true), [0, 1, 0], const {});
+      expect(on.score, greaterThan(off.score));
+    });
+
+    test('서포트 추천: 상대 타입에 잘 듣는 티켓부터', () {
+      final ranked = rankSupports(
+        const [MzSupport(id: 'ghost', type: 'Ghost'), MzSupport(id: 'water', type: 'Water')],
+        [
+          _f('f1', ['Fire']),
+          _f('f2', ['Rock']),
+        ],
+      );
+      expect(ranked.first.$1.id, 'water');
+    });
+
+    test('태그 데이터 → 배틀 수치: stats · move · move2(기믹) · wheel', () {
+      final b = TagBattle.fromJson({
+        'stats': {'hp': 320, 'atk': 140, 'def': 120, 'spa': 190, 'spd': 120, 'spe': 150, 'energy': 120},
+        'move': {'name': 'Psystrike', 'type': 'Psychic', 'category': 'Special', 'ar': 110, 'ko': '사이코브레이크'},
+        'move2': {'name': 'Mega Psystrike', 'type': 'Psychic', 'category': 'Special'},
+        'gimmick': 'Mega Evolution',
+        'wheel': [10, 20, 35],
+      })!;
+      expect(b.hp, 320);
+      expect(b.moves, hasLength(2));
+      expect(b.moves.first.ar, 110);
+      expect(b.moves.last.gimmick, isTrue);
+      expect(b.wheel, [10, 20, 35]);
+      expect(TagBattle.fromJson(const {'names': {}}), isNull);
+    });
+  });
+
+  group('한 판 기록 · 통계', () {
+    final d1 = DateTime(2026, 12, 10, 15), d2 = DateTime(2026, 12, 11, 14);
+    final plays = [
+      _play(
+        'b',
+        d2,
+        store: '롯데마트',
+        foeGrades: [6, 4, 3],
+        caps: const [
+          MzCapture(price: 1500, target: 'mz-intl:1-1-001', targetGrade: 6, ball: MzBall.great, caught: false),
+          MzCapture(
+            price: 1500,
+            target: 'mz-intl:1-1-001',
+            targetGrade: 6,
+            ball: MzBall.ultra,
+            caught: true,
+            got: 'mz-intl:1-1-001@KR',
+            gotGrade: 6,
+          ),
+        ],
+      ),
+      _play(
+        'a',
+        d1,
+        foeGrades: [5, 3, 3],
+        caps: const [
+          MzCapture(price: 1500, target: 'mz-intl:1-1-002', targetGrade: 5, ball: MzBall.great, caught: false),
+        ],
+      ),
+      _play('c', d1, start: 0),
+    ];
+
+    test('합계: 시작 · 포획 금액 따로 · 잡은 수', () {
+      final t = MzTotals.of(plays);
+      expect(t.games, 3);
+      expect(t.startSpend, 3000);
+      expect(t.captureSpend, 4500);
+      expect(t.spend, 7500);
+      expect((t.captures, t.caught), (3, 1));
+    });
+
+    test('날짜마다 · 가게마다 · 기간 · 가게 거르기', () {
+      expect([for (final (d, t) in mzByDay(plays)) (d, t.games)], [('2026-12-11', 1), ('2026-12-10', 2)]);
+      expect({for (final (s, t) in mzByStore(plays)) s: t.spend}, {'잠실': 3000, '롯데마트': 4500});
+      expect(mzFilter(plays, from: DateTime(2026, 12, 11)).map((p) => p.id), ['b']);
+      expect(mzFilter(plays, store: '잠실').map((p) => p.id), ['a', 'c']);
+      expect(mzStores(plays), ['롯데마트', '잠실']);
+    });
+
+    test('볼: 나온 횟수 · 잡은 횟수', () {
+      final b = mzBalls(plays);
+      expect(b[MzBall.great], (count: 2, caught: 0));
+      expect(b[MzBall.ultra], (count: 1, caught: 1));
+      expect(b[MzBall.master], (count: 0, caught: 0));
+    });
+
+    test('★6 · ★5: 나온 비율은 상대를 적은 판 기준 · 잡은 비율은 그 등급 포획 기준', () {
+      final six = mzGradeRate(plays, 6);
+      expect((six.gamesSeen, six.gamesWithFoes), (1, 2));
+      expect(six.appearRate, 0.5);
+      expect((six.tries, six.caught), (2, 1));
+      expect(six.catchRate, 0.5);
+      final five = mzGradeRate(plays, 5);
+      expect(five.catchRate, 0);
+      expect(mzGradeRate(const [], 6).appearRate, isNull);
+    });
+
+    test('포켓몬마다 놓친 횟수 — 많이 놓친 순', () {
+      final rows = mzByTarget(plays);
+      expect(rows.first.tag, 'mz-intl:1-1-001');
+      expect((rows.first.tries, rows.first.fails, rows.first.spend), (2, 1, 3000));
+    });
+
+    test('입력 검사: 금액 숫자 0–100,000 · 쉼표 · 원 허용 / 가게 1–30자', () {
+      expect(mzPriceProblem(''), MzPriceProblem.empty);
+      expect(mzPriceProblem('abc'), MzPriceProblem.notNumber);
+      expect(mzPriceProblem('-500'), MzPriceProblem.notNumber);
+      expect(mzPriceProblem('100001'), MzPriceProblem.tooBig);
+      expect(mzPriceProblem('1,500원'), isNull);
+      expect(mzPriceProblem('0'), isNull);
+      expect(mzParsePrice('1,500 원'), 1500);
+      expect(mzStoreProblem('   '), MzStoreProblem.empty);
+      expect(mzStoreProblem('가' * 31), MzStoreProblem.tooLong);
+      expect(mzStoreProblem('롯데마트 잠실점'), isNull);
+    });
+
+    test('기록 JSON 이 그대로 돌아온다 · 인쇄 id 에서 태그 id', () {
+      final back = MzPlay.fromJson(jsonDecode(jsonEncode(plays.first.toJson())))!;
+      expect(back.toJson(), plays.first.toJson());
+      expect(back.captures.last.ball, MzBall.ultra);
+      expect(mzTagOf('mz-intl:1-1-001@KR'), 'mz-intl:1-1-001');
+      expect(mzTagOf('mz-intl:R-1-1@KR:stardust-1'), 'mz-intl:R-1-1');
+    });
+
+    test('UserStore: 새 판이 앞 · 고치기 · 지우기(되돌리기) · 비면 저장 파일에 안 적힌다', () {
+      final s = UserStore.memory();
+      expect((s.toJson()['local_state']! as Map).containsKey('mz_plays'), isFalse);
+      expect((s.toJson()['local_state']! as Map).containsKey('mz_prices'), isFalse);
+      s
+        ..saveMzPlay(plays[1])
+        ..saveMzPlay(plays[0]);
+      expect(s.mzPlays.map((p) => p.id), ['b', 'a']);
+      s.saveMzPlay(_play('a', d1, store: '  홍대  '));
+      expect(s.mzPlay('a')!.store, '홍대');
+      expect(s.mzPlays, hasLength(2));
+      final again = UserStore.memory()..debugLoadJson(jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+      expect(again.mzPlays.map((p) => p.id), ['b', 'a']);
+      final gone = s.deleteMzPlay('b')!;
+      expect(s.mzPlays.map((p) => p.id), ['a']);
+      s.saveMzPlay(gone);
+      expect(s.mzPlays.map((p) => p.id), ['b', 'a']);
+      s.setMzPrices(start: 2000);
+      expect((s.toJson()['local_state']! as Map)['mz_prices'], {'start': 2000, 'capture': 1500});
+    });
+  });
+
+  group('QR', () {
+    test('QR 네 모서리 → 둘레 여백 틀 · 사진 밖으로 안 나간다', () {
+      final b = qrBoxFrom(const [(100, 100), (300, 100), (300, 300), (100, 300)], 1000, 500);
+      expect(b.left, closeTo(0.076, 1e-9));
+      expect(b.right, closeTo(0.324, 1e-9));
+      expect(b.top, closeTo(0.152, 1e-9));
+      expect(b.bottom, closeTo(0.648, 1e-9));
+      final edge = qrBoxFrom(const [(0, 0), (50, 0), (50, 50), (0, 50)], 100, 100);
+      expect((edge.left, edge.top), (0.0, 0.0));
+      expect(qrBoxFrom(const [], 100, 100), (left: 0.0, top: 0.0, right: 1.0, bottom: 1.0));
+    });
+  });
+
+  group('화면', () {
+    late Directory dir;
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('ha_mz');
+      BlobStore.debugDirectory = dir;
+      MzQrStore.instance.debugReset();
+      final raw = _withBattle();
+      TagAtlas.source = (file) async => file == mezastarIntlFile ? raw : null;
+      battlePlanner = (m, s) async => bestPlans(m, s);
+    });
+    tearDown(() {
+      try {
+        dir.deleteSync(recursive: true);
+      } on FileSystemException {
+        // 쓰는 중인 임시 파일 — 남아도 그만
+      }
+    });
+
+    testWidgets('입구 줄 4칸이 각 화면을 연다', (tester) async {
+      await _pump(tester, const Scaffold(body: MzToolRow()), UserStore.memory());
+      for (final (key, screen) in [
+        ('mz-tool-battle', BattleScreen),
+        ('mz-tool-log', PlayLogScreen),
+        ('mz-tool-stats', PlayStatsScreen),
+        ('mz-tool-qr', QrWalletScreen),
+      ]) {
+        await tester.tap(find.byKey(Key(key)));
+        await _settle(tester);
+        expect(find.byType(screen), findsOneWidget, reason: key);
+        await tester.pageBack();
+        await _settle(tester);
+      }
+    });
+
+    testWidgets('배틀 추천: 구매함이 비면 안내 · 상대를 고르면 내 태그 3장 · 턴 계획 · 서포트', (tester) async {
+      final empty = UserStore.memory();
+      await _pump(tester, const BattleScreen(), empty);
+      expect(find.text('구매함에 메자스타 태그를 넣으면 추천해 드려요'), findsOneWidget);
+
+      final store = UserStore.memory()
+        ..setTagOwned('mz-intl:1-1-001@KR', true)
+        ..setTagOwned('mz-intl:1-1-002@KR', true)
+        ..setTagOwned('mz-intl:1-1-003@KR', true)
+        ..setTagOwned('mz-intl:R-1-1@KR:stardust-1', true);
+      await _pump(tester, const BattleScreen(), store);
+      await tester.tap(find.byKey(const ValueKey('battle-foe-0')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-002')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('battle-team-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-team-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-turn-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-turn-3')), findsOneWidget);
+      expect(find.byKey(const Key('battle-support')), findsOneWidget);
+      // 턴 수 5
+      await tester.tap(find.descendant(of: find.byKey(const Key('battle-turns')), matching: find.text('5턴')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('battle-turn-5')), findsOneWidget);
+      // 계산 줄
+      await tester.tap(find.byKey(const ValueKey('battle-team-0')));
+      await _settle(tester);
+      expect(find.textContaining('피해 = 40'), findsOneWidget);
+    });
+
+    testWidgets('한 판 기록: 빈 가게 · 볼 안 고름은 저장 안 됨 → 고치면 저장 · 받은 태그는 구매함 · 되돌리기', (tester) async {
+      final store = UserStore.memory();
+      await _pump(tester, const PlayLogScreen(), store);
+      expect(find.text('판이 끝나면 여기에 적어 두세요'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('play-add')));
+      await _settle(tester);
+      await tester.enterText(find.byKey(const Key('play-start')), '1,5OO');
+      await tester.tap(find.byKey(const Key('play-add-capture')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('play-save')));
+      await _settle(tester);
+      expect(find.text('가게 이름을 적어 주세요'), findsOneWidget);
+      expect(find.text('숫자만 적어 주세요'), findsOneWidget);
+      expect(find.text('나온 볼을 골라 주세요'), findsOneWidget);
+      expect(store.mzPlays, isEmpty);
+
+      await tester.enterText(find.byKey(const Key('play-store')), '롯데마트 잠실점');
+      await tester.enterText(find.byKey(const Key('play-start')), '1500');
+      await tester.tap(find.byKey(const ValueKey('play-cap-target-0')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-001')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('play-cap-0-ultra')));
+      await tester.tap(
+        find.descendant(of: find.byKey(const ValueKey('play-cap-caught-0')), matching: find.text('잡았어요')),
+      );
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('play-cap-owned-0')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('play-save')));
+      await _settle(tester);
+
+      expect(store.mzPlays, hasLength(1));
+      final p = store.mzPlays.single;
+      expect((p.store, p.startPrice, p.captureSpend), ('롯데마트 잠실점', 1500, 1500));
+      expect(p.captures.single.ball, MzBall.ultra);
+      expect(p.captures.single.caught, isTrue);
+      expect(p.captures.single.target, 'mz-intl:1-1-001');
+      expect(store.tagOwned, contains(p.captures.single.got));
+      expect(find.byKey(ValueKey('play-row-${p.id}')), findsOneWidget);
+
+      await tester.tap(find.text('되돌리기'));
+      await _settle(tester);
+      expect(store.mzPlays, isEmpty);
+      expect(store.tagOwned, isEmpty);
+    });
+
+    testWidgets('통계: 판 수 · 쓴 돈 · 볼 · ★6 · 노린 포켓몬', (tester) async {
+      final store = UserStore.memory()
+        ..saveMzPlay(
+          _play(
+            'x',
+            DateTime.now(),
+            foeGrades: [6, 3, 3],
+            caps: const [
+              MzCapture(price: 1500, target: 'mz-intl:1-1-001', targetGrade: 6, ball: MzBall.great, caught: false),
+            ],
+          ),
+        );
+      await _pump(tester, const PlayStatsScreen(), store);
+      expect(find.text('3,000원'), findsWidgets);
+      expect(find.byKey(const ValueKey('stats-ball-great')), findsOneWidget);
+      expect(find.byKey(const ValueKey('stats-grade-6')), findsOneWidget);
+      expect(find.textContaining('나온 비율 100%'), findsOneWidget);
+      expect(find.byKey(const ValueKey('stats-target-mz-intl:1-1-001')), findsOneWidget);
+    });
+
+    testWidgets('QR 지갑: 사진 → QR 자동 틀 → 저장 · 크게 보기 · 지우기 되돌리기 · 서포트 티켓 n탄', (tester) async {
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      );
+      photoPicker = (_) async => Uint8List.fromList(png);
+      qrFinder = (_) async => (left: 0.1, top: 0.1, right: 0.9, bottom: 0.9);
+      await _pump(tester, const QrWalletScreen(), UserStore.memory());
+      expect(find.text('따라큐'), findsOneWidget);
+      expect(find.textContaining('2탄'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('qr-account')));
+      await _settle(tester);
+      await tester.tap(find.text('갤러리'));
+      await _settle(tester);
+      expect(MzQrStore.instance.has(mzAccountQr), isTrue);
+      expect(MzQrStore.instance[mzAccountQr]!.box.left, 0.1);
+
+      await tester.tap(find.byKey(const Key('qr-account')));
+      await _settle(tester);
+      expect(find.byType(QrFullScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('qr-full-remove')));
+      await _settle(tester);
+      expect(MzQrStore.instance.has(mzAccountQr), isFalse);
+      await tester.tap(find.text('되돌리기'));
+      await _settle(tester);
+      expect(MzQrStore.instance.has(mzAccountQr), isTrue);
+    });
+  });
+}

@@ -13,6 +13,7 @@ import '../marks.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_mezastar_screen.dart' show TagGameCards;
+import 'r_mezastar_tools.dart' show MzToolRow;
 
 /// 앱 셸 전체를 감싼다. [enabled] = 포켓몬 채널 · 손잡이 켬 (앱 셸이 정한다)
 class TagEdge extends StatefulWidget {
@@ -131,7 +132,8 @@ class _TagEdgeHandle extends StatelessWidget {
         ),
         boxShadow: [BoxShadow(color: Gp.shadow, blurRadius: 8, offset: const Offset(-1, 2))],
       ),
-      child: Icon(Icons.style_outlined, size: Gp.iS, color: Gp.muted),
+      // 아이콘만 포켓몬 채널 색 (도감 › 포켓몬 의 MEZASTAR · Frienda 칸과 같은 색) — 바탕은 조용히 그대로. 오류 빨강(Gp.danger)과 다르다
+      child: Icon(Icons.style_outlined, size: Gp.iS, color: Gp.channelColor('pokemon')),
     ),
   );
 }
@@ -168,6 +170,8 @@ class _TagEdgePanel extends StatelessWidget {
               ),
             ),
             TagGameCards(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), onPicked: onClose),
+            // 메자스타 도구 (기계 앞에서 바로 QR · 기록)
+            MzToolRow(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), onPicked: onClose),
           ],
         ),
       ),

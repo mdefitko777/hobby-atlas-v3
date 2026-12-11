@@ -7,6 +7,7 @@ import 'zh/catalog.dart';
 import 'zh/collection.dart';
 import 'zh/common.dart';
 import 'zh/detail.dart';
+import 'zh/mezastar.dart';
 import 'zh/notify.dart';
 import 'zh/query.dart';
 import 'zh/search.dart';
@@ -24,6 +25,7 @@ final Map<String, Map<String, String>> zhGroups = {
   'bbx': zhBbx,
   'widgets': zhWidgets,
   'query': zhQuery,
+  'mezastar': zhMezastar,
 };
 
 final Map<String, String> zhText = {for (final g in zhGroups.values) ...g};

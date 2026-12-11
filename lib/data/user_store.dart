@@ -23,6 +23,7 @@ import '../channels.dart' show defaultMyChannels;
 import '../json_util.dart';
 import '../logic/build_status.dart';
 import '../logic/lego_scope.dart';
+import '../logic/mezastar_play.dart';
 import '../logic/preorder.dart';
 import '../logic/spend.dart';
 import '../models.dart';
@@ -34,6 +35,7 @@ import 'social_local.dart';
 part 'user_store/atlas_local.dart';
 part 'user_store/history.dart';
 part 'user_store/kit_progress.dart';
+part 'user_store/mezastar_local.dart';
 part 'user_store/profile_local.dart';
 part 'user_store/trash.dart';
 
@@ -45,7 +47,8 @@ Map<String, Object?>? normalizeEntry(Object? raw, String member) {
   return normalizeCollectionEntry(raw, member: member);
 }
 
-class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal, _Trash, _KitProgress {
+class UserStore extends ChangeNotifier
+    with _AtlasLocal, _History, _ProfileLocal, _Trash, _KitProgress, _MezastarLocal {
   UserStore._() : persist = true;
 
   /// 테스트용: 파일에 쓰지 않는다
@@ -217,6 +220,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
       ..addAll(_trashFrom(local['trash']));
     _purgeTrash(DateTime.now());
     _loadKitProgress(local);
+    _loadMezastar(local);
   }
 
   Map<String, Object?> toJson() => {
@@ -253,6 +257,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
       'search_counts': searchCounts,
       'trash': _trashJson(),
       ..._kitProgressJson(),
+      ..._mezastarJson(),
     },
   };
 
