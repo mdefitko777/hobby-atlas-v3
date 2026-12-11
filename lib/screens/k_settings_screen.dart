@@ -6,6 +6,7 @@
 // │ K-3  │ ListTile(요약 · ›) → 알림(쌓기)      │ 알림: 켜짐 · 규칙 n개 / 꺼짐 (k_notify_settings.dart) │ P01 · P07 │
 // │ K-2  │ ListTile → 고르는 시트              │ 언어: 한국어(기본) · 中文（简体）          │ P04 · P10     │
 // │ K-2b │ SwitchListTile                     │ 채널 맞춰 보기: 홈 · 검색 · 캘린더 · 컬렉션이 같은 채널(기본 켜짐) │ P04 │
+// │ K-2c │ SwitchListTile (포켓몬 채널일 때만)  │ 태그 도감 손잡이: 화면 오른쪽 끝 → 메자스타 · 프렌다 (r_tag_edge.dart) │ P07 │
 // │ K-4  │ ListTile                           │ 상품 데이터 기준일 · 지금 새로 받기 · 버전 │ P10           │
 // 작은 글씨(subtitle)는 상품 데이터(K-4)와 버전 줄에만 둔다 — 2026-11-22 주인. 다른 줄의 설명은 지웠고,
 // 알려야 할 상태(동기화 오류 · 받아 둔 패치)는 설명 줄이 아니라 그 줄 제목 · 오른쪽 끝으로 옮겼다.
@@ -164,10 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (!a.ready)
             ListTile(leading: const Icon(Icons.cloud_outlined), title: Text(tr('계정 확인 중…')))
           else if (!a.available)
-            ListTile(
-              leading: const Icon(Icons.cloud_off_outlined),
-              title: Text(tr('계정 연결 설정이 없어요')),
-            )
+            ListTile(leading: const Icon(Icons.cloud_off_outlined), title: Text(tr('계정 연결 설정이 없어요')))
           else if (!a.signedIn)
             ListTile(
               leading: const Icon(Icons.login),
@@ -294,6 +292,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: Marks.of(context).store.channelSync,
                   onChanged: Marks.read(context).store.setChannelSync, // STATE: 채널 맞춰 보기 → 앱 셸
                 ),
+                if (Marks.of(context).store.myChannels.contains('pokemon'))
+                  SwitchListTile(
+                    // K-2c 화면 오른쪽 끝 태그 도감 손잡이 (r_tag_edge.dart) — 포켓몬 채널일 때만, 기기에만
+                    key: const Key('settings-tag-edge'),
+                    secondary: const Icon(Icons.style_outlined),
+                    title: Text(tr('태그 도감 손잡이')),
+                    value: Marks.of(context).store.tagEdgeOn,
+                    onChanged: (on) => Marks.read(context).store.setTagEdge(on: on), // STATE: 손잡이 → 앱 셸
+                  ),
                 ListTile(
                   // K-7
                   leading: const Icon(Icons.help_outline),
