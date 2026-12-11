@@ -3,8 +3,8 @@
 // ┌──────── 디자인 가이드 대응표: R 태그 도감 ─────────────────────────────────────────┐
 // │ 번호 │ Flutter 위젯명                     │ 비즈니스 명칭(한글)                    │ 원칙(P번호)   │
 // │ R-1  │ TagGameCards (CategoryTile)        │ 도감 › 포켓몬 '태그' 줄: MEZASTAR · Frienda 입구 (그림 + 이름만) │ P06 │
-// │ R-2  │ SquareSegments (KR · JP · HK · TW)  │ 메자스타 지역 고르기                     │ P04           │
-// │ R-3  │ ToolRow [검색창][필터][격자 · 목록]   │ 이 도감에서 찾기 (다른 탭과 같은 줄)      │ P04 · P07     │
+// │ R-2  │ UnderlineTab (KR · JP · HK · TW)    │ 메자스타 지역 고르기 — 홈 탭 줄과 같은 작은 글자, 밑줄 없음 │ P04 │
+// │ R-3  │ ToolRow [지역 탭 … 🔍][격자 · 목록][필터] │ 홈과 같은 한 줄 — 🔍 를 누르면 탭 자리가 검색창 (✕ = 닫고 지우기) │ P04 · P07 │
 // │ R-4  │ 가로 탄 칸 (이름만)                  │ 탄 · 시리즈 고르기 (수 · 진행 막대 없이 — 진행은 칸 표시로) │ P06 │
 // │ R-4a │ 탄 머리 오른쪽 ⬇ (_TagListSaveButton) │ 태그 리스트 저장 (공식 그림 · PDF 를 받아 기기에) │ P07 · P09 │
 // │ R-4b │ _TagListPreview (그림 맨 위만)       │ 고른 탄의 태그 리스트 미리보기 (아래로 흐려짐) │ P02 · P06 │
@@ -390,6 +390,9 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
 
   late final _ctrl = TextEditingController(text: widget.query);
   late String _query = widget.query.trim();
+
+  /// 🔍 를 눌러 검색창을 펼쳤나 (검색어를 받고 열렸으면 처음부터 펼침)
+  late bool _searching = widget.query.trim().isNotEmpty;
   TagFilter _filter = TagFilter();
   bool _list = false;
 
@@ -467,33 +470,54 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     final bottom = MediaQuery.paddingOf(context).bottom + 32;
     return CustomScrollView(
       slivers: [
-        if (widget.game.regions.length > 1)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-              child: SquareSegments<TagRegion>(
-                // R-2
-                values: widget.game.regions,
-                current: _region,
-                child: (r) => Tooltip(message: tr(r.label), child: Text(r.id)),
-                onPick: _pickRegion,
-              ),
-            ),
-          ),
-        if (widget.game == TagGame.mezastar)
-          const SliverToBoxAdapter(
-            // R-13 배틀 추천 · 한 판 기록 · 통계 · QR (한국 도감 기준)
-            child: MzToolRow(padding: EdgeInsets.fromLTRB(16, 6, 16, 4)),
-          ),
         SliverToBoxAdapter(
           child: ToolRow(
-            // R-3 다른 탭과 같은 줄: [검색창][격자 · 목록][필터] — 필터는 늘 오른쪽 끝
-            field: GpSearchBar(
-              controller: _ctrl,
-              hint: tr('이름 · 번호로 찾기'),
-              onChanged: (v) => setState(() => _query = v.trim()), // STATE: 찾기 → 칸 거르기
-            ),
+            // R-2 · R-3 홈과 같은 줄: [지역 탭 (작은 글자 · 밑줄 없음)] … [🔍][격자 · 목록][필터] — 필터는 늘 오른쪽 끝.
+            // 🔍 를 누르면 탭 자리가 검색창 (2026-12-11 주인: 홈과 통일, 검색은 🔍 뒤로)
+            leading: _searching
+                ? GpSearchBar(
+                    controller: _ctrl,
+                    autofocus: _query.isEmpty,
+                    hint: tr('이름 · 번호로 찾기'),
+                    onChanged: (v) => setState(() => _query = v.trim()), // STATE: 찾기 → 칸 거르기
+                  )
+                : widget.game.regions.length > 1
+                ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const ClampingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        for (final (i, r) in widget.game.regions.indexed)
+                          Tooltip(
+                            message: tr(r.label),
+                            child: UnderlineTab(
+                              key: ValueKey('tag-region-${r.id}'),
+                              label: r.id,
+                              selected: r.id == _region.id,
+                              fontSize: 13,
+                              underline: false,
+                              padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 8, 8, 8, 8),
+                              onTap: () => _pickRegion(r),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
             tools: [
+              ToolIcon(
+                key: const ValueKey('tag-search-toggle'),
+                icon: _searching ? Icons.close : Icons.search,
+                tip: _searching ? tr('찾기 닫기') : tr('찾기'),
+                onTap: () => setState(() {
+                  // STATE: 🔍 펼치기 · ✕ 닫고 검색어 지우기
+                  _searching = !_searching;
+                  if (!_searching) {
+                    _ctrl.clear();
+                    _query = '';
+                  }
+                }),
+              ),
               ViewIconToggle(
                 mine: _list,
                 onChanged: (v) => setState(() => _list = v), // STATE: 보기 방식
@@ -512,6 +536,11 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
             ],
           ),
         ),
+        if (widget.game == TagGame.mezastar)
+          const SliverToBoxAdapter(
+            // R-13 배틀 추천 · 한 판 기록 · 통계 · QR (한국 도감 기준)
+            child: MzToolRow(padding: EdgeInsets.fromLTRB(16, 2, 16, 4)),
+          ),
         SliverToBoxAdapter(
           child: _SetStrip(
             // R-4

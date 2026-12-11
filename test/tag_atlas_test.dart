@@ -378,6 +378,10 @@ void main() {
       expect(find.byType(AccentBar), findsNothing);
       expect(find.byType(MarkOverlay), findsNWidgets(4)); // 상품 도감 칸과 같은 빠른 버튼
 
+      expect(find.byType(TextField), findsNothing, reason: '검색창은 🔍 뒤에 (홈과 같은 줄)');
+      expect(find.byKey(const ValueKey('tag-region-KR')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('tag-search-toggle')));
+      await _settle(tester);
       await tester.enterText(find.byType(TextField), '뮤츠');
       await _settle(tester);
       expect(find.byType(TagCell), findsOneWidget);
@@ -418,7 +422,9 @@ void main() {
       expect(store.tagStatus('mz-intl:1-1-001@KR'), CollectStatus.owned);
 
       // 지역 → 대만 (가장 새 탄 = 스타더스트 3탄)
-      await tester.enterText(find.byType(TextField), '');
+      await tester.tap(find.byKey(const ValueKey('tag-search-toggle'))); // ✕ = 닫고 지우기 → 지역 탭이 돌아온다
+      await _settle(tester);
+      expect(find.byType(TextField), findsNothing);
       await tester.tap(find.text('TW'));
       await _settle(tester);
       expect(find.text('루기아'), findsOneWidget);
