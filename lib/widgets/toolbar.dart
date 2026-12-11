@@ -156,7 +156,7 @@ class ToolIcon extends StatelessWidget {
   );
 }
 
-/// 보기 바꾸기 아이콘 두 칸 (전체 ↔ 내 것) — 도구 줄 오른쪽 끝, 모든 탭 같은 자리
+/// 보기 바꾸기 아이콘 두 칸 (전체 ↔ 내 것) — 필터 바로 왼쪽 (필터가 모든 화면에서 오른쪽 끝, 2026-12-11)
 class ViewIconToggle extends StatelessWidget {
   const ViewIconToggle({
     super.key,
@@ -425,8 +425,8 @@ class _FindBarState extends State<FindBar> {
   Widget build(BuildContext context) => ToolRow(
     field: GpSearchBar(controller: _ctrl, hint: widget.hint, onChanged: (v) => widget.onQuery(v.trim())),
     tools: [
-      FilterButton(count: widget.filterCount, onTap: widget.onFilter),
       ...widget.tools,
+      FilterButton(count: widget.filterCount, onTap: widget.onFilter), // 필터는 늘 오른쪽 끝
     ],
   );
 }

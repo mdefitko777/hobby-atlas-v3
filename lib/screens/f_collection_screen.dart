@@ -356,19 +356,6 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
                         }),
                       ),
                       tools: [
-                        // 작품을 바꿔 이어 쓴 조건이 있으면 필터 아이콘 왼쪽에 글자 + × (상품 필터만 — 도감 필터는 따로)
-                        if (!_guide)
-                          CarryNote(
-                            carry: _find.carry,
-                            onChanged: (c) => setState(() => _find.apply(c)), // STATE: 이어 쓴 조건 지우기 → 목록
-                          ),
-                        FilterButton(
-                          count: _guide ? _guideFilter.filter.count : _find.filter.count,
-                          // 도감 '전체' = 채널 고르기 칸이라 필터가 없다 — 내 채널이 하나면 그 도감이 바로 열려 필터도 된다 (G-1)
-                          onTap: _guide && channel == allChannelId && myChannels.length != 1
-                              ? null
-                              : () => _openFilter(all),
-                        ),
                         ToolIcon(
                           // F-10 휴지통 (지운 수 배지)
                           icon: Icons.delete_outline,
@@ -386,6 +373,20 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
                               _selected.clear();
                             }),
                           ),
+                        // 필터는 모든 화면에서 오른쪽 끝 (2026-12-11 주인) — 휴지통 · 편집이 그 왼쪽.
+                        // 작품을 바꿔 이어 쓴 조건이 있으면 필터 아이콘 왼쪽에 글자 + × (상품 필터만 — 도감 필터는 따로)
+                        if (!_guide)
+                          CarryNote(
+                            carry: _find.carry,
+                            onChanged: (c) => setState(() => _find.apply(c)), // STATE: 이어 쓴 조건 지우기 → 목록
+                          ),
+                        FilterButton(
+                          count: _guide ? _guideFilter.filter.count : _find.filter.count,
+                          // 도감 '전체' = 채널 고르기 칸이라 필터가 없다 — 내 채널이 하나면 그 도감이 바로 열려 필터도 된다 (G-1)
+                          onTap: _guide && channel == allChannelId && myChannels.length != 1
+                              ? null
+                              : () => _openFilter(all),
+                        ),
                       ],
                     ),
                   ),
