@@ -12,7 +12,6 @@
 // └──────────────────────────────────────────────────────────────────────────────┘
 // 전환: C-2 → C-3 쌓기(push, 오른쪽에서). 바꾼 내용은 바로 앱 셸로 올라가 네 화면이 같이 바뀐다.
 // 왜 이렇게: 모든 IP 를 늘 위에 고정하지 않고, 사람마다 자기 채널만 보이게.
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -178,7 +177,7 @@ class ChannelBar extends StatelessWidget {
             tooltip: tr('채널 관리'),
             icon: ChannelGlyph(), // C-2 P07
             onPressed: () => Navigator.of(context).push(
-              CupertinoPageRoute<void>(
+              GpSlideRoute<void>(
                 // C-3 P03
                 builder: (_) => ChannelManagerScreen(initial: myChannels, onChanged: onMyChannelsChanged),
               ),

@@ -15,6 +15,7 @@
 //   kit_filter_sheet · guide_filter_sheet  상품 · 도감 필터 시트 (같은 틀 · 같은 상태 줄 MineStateLabel, 규칙은 lib/logic/)
 //   tier_cell     CellTier · tierFrame · cellImage · tierMarks · TierCell (도감 칸 한 벌, 늘 컬러)
 //   feedback      showToast · errorText · navClearance
+//   routes        GpSlideRoute · ReduceMotionTransitions (휴대폰의 「애니메이션 제거」면 화면 넘김 없이)
 //   kit_progress  예약(PreorderRow · showPreorderSheet · 도착 → 구매함) · 바코드 겹침 경고 (조립 상태는 화면에 두지 않는다)
 //   share_card    공유 카드 그림 (CollectionShareCard · GuideShareCard · captureCard)
 //   help          HelpButton · HelpItem · HelpSheet · HelpPage (? = 이 화면 아이콘 뜻 · 서랍 › 사용법 = 모든 화면 한 쪽)
@@ -31,6 +32,7 @@ export 'widgets/kit_filter_sheet.dart';
 export 'widgets/kit_progress.dart';
 export 'widgets/mark_overlay.dart';
 export 'widgets/rings.dart';
+export 'widgets/routes.dart';
 export 'widgets/sections.dart';
 export 'widgets/stats.dart';
 export 'widgets/share_card.dart';
