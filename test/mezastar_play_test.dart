@@ -523,6 +523,7 @@ void main() {
       TagAtlas.source = (file) async => file == mezastarIntlFile ? raw : null;
       battlePlanner = (m, s, n) async => bestPlans(m, s, same: n, limit: 6);
       battleUpgrader = (o, a, s, n) async => upgrades(o, a, s, same: n);
+      battleFiller = (u, m, s, n) async => fillTeam(u, m, s, same: n);
       ticketBytes = (_) async => null;
     });
     tearDown(() {
@@ -767,6 +768,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('배틀 추천: 내 3장에 하나만 고르면 나머지를 채우고, 채운 칸은 저장하지 않는다', (tester) async {
+      final store = _battleStore();
+      store.setMzBattle({
+        ...store.mzBattle,
+        'my': ['', 'mz-intl:1-1-002', ''],
+      });
+      await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
+      await tester.scrollUntilVisible(find.byKey(const Key('battle-my')), 200, scrollable: _mainList());
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('battle-my-auto-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-my-auto-1')), findsNothing); // 고른 칸
+      expect(find.byKey(const ValueKey('battle-my-auto-2')), findsOneWidget);
+      expect((store.mzBattle['my']! as List)[0], '');
+      // 펼친 큰 그림도 칸 순서 그대로 (고른 것이 가운데)
+      await tester.tap(find.byKey(const ValueKey('battle-rank-my')));
+      await _settle(tester);
+      final big = tester.widget<BattleTeamCards>(find.byType(BattleTeamCards));
+      expect(big.cards[1].tagId, 'mz-intl:1-1-002');
+
+      // 채운 칸 → 상세 → 바꾸기: 그때부터 고른 칸
+      await tester.ensureVisible(find.byKey(const ValueKey('battle-my-0')));
+      await _settle(tester);
+      await tester.drag(_mainList(), const Offset(0, 160)); // 맨 위 줄에 가리지 않게
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-my-0')));
+      await _settle(tester);
+      await tester.ensureVisible(find.byKey(const Key('battle-tag-change')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('battle-tag-change')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-001')));
+      await _settle(tester);
+      expect(store.mzBattle['my'], ['mz-intl:1-1-001', 'mz-intl:1-1-002', '']);
+      expect(find.byKey(const ValueKey('battle-my-auto-0')), findsNothing);
+      expect(find.byKey(const ValueKey('battle-my-auto-2')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('배틀 추천: 볼까지 적은 판에서 상대를 바꾸면 새 판으로 — 적은 것을 덮지 않는다', (tester) async {
       final store = _battleStore();
       await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
@@ -911,6 +950,37 @@ void main() {
         }
       }
       expect(checked, greaterThan(4));
+    });
+
+    test('고른 1–2장은 그대로 두고 빈 칸만 채운다 — 고른 태그는 약해도 한 번은 친다', () {
+      final foes = [
+        _f('x', ['Fire'], grade: 6),
+        _f('y', ['Fire'], grade: 4),
+      ];
+      final weak = _f('weak', ['Grass'], atk: 40, move: 'Grass');
+      final pool = [
+        weak,
+        for (var i = 0; i < 6; i++) _f('w$i', ['Water'], atk: 110 + i * 10, move: 'Water'),
+        _f('n', ['Normal'], atk: 60),
+      ];
+      final s = MzSetup(foes: foes);
+      expect(bestPlans(pool, s).first.team.map((f) => f.id), isNot(contains('weak')));
+
+      final one = fillTeam([weak], pool, s)!;
+      expect(one.team.map((f) => f.id).toList(), hasLength(3));
+      expect(one.team.first.id, 'weak');
+      expect(one.order, contains(0));
+      expect(one.team.skip(1).every((f) => f.id.startsWith('w')), isTrue);
+
+      final two = fillTeam([weak, pool.last], pool, s)!;
+      expect(two.team.take(2).map((f) => f.id), ['weak', 'n']);
+      expect(two.team, hasLength(3));
+      expect(two.order, containsAll([0, 1]));
+
+      // 채울 것이 하나뿐 · 없음 → 있는 만큼만
+      expect(fillTeam([weak], [weak, pool[1]], s)!.team.map((f) => f.id), ['weak', 'w0']);
+      expect(fillTeam([weak], [weak], s)!.team.map((f) => f.id), ['weak']);
+      expect(fillTeam(const [], pool, s), isNull);
     });
 
     test('다이 · Z 기술의 위력 · 물리/특수는 바탕 기술 것 (약 표시), 메가는 그대로', () {

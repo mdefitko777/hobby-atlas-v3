@@ -177,10 +177,21 @@ List<List<int>> turnsOf(MzPlan p) => [
 
 /// 태그 그림 (없는 태그면 흐리게 + 「없음」). [turns] = 치는 턴 (빈 목록 = 안 친다, null = 안 보임)
 class BattlePic extends StatelessWidget {
-  const BattlePic(this.card, {super.key, required this.size, this.missing = false, this.turns, this.onTap});
+  const BattlePic(
+    this.card, {
+    super.key,
+    required this.size,
+    this.missing = false,
+    this.faint = false,
+    this.turns,
+    this.onTap,
+  });
   final TagCard card;
   final double size;
   final bool missing;
+
+  /// 앱이 채운 태그 (내 3장의 빈 칸) — 흐리게만
+  final bool faint;
   final List<int>? turns;
   final VoidCallback? onTap;
 
@@ -192,7 +203,7 @@ class BattlePic extends StatelessWidget {
         children: [
           Positioned.fill(
             child: Opacity(
-              opacity: missing ? 0.55 : 1,
+              opacity: missing || faint ? 0.55 : 1,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(Gp.rSmall),
                 child: ColoredBox(
