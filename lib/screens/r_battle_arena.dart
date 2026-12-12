@@ -1237,17 +1237,41 @@ class RouletteBar extends StatelessWidget {
   }
 }
 
+/// 룰렛 칸 하나 (순위 줄 · 고르는 줄) — 10 까지 작은 칸, 70 은 별 모양
+class RouletteCoin extends StatelessWidget {
+  const RouletteCoin(this.value, {super.key, this.size = 24});
+  final int value;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '+$value',
+    child: CustomPaint(
+      size: Size.square(size),
+      painter: _PipPainter(
+        value: value,
+        color: value >= 70 ? Gp.wheelHigh : (value <= 10 ? Gp.wheelLow : Gp.wheelMid),
+        burst: value >= 70,
+        inset: const Offset(2, 2),
+      ),
+    ),
+  );
+}
+
 /// 룰렛 칸 하나 — 색 원(또는 별) 위에 흰 숫자 · 검은 테두리
 class _PipPainter extends CustomPainter {
-  const _PipPainter({required this.value, required this.color, required this.burst});
+  const _PipPainter({required this.value, required this.color, required this.burst, this.inset = const Offset(4, 12)});
   final int value;
   final Color color;
   final bool burst;
 
+  /// 칸 둘레에 비워 두는 만큼 (가로 · 세로)
+  final Offset inset;
+
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final r = math.min(size.width - 4, size.height - 12) / 2;
+    final r = math.min(size.width - inset.dx, size.height - inset.dy) / 2;
     final fill = Paint()..color = color;
     if (burst) {
       const points = 12;

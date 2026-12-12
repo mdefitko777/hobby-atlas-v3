@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import 'catalog.dart';
-import 'gunpula.dart' show gunpulaUserAgent;
+import 'gunpula.dart' show gunpulaBase, gunpulaUserAgent;
 import 'mz_move_power.dart';
 import '../json_util.dart';
 import '../l10n/l10n.dart';
@@ -71,6 +71,7 @@ class TagSet {
     this.extra = false,
     this.listImages = const [],
     this.listPdf = '',
+    this.logo = '',
   }) : nameKo = name;
   final String id;
 
@@ -96,6 +97,9 @@ class TagSet {
 
   /// 태그 리스트 PDF (대만). 그림이 있는 지역은 ''
   final String listPdf;
+
+  /// 공식 탄 로고 (Gunpula 에 잘라 둔 그림) — 없으면 이름 글자로
+  final String logo;
 
   bool get hasList => listImages.isNotEmpty || listPdf.isNotEmpty;
 }
@@ -584,6 +588,7 @@ TagBook parseMezastar(Object? json, TagRegion region) {
         extra: promo,
         listImages: list.images,
         listPdf: list.pdf,
+        logo: jStr(s['logo']).isEmpty ? '' : '$gunpulaBase${jStr(s['logo'])}',
       ),
     );
   }

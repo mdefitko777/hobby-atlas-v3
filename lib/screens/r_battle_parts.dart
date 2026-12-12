@@ -1260,7 +1260,8 @@ Future<String?> _askName(BuildContext context, String initial) {
 }
 
 /// RB-16 왜 이 조합?
-Future<void> showWhySheet(BuildContext context, List<String> lines) => showGpSheet<void>(
+/// [title] = 다른 화면(순위)의 ? 설명이면 그 제목
+Future<void> showWhySheet(BuildContext context, List<String> lines, {String title = ''}) => showGpSheet<void>(
   context,
   builder: (sheet) => Padding(
     padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 24),
@@ -1269,7 +1270,7 @@ Future<void> showWhySheet(BuildContext context, List<String> lines) => showGpShe
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          tr('왜 이 조합?'),
+          title.isEmpty ? tr('왜 이 조합?') : title,
           style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.ink),
         ),
         const SizedBox(height: 8),

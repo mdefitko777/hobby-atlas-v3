@@ -30,6 +30,7 @@ import 'package:hobby_atlas/widgets.dart' show SplitView, showGpSheet;
 import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter, pokemonGen;
 import 'package:hobby_atlas/screens/r_qr_wallet.dart';
+import 'package:hobby_atlas/screens/r_rank_screen.dart';
 import 'package:hobby_atlas/screens/t_photo_screen.dart' show photoPicker;
 import 'package:hobby_atlas/theme.dart';
 
@@ -534,10 +535,11 @@ void main() {
       }
     });
 
-    testWidgets('입구 줄 4칸이 각 화면을 연다', (tester) async {
+    testWidgets('입구 줄 5칸이 각 화면을 연다', (tester) async {
       await _pump(tester, const Scaffold(body: MzToolRow()), UserStore.memory());
       for (final (key, screen) in [
         ('mz-tool-battle', BattleScreen),
+        ('mz-tool-rank', RankScreen),
         ('mz-tool-log', PlayLogScreen),
         ('mz-tool-stats', PlayStatsScreen),
         ('mz-tool-qr', QrWalletScreen),
