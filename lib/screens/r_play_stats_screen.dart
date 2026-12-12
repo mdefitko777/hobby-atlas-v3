@@ -1,5 +1,6 @@
 // 화면 R-S: 메자스타 통계 — 배틀 기록(UserStore mz_plays)을 모아 기간 · 가게마다 판 수 · 쓴 돈(시작 · 포획 따로),
 // 볼마다 잡은 비율, ★5 · ★6 잡은 비율, 교환 찬스, 노린 포켓몬, 날짜마다 쓴 돈. 계산은 lib/logic/mezastar_play.dart.
+// 넓은 화면(폴드 펼침)은 왼쪽 = 쓴 돈 · 원, 오른쪽 = 날짜 · 노린 포켓몬 (SplitView).
 // 2026-12-12 주인: 긴 설명 글 없이 원 · 그림 · 숫자만. 원 · 막대를 누르면 덜 쓰는 숫자(나온 비율 · 쓴 돈 · 판 수)가 한 줄 나온다.
 //
 // ┌──────── 디자인 가이드 대응표: R-S 메자스타 통계 ──────────────────────────────────┐
@@ -89,8 +90,6 @@ class _PlayStatsScreenState extends State<PlayStatsScreen> {
     final inRange = mzFilter(all, from: from);
     final plays = mzFilter(all, from: from, store: _store);
     final t = MzTotals.of(plays);
-    final balls = mzBalls(plays);
-    final ballTotal = balls.values.fold(0, (a, v) => a + v.count);
     return Scaffold(
       appBar: AppBar(title: BarTitle(tr('메자스타 통계'))),
       body: all.isEmpty
@@ -99,83 +98,98 @@ class _PlayStatsScreenState extends State<PlayStatsScreen> {
               future: _data,
               builder: (context, snap) {
                 final data = snap.data;
-                return ListView(
-                  padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 32),
-                  children: [
-                    Padding(
-                      key: const Key('stats-range'),
-                      padding: const EdgeInsets.fromLTRB(8, 0, 4, 0),
-                      child: Row(
-                        children: [
-                          for (final r in MzRange.values)
-                            UnderlineTab(
-                              label: tr(switch (r) {
-                                MzRange.all => '전체',
-                                MzRange.month => '이번 달',
-                                MzRange.week => '최근 7일',
-                              }),
-                              selected: _range == r,
-                              onTap: () => setState(() => _range = r), // STATE: 기간
-                            ),
-                          const Spacer(),
-                          IconButton(
-                            key: const Key('stats-store'),
-                            tooltip: tr('가게 고르기'),
-                            icon: Icon(
-                              _store == null ? Icons.storefront_outlined : Icons.storefront,
-                              color: _store == null ? Gp.ink : Gp.accent,
-                            ),
-                            onPressed: () => _pickStore(inRange),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (plays.isEmpty)
-                      EmptyView(message: tr('이 기간 · 가게에는 기록이 없어요'))
-                    else ...[
-                      _Spend(t, store: _store),
-                      SectionHeader(
-                        tr('나온 볼'),
-                        padding: _pad,
-                        trailing: _Counts([
-                          (Icons.catching_pokemon, '${t.caught}/${t.tries}', tr('잡음'), Gp.muted),
-                          (Icons.bookmark, '${t.bought}', tr('산 것'), Gp.own),
-                        ]),
-                      ),
-                      _rings([
-                        for (final b in MzBall.values)
-                          _StatRing(
-                            key: ValueKey('stats-ball-${b.name}'),
-                            label: tr(b.label),
-                            caught: balls[b]!.caught,
-                            tries: balls[b]!.tries,
-                            color: Gp.own,
-                            extra: _open == b.name && ballTotal > 0
-                                ? trf('나옴 {p}', {'p': _pct(balls[b]!.count / ballTotal)})
-                                : '',
-                            onTap: () => _tap(b.name),
-                            child: SizedBox.square(dimension: 26, child: AppImage(b.icon, fit: BoxFit.contain)),
-                          ),
-                      ]),
-                      SectionHeader(tr('상대'), padding: _pad),
-                      _rings([
-                        for (final g in const [6, 5]) _gradeRing(mzGradeRate(plays, g)),
-                      ]),
-                      ..._trades(plays, data),
-                      ..._targets(plays, data),
-                      SectionHeader(tr('날짜'), padding: _pad),
-                      _DayBars(
-                        days: mzByDay(plays).take(30).toList().reversed.toList(),
-                        open: _open,
-                        onTap: (d) => _tap(d),
-                      ),
+                final range = _rangeRow(inRange);
+                if (plays.isEmpty) {
+                  return ListView(
+                    children: [
+                      range,
+                      EmptyView(message: tr('이 기간 · 가게에는 기록이 없어요')),
                     ],
-                  ],
+                  );
+                }
+                final sums = [_Spend(t, store: _store), ..._ballRings(plays, t), ..._trades(plays, data)];
+                final aims = _targets(plays, data), days = _days(plays);
+                final end = EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 32);
+                if (!isSplitWidth(context)) {
+                  return ListView(padding: end, children: [range, ...sums, ...aims, ...days]);
+                }
+                return SplitView(
+                  left: ListView(padding: end, children: [range, ...sums]),
+                  right: ListView(padding: end, children: [...days, ...aims]),
                 );
               },
             ),
     );
   }
+
+  /// RS-1 기간 · 가게
+  Widget _rangeRow(List<MzPlay> inRange) => Padding(
+    key: const Key('stats-range'),
+    padding: const EdgeInsets.fromLTRB(8, 0, 4, 0),
+    child: Row(
+      children: [
+        for (final r in MzRange.values)
+          UnderlineTab(
+            label: tr(switch (r) {
+              MzRange.all => '전체',
+              MzRange.month => '이번 달',
+              MzRange.week => '최근 7일',
+            }),
+            selected: _range == r,
+            onTap: () => setState(() => _range = r), // STATE: 기간
+          ),
+        const Spacer(),
+        IconButton(
+          key: const Key('stats-store'),
+          tooltip: tr('가게 고르기'),
+          icon: Icon(
+            _store == null ? Icons.storefront_outlined : Icons.storefront,
+            color: _store == null ? Gp.ink : Gp.accent,
+          ),
+          onPressed: () => _pickStore(inRange),
+        ),
+      ],
+    ),
+  );
+
+  /// RS-3 볼 · RS-4 상대 등급
+  List<Widget> _ballRings(List<MzPlay> plays, MzTotals t) {
+    final balls = mzBalls(plays);
+    final total = balls.values.fold(0, (a, v) => a + v.count);
+    return [
+      SectionHeader(
+        tr('나온 볼'),
+        padding: _pad,
+        trailing: _Counts([
+          (Icons.catching_pokemon, '${t.caught}/${t.tries}', tr('잡음'), Gp.muted),
+          (Icons.bookmark, '${t.bought}', tr('산 것'), Gp.own),
+        ]),
+      ),
+      _rings([
+        for (final b in MzBall.values)
+          _StatRing(
+            key: ValueKey('stats-ball-${b.name}'),
+            label: tr(b.label),
+            caught: balls[b]!.caught,
+            tries: balls[b]!.tries,
+            color: Gp.own,
+            extra: _open == b.name && total > 0 ? trf('나옴 {p}', {'p': _pct(balls[b]!.count / total)}) : '',
+            onTap: () => _tap(b.name),
+            child: SizedBox.square(dimension: 26, child: AppImage(b.icon, fit: BoxFit.contain)),
+          ),
+      ]),
+      SectionHeader(tr('상대'), padding: _pad),
+      _rings([
+        for (final g in const [6, 5]) _gradeRing(mzGradeRate(plays, g)),
+      ]),
+    ];
+  }
+
+  /// RS-5 날짜
+  List<Widget> _days(List<MzPlay> plays) => [
+    SectionHeader(tr('날짜'), padding: _pad),
+    _DayBars(days: mzByDay(plays).take(30).toList().reversed.toList(), open: _open, onTap: _tap),
+  ];
 
   Widget _rings(List<Widget> rings) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),

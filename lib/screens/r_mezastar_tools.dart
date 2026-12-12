@@ -597,7 +597,7 @@ class _CropPainter extends CustomPainter {
 
 // ── R-13c HP 원 ──────────────────────────────────────────────────────────────────
 
-/// 태그 그림 둘레 원 = 남은 HP (초록 · 노랑 · 빨강), 이번에 깎인 만큼은 옅은 빨강. 아래 「-34%」 · 기절이면 흐리게 + ✕
+/// 태그 그림 둘레 원 = 남은 HP (청록 · 노랑 · 빨강 — 턴 화면의 막대와 같은 색), 이번에 깎인 만큼은 옅은 빨강. 아래 「-34%」 · 기절이면 흐리게 + ✕
 class HpRing extends StatelessWidget {
   const HpRing({super.key, required this.image, required this.after, this.before, this.size = 44, this.label = true});
   final String image;
@@ -610,7 +610,7 @@ class HpRing extends StatelessWidget {
   /// 아래에 깎인 % 를 적을까
   final bool label;
 
-  static Color colorOf(double left) => left > 0.5 ? Gp.own : (left > 0.2 ? Gp.star : Gp.danger);
+  static Color colorOf(double left) => left > 0.5 ? Gp.hpHigh : (left > 0.2 ? Gp.hpMid : Gp.hpLow);
 
   @override
   Widget build(BuildContext context) {

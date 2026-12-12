@@ -9,6 +9,7 @@
 //   · HP 가 0 이 되면 기절 — 우리 쪽도 기절한다. 기절한 태그는 더 못 친다.
 //   · 3 대 3: 가장 높은 등급 상대가 쓰러지면 판이 끝난다. 보스: 보스가 쓰러지면 끝.
 //   · 둘이서 (우리 6마리 vs 보스): 턴마다 두 사람이 한 번씩 친다, 서포트 없음, 보스 HP 는 [mzDuoBossHp] 배 (추정).
+//     공격 룰렛은 두 사람 중 높은 쪽이 둘 다에 걸린다 (공식 「스페셜 태그 배틀」). 같이 하는 사람은 기믹을 처음 치는 턴에 켠다고 본다.
 //   · 서포트: 공격마다 성공 1/3 → (쓰러뜨릴 때마다) 2/4 · 3/5, 실패 = 공격 +10. 성공 피해는 몰라 계획엔 +10 만.
 //   · 상대는 정해 준 순서대로 한 마리씩 친다 (기절한 상대는 건너뛴다). 누가 먼저 치는지는 고를 수 있다.
 //   · 한 판 3턴.
@@ -339,6 +340,7 @@ class MzHit {
     required this.move,
     required this.damage,
     required this.left,
+    this.mateLeft = const [],
     this.gimmick,
     this.chance = 0,
   });
@@ -352,6 +354,9 @@ class MzHit {
 
   /// 맞은 뒤 맞은 쪽마다 남은 HP 비율 0–1
   final List<double> left;
+
+  /// 둘이서: 상대가 친 뒤 같이 하는 사람 칸마다 남은 HP 비율
+  final List<double> mateLeft;
 
   /// 이 공격에서 켠 기믹 (없으면 null)
   final MzGimmick? gimmick;
@@ -386,6 +391,7 @@ class MzPlan {
     this.winTurn = 0,
     this.low = 0,
     this.high = 0,
+    this.sure = false,
   });
   final List<MzFighter> team;
   final List<MzTurn> turns;
@@ -405,6 +411,9 @@ class MzPlan {
   /// 룰렛이 가장 작게 · 크게 나올 때 상대에게 준 피해 (상대 평균, 0–1)
   final double low, high;
 
+  /// 룰렛이 가장 작은 칸만 나와도 같은 턴에 이기나
+  final bool sure;
+
   /// 실제로 친 팀 칸 (친 순서, 되풀이 포함) · 한 번도 안 치는 칸 — 셋째 태그는 거의 안 친다 (친 태그는 한 턴 쉬어 A → B → A)
   List<int> get attackers => [for (final t in turns) ?t.ours?.attacker];
   Set<int> get bench => {for (var i = 0; i < team.length; i++) i}.difference(attackers.toSet());
@@ -422,7 +431,7 @@ class MzPlan {
   /// 상대에게 준 피해 (상대 평균, 0–1)
   double get dealt => foeLeft.isEmpty ? 0 : foeLeft.fold(0.0, (a, l) => a + (1 - l)) / foeLeft.length;
 
-  MzPlan withRange(double lo, double hi) => MzPlan(
+  MzPlan withRange(double lo, double hi, {required double score, required bool sure}) => MzPlan(
     team: team,
     turns: turns,
     score: score,
@@ -434,8 +443,12 @@ class MzPlan {
     winTurn: winTurn,
     low: lo,
     high: hi,
+    sure: sure,
   );
 }
+
+/// 다이맥스한 턴에 나올 수 있는 룰렛 칸 (2026-12-12 주인이 기계에서 본 칸)
+const mzDynaWheel = [10, 20, 25, 35, 50, 60, 70];
 
 /// 룰렛 칸 고르기 — 계획 = 가운데, 범위 = 가장 작은 · 큰 칸
 typedef MzWheelPick = int Function(MzFighter f);
@@ -460,8 +473,9 @@ MzPlan simulate(
   final foeHp = [...foeMax];
   final ourHp = [for (final f in team) f.hp.toDouble()];
   final mateHp = [for (final f in s.partner) f.hp.toDouble()];
-  final statBoost = List.filled(team.length, 0);
-  final dynaLeft = List.filled(team.length, 0);
+  final statBoost = List.filled(team.length, 0), mateStat = List.filled(s.partner.length, 0);
+  final dynaLeft = List.filled(team.length, 0), mateDyna = List.filled(s.partner.length, 0);
+  final mateUsed = <MzGimmick>{};
   final turns = <MzTurn>[];
   final top = s.topFoe;
   var foeCursor = 0;
@@ -489,37 +503,51 @@ MzPlan simulate(
       MzFirst.speed => mine < 0 || foeIdx == null || team[mine].spe >= foes[foeIdx].spe,
     };
 
+    final mateNow = duo && t < mateOrder.length ? mateOrder[t] : -1;
+
+    /// 이 턴의 룰렛 — 둘이서는 두 사람 중 높은 쪽
+    int roll(MzFighter f) =>
+        roulette[t] ??
+        [
+          wheel(f),
+          if (duo && mine >= 0 && ourHp[mine] > 0) wheel(team[mine]),
+          if (mateNow >= 0 && mateNow < s.partner.length && mateHp[mateNow] > 0) wheel(s.partner[mateNow]),
+        ].reduce(math.max);
+
     /// 우리 쪽 한 번 치기 (우리 · 같이 하는 사람 같은 식)
     MzHit? hit(MzFighter f, int idx, {required bool ours}) {
       MzGimmick? used;
       var move = f.main;
       var boost = 1.0;
       var offBoost = 0;
-      var stat = 0;
-      if (ours) {
-        if (gimmickTurn[idx] == t) {
-          used = f.gimmick;
-          switch (f.gimmick) {
-            case MzGimmick.mega:
-              statBoost[idx] = 15;
-            case MzGimmick.dynamax:
-              dynaLeft[idx] = 2;
-            case MzGimmick.zMove:
-              move = f.special ?? f.main;
-              boost = 1.2;
-            case MzGimmick.none || MzGimmick.other:
-              used = null;
-          }
+      final stats = ours ? statBoost : mateStat, dyna = ours ? dynaLeft : mateDyna;
+      if (ours ? gimmickTurn[idx] == t : mateUsed.add(f.gimmick)) {
+        used = f.gimmick;
+        switch (f.gimmick) {
+          case MzGimmick.mega:
+            stats[idx] = 15;
+          case MzGimmick.dynamax:
+            dyna[idx] = 2;
+          case MzGimmick.zMove:
+            move = f.special ?? f.main;
+            boost = 1.2;
+          case MzGimmick.none || MzGimmick.other:
+            used = null;
         }
-        if (dynaLeft[idx] > 0) {
-          move = f.special ?? f.main;
-          offBoost = 100;
-          dynaLeft[idx]--;
-        }
-        stat = statBoost[idx];
       }
+      if (dyna[idx] > 0) {
+        move = f.special ?? f.main;
+        offBoost = 100;
+        dyna[idx]--;
+      }
+      final stat = stats[idx];
       final chance = s.support ? supportChance(downs()) : 0.0;
-      final r = (ours ? roulette[t] : null) ?? wheel(f);
+      var r = roll(f);
+      // 다이맥스한 공격의 룰렛은 칸이 더 높다 (최대 70) — 실제로 나온 칸을 안 적었으면 가운데 35 · 큰 칸 70 으로
+      if (offBoost > 0 && roulette[t] == null) {
+        if (wheel == _mid) r = math.max(r, 35);
+        if (wheel == _max) r = math.max(r, mzDynaWheel.last);
+      }
       final bonus = s.support ? mzSupportBonus : 0;
       final dmg = <double>[];
       for (var i = 0; i < foes.length; i++) {
@@ -586,6 +614,7 @@ MzPlan simulate(
         move: move,
         damage: dmg,
         left: [for (var i = 0; i < team.length; i++) math.max(0, ourHp[i]) / team[i].hp],
+        mateLeft: [for (final (i, f) in s.partner.indexed) math.max(0, mateHp[i]) / f.hp],
       );
     }
 
@@ -754,9 +783,7 @@ MzPlan? bestForTeam(
             if (!fixedMate.indexed.any((e) => o[e.$1] != e.$2)) o,
         ]
       : const [<int>[]];
-  MzPlan? best;
-  List<int>? bestOrder, bestMate;
-  Map<int, int>? bestG;
+  final tried = <MzPlan>[];
   for (final order in attackOrders(team.length, s.turns)) {
     if (fixed.indexed.any((e) => order[e.$1] != e.$2)) continue;
     // 기믹이 있는 칸마다 켤 턴 (그 칸이 치는 턴 중 하나, 또는 안 씀) — 종류마다 한 판 한 번
@@ -791,22 +818,33 @@ MzPlan? bestForTeam(
       }
       if (!same) continue;
       for (final m in mates) {
-        final p = simulate(team, s, order, g, roulette: roulette, mateOrder: m);
-        if (best == null || p.score > best.score) {
-          best = p;
-          bestOrder = order;
-          bestG = g;
-          bestMate = m;
-        }
+        tried.add(simulate(team, s, order, g, roulette: roulette, mateOrder: m));
       }
     }
   }
-  if (best == null) return null;
-  // 룰렛 범위: 남은 턴이 가장 작게 · 크게 나올 때
-  final lo = simulate(team, s, bestOrder!, bestG!, roulette: roulette, mateOrder: bestMate!, wheel: _min).dealt;
-  final hi = simulate(team, s, bestOrder, bestG, roulette: roulette, mateOrder: bestMate, wheel: _max).dealt;
-  return best.withRange(lo, hi);
+  if (tried.isEmpty) return null;
+  // 가운데 칸으로 비슷한 계획들 가운데 룰렛이 작게 나와도 이기는 쪽을 고른다 (같은 턴에 이기면 남은 HP 보다 확실함이 먼저)
+  tried.sort((a, b) => b.score.compareTo(a.score));
+  MzPlan sim(MzPlan p, MzWheelPick wheel) =>
+      simulate(team, s, p.order, p.gimmickTurn, roulette: roulette, mateOrder: p.mateOrder, wheel: wheel);
+  MzPlan? best, low;
+  var score = double.negativeInfinity;
+  var sure = false;
+  for (final p in tried.take(12)) {
+    if (p.score + mzSureScore < score) break; // 다 더해도 못 넘는다
+    final lo = sim(p, _min);
+    final safe = p.winTurn > 0 && lo.winTurn > 0 && lo.winTurn <= p.winTurn;
+    final v = p.score + (safe ? mzSureScore : lo.dealt * mzSureScore * 0.6);
+    if (v > score) {
+      (best, low, score, sure) = (p, lo, v, safe);
+    }
+  }
+  final hi = sim(best!, _max).dealt;
+  return best.withRange(low!.dealt, math.max(hi, best.dealt), score: score, sure: sure);
 }
+
+/// 룰렛이 가장 작아도 이기는 계획의 점수 (이긴 턴 하나 차이 300 · 쓰러뜨린 수 150 보다는 작게)
+const mzSureScore = 100.0;
 
 /// 한 장만 더 있으면 — [base] 팀의 한 칸을 [c] 로 바꾸면 나아지는 계획
 class MzUpgrade {

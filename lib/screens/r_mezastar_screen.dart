@@ -502,6 +502,35 @@ Widget typeIcon(String type, {double size = 18}) => SvgPicture.asset(
   placeholderBuilder: (_) => SizedBox.square(dimension: size),
 );
 
+/// 타입 아이콘의 바탕색 (assets/gp/types 의 그림과 같은 값) — [onWhiteText] 면 흰 글자가 읽히게 밝은 색만 어둡게
+Color typeColor(String type, {bool onWhiteText = false}) {
+  final c = _typeColors[type.toLowerCase()] ?? const Color(0xFF949495);
+  if (!onWhiteText) return c;
+  final l = c.computeLuminance();
+  return l <= 0.27 ? c : Color.lerp(c, Colors.black, ((l - 0.27) * 0.9).clamp(0.08, 0.4))!;
+}
+
+const _typeColors = {
+  'bug': Color(0xFF9FA244),
+  'dark': Color(0xFF4C4948),
+  'dragon': Color(0xFF535CA8),
+  'electric': Color(0xFFF6D851),
+  'fairy': Color(0xFFDAB4D4),
+  'fighting': Color(0xFFE09C40),
+  'fire': Color(0xFFE56C3E),
+  'flying': Color(0xFFA2C3E7),
+  'ghost': Color(0xFF684870),
+  'grass': Color(0xFF66A945),
+  'ground': Color(0xFF9C7743),
+  'ice': Color(0xFF6DC8EB),
+  'normal': Color(0xFF949495),
+  'poison': Color(0xFF735198),
+  'psychic': Color(0xFFDD6B7B),
+  'rock': Color(0xFFBFB889),
+  'steel': Color(0xFF69A9C7),
+  'water': Color(0xFF5185C5),
+};
+
 /// 타입 하나 = 공식 아이콘 + 이름
 class TypeBadge extends StatelessWidget {
   const TypeBadge(this.type, {super.key});

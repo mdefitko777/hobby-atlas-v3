@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -16,6 +17,7 @@ import 'package:hobby_atlas/logic/mezastar_play.dart';
 import 'package:hobby_atlas/logic/photo_crop.dart' show fullCrop;
 import 'package:hobby_atlas/marks.dart';
 import 'package:hobby_atlas/ml/mz_tag_vectors.dart';
+import 'package:hobby_atlas/screens/r_battle_arena.dart';
 import 'package:hobby_atlas/screens/r_battle_parts.dart';
 import 'package:hobby_atlas/screens/r_battle_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_tools.dart';
@@ -24,7 +26,7 @@ import 'package:hobby_atlas/data/mz_stores.dart';
 import 'package:hobby_atlas/logic/mz_shops.dart';
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagStats;
 import 'package:hobby_atlas/screens/r_play_log_screen.dart';
-import 'package:hobby_atlas/widgets.dart' show showGpSheet;
+import 'package:hobby_atlas/widgets.dart' show SplitView, showGpSheet;
 import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter, pokemonGen;
 import 'package:hobby_atlas/screens/r_qr_wallet.dart';
@@ -144,8 +146,8 @@ Object? _withBattle() {
   return raw;
 }
 
-Future<void> _pump(WidgetTester tester, Widget home, UserStore store) async {
-  tester.view.physicalSize = const Size(390, 1600);
+Future<void> _pump(WidgetTester tester, Widget home, UserStore store, {Size size = const Size(390, 1600)}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -166,6 +168,18 @@ Future<void> _settle(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 300));
   }
 }
+
+/// 상대 셋을 골라 둔 배틀 추천 상태
+UserStore _battleStore({String? mode, List<String>? mate}) => UserStore.memory()
+  ..setMzBattle({
+    'foes': mode == 'duo' ? ['mz-intl:1-1-001', null, null] : ['mz-intl:1-1-001', 'mz-intl:1-1-002', 'mz-intl:1-1-003'],
+    'order': [0, 1, 2],
+    'mode': ?mode,
+    'mate': ?mate,
+  });
+
+/// 배틀 추천의 세로 목록
+Finder _mainList() => find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
 
 void main() {
   group('배틀 계산', () {
@@ -558,14 +572,17 @@ void main() {
       expect(find.byKey(const ValueKey('battle-turn-1')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-turn-3')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-turn-4')), findsNothing);
-      expect(find.byType(HpRing), findsWidgets);
+      expect(find.byKey(const ValueKey('battle-arena-1'), skipOffstage: false), findsOneWidget);
       expect(find.byKey(const Key('battle-support')), findsOneWidget);
 
       expect(find.byKey(const Key('battle-why')), findsOneWidget);
 
-      // 저장 → 배틀 기록에 자동으로
+      // 아래 붙박이 버튼: 이 판 기록하기 → 볼 적기
+      expect(find.byKey(const Key('battle-log')), findsNothing);
       await tester.tap(find.byKey(const Key('battle-save')));
       await _settle(tester);
+      expect(find.byKey(const Key('battle-save')), findsNothing);
+      expect(find.byKey(const Key('battle-log')), findsOneWidget);
       expect(store.mzPlays, hasLength(1));
       expect(store.mzPlays.single.foes, ['mz-intl:1-1-002']);
       // 상대 하나 더 → 숫자로 상대가 치는 순서 (둘째 칸을 1번으로)
@@ -608,7 +625,14 @@ void main() {
       await _settle(tester);
       expect(store.mzBattle['goal'], isNull); // 기본값은 적지 않는다
       // 처음 만든 화면과 같은 기능이 다 있나 (그림 위주로 바꾸며 글자만 뺐다)
-      for (final k in ['battle-new', 'battle-support-pick', 'battle-settings', 'battle-pool-filter', 'battle-log']) {
+      for (final k in [
+        'battle-new',
+        'battle-support-pick',
+        'battle-settings',
+        'battle-pool-filter',
+        'battle-log',
+        'battle-why',
+      ]) {
         expect(find.byKey(Key(k), skipOffstage: false), findsWidgets, reason: k);
       }
 
@@ -643,7 +667,8 @@ void main() {
       final roulette = find.byWidgetPredicate(
         (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('battle-roulette-1-'),
       );
-      expect(roulette, findsWidgets);
+      await tester.scrollUntilVisible(find.byType(RouletteBar), 200, scrollable: _mainList());
+      await _settle(tester);
       await tester.tap(roulette.last);
       await _settle(tester);
       expect(find.byKey(const Key('battle-roulette-clear')), findsOneWidget);
@@ -651,9 +676,9 @@ void main() {
       await _settle(tester);
       expect(find.byKey(const Key('battle-roulette-clear')), findsNothing);
 
-      // 상대 HP 원 → 실제 결과 적기
+      // 상대 HP 막대 → 실제 결과 적기
       final hit = find.byKey(const ValueKey('battle-turn-1-ours-hit-0'));
-      await tester.scrollUntilVisible(hit, 200);
+      await tester.scrollUntilVisible(hit, 200, scrollable: _mainList());
       await tester.tap(hit);
       await _settle(tester);
       await tester.tap(find.byKey(const Key('battle-record-down')));
@@ -661,7 +686,7 @@ void main() {
       expect(store.mzBattle['calib'], hasLength(1));
 
       // 고른 줄의 큰 카드 → 도감 상세 · 주는 피해
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-team-0')), -200);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-team-0')), -200, scrollable: _mainList());
       await tester.tap(find.byKey(const ValueKey('battle-team-0')));
       await _settle(tester);
       expect(find.byType(TagStats), findsOneWidget);
@@ -687,6 +712,200 @@ void main() {
       await _settle(tester);
       expect((store.mzBattle['mate']! as List).first, 'mz-intl:1-1-003');
       expect(find.byKey(const ValueKey('battle-turn-1-mate')), findsOneWidget);
+    });
+
+    testWidgets('배틀 추천: 내려 읽으면 상대 · 고른 조합이 맨 위 줄로 → 시트에서 바꾸기 · 턴 탭', (tester) async {
+      final store = _battleStore();
+      await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
+      expect(find.byKey(const Key('battle-pin-foes')), findsNothing);
+      // 한 번에 휙 — 상대 칸이 목록에서 치워질 만큼
+      await tester.drag(_mainList(), const Offset(0, -3000));
+      await _settle(tester);
+      expect(find.byKey(const Key('battle-pin-foes')), findsOneWidget);
+
+      // 턴 탭 → 그 턴의 대전
+      await tester.ensureVisible(find.byKey(const ValueKey('battle-turn-2')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-turn-2')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('battle-arena-2')), findsOneWidget);
+
+      // 오른쪽 → 고르기 시트: 내 3장이 맨 위, 고르면 닫힌다
+      await tester.tap(find.byKey(const Key('battle-pin-team')));
+      await _settle(tester);
+      final sheet = find.byKey(const Key('battle-ranks-sheet'));
+      expect(sheet, findsOneWidget);
+      Finder inSheet(String key) => find.descendant(of: sheet, matching: find.byKey(ValueKey(key)));
+      expect(tester.getTopLeft(inSheet('battle-my-0')).dy, lessThan(tester.getTopLeft(inSheet('battle-row-r0')).dy));
+      await tester.tap(inSheet('battle-row-r1'));
+      await _settle(tester);
+      expect(sheet, findsNothing);
+
+      // 왼쪽 → 맨 위로
+      await tester.tap(find.byKey(const Key('battle-pin-foes')));
+      await _settle(tester);
+      expect(find.byKey(const Key('battle-pin-foes')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('배틀 추천: 볼까지 적은 판에서 상대를 바꾸면 새 판으로 — 적은 것을 덮지 않는다', (tester) async {
+      final store = _battleStore();
+      await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
+      await tester.tap(find.byKey(const Key('battle-save')));
+      await _settle(tester);
+      final first = store.mzPlays.single;
+      store.saveMzPlay(
+        MzPlay(
+          id: first.id,
+          at: first.at,
+          store: '',
+          startPrice: first.startPrice,
+          foes: first.foes,
+          foeGrades: first.foeGrades,
+          captures: const [MzCapture(price: 0, ball: MzBall.great, target: 'mz-intl:1-1-002', targetGrade: 5)],
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-foe-clear-1')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('battle-save')));
+      await _settle(tester);
+      expect(store.mzPlays, hasLength(2));
+      expect(store.mzPlay(first.id)!.foes, first.foes);
+      expect(store.mzPlay(first.id)!.captures, hasLength(1));
+    });
+
+    testWidgets('넓은 화면: 배틀 추천 · 배틀 기록 · 통계가 왼쪽 · 오른쪽으로', (tester) async {
+      final store = _battleStore();
+      await _pump(tester, const BattleScreen(), store, size: const Size(820, 900));
+      expect(find.byType(SplitView), findsOneWidget);
+      double x(Finder f) => tester.getCenter(f).dx;
+      expect(x(find.byKey(const ValueKey('battle-foe-0'))), lessThan(410));
+      expect(x(find.byKey(const ValueKey('battle-arena-1'))), greaterThan(369));
+      expect(find.byKey(const Key('battle-pin-foes')), findsNothing);
+      await tester.tap(find.byKey(const Key('battle-save')));
+      await _settle(tester);
+
+      // 기록: 오른쪽에 가장 새 판, ＋ 는 오른쪽에 새 판
+      await _pump(tester, const PlayLogScreen(), store, size: const Size(820, 900));
+      expect(find.byType(SplitView), findsOneWidget);
+      expect(tester.widget<PlayEditScreen>(find.byType(PlayEditScreen)).play?.id, store.mzPlays.single.id);
+      await tester.tap(find.byType(FloatingActionButton).first);
+      await _settle(tester);
+      expect(tester.widget<PlayEditScreen>(find.byType(PlayEditScreen)).play, isNull);
+
+      await _pump(tester, const PlayStatsScreen(), store, size: const Size(820, 900));
+      expect(find.byType(SplitView), findsOneWidget);
+      expect(x(find.byKey(const Key('stats-range'))), lessThan(410));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('반쯤 접은 폴드: 접힘선 위 = 대전, 아래 = 턴 · 룰렛 · 기록', (tester) async {
+      final store = _battleStore();
+      const hinge = Rect.fromLTWH(0, 440, 820, 20);
+      await _pump(
+        tester,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              displayFeatures: const [
+                DisplayFeature(
+                  bounds: hinge,
+                  type: DisplayFeatureType.hinge,
+                  state: DisplayFeatureState.postureHalfOpened,
+                ),
+              ],
+            ),
+            child: const BattleScreen(),
+          ),
+        ),
+        store,
+        size: const Size(820, 900),
+      );
+      expect(tester.getBottomLeft(find.byKey(const ValueKey('battle-arena-1'))).dy, lessThanOrEqualTo(hinge.top));
+      for (final k in ['battle-turn-1', 'battle-save']) {
+        expect(tester.getTopLeft(find.byKey(ValueKey(k))).dy, greaterThanOrEqualTo(hinge.bottom), reason: k);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('둘이서: 보스 위 · 왼쪽 나 · 오른쪽 같이 하는 사람', (tester) async {
+      final store = _battleStore(mode: 'duo', mate: ['mz-intl:1-1-003', 'mz-intl:1-1-002']);
+      await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
+      await tester.scrollUntilVisible(find.byKey(const Key('battle-arena')), 200, scrollable: _mainList());
+      await _settle(tester);
+      final me = tester.getCenter(find.byKey(const ValueKey('battle-turn-1-ours')));
+      final mate = tester.getCenter(find.byKey(const ValueKey('battle-turn-1-mate')));
+      final boss = tester.getCenter(find.byKey(const ValueKey('battle-turn-1-ours-hit-0')));
+      expect(me.dx, lessThan(206));
+      expect(mate.dx, greaterThan(206));
+      expect(boss.dy, lessThan(me.dy));
+      expect(tester.takeException(), isNull);
+    });
+
+    test('두 팀 비교: 피해 차이가 5%p 안이고 이긴 턴이 다르지 않으면 비슷하다', () {
+      MzPlan plan({required double left, int win = 0}) => MzPlan(
+        team: const [],
+        turns: const [],
+        score: 0,
+        foeLeft: [left],
+        teamLeft: const [],
+        order: const [],
+        mateOrder: const [],
+        gimmickTurn: const {},
+        winTurn: win,
+      );
+      expect(plansClose(plan(left: 0, win: 3), plan(left: 0.04)), isTrue);
+      expect(plansClose(plan(left: 0, win: 3), plan(left: 0.2)), isFalse);
+      expect(plansClose(plan(left: 0, win: 2), plan(left: 0, win: 3)), isFalse);
+    });
+
+    test('순위: 같은 턴에 이기면 룰렛이 작게 나와도 이기는 팀이 먼저', () {
+      // 튼튼하지만 큰 칸이 나와야 이기는 태그 · 약하지만 늘 이기는 태그
+      final boss = [
+        _f('boss', ['Normal'], hp: 188, atk: 10, grade: 6),
+      ];
+      final plans = bestPlans(
+        [
+          for (var i = 0; i < 8; i++) _f('t$i', ['Fighting'], move: 'Fighting', atk: 100 + i * 8, hp: 400 - i * 40),
+        ],
+        MzSetup(foes: boss, mode: MzMode.boss),
+        limit: 8,
+      );
+      // 이긴 턴이 같은 줄끼리는 확실한 쪽이 위
+      for (var i = 1; i < plans.length; i++) {
+        if (plans[i].winTurn == plans[i - 1].winTurn && plans[i].sure) {
+          expect(plans[i - 1].sure, isTrue, reason: '$i');
+        }
+      }
+      expect(plans.first.sure, isTrue);
+      expect(plans.any((p) => p.winTurn > 0 && !p.sure), isTrue);
+    });
+
+    test('둘이서 룰렛: 두 사람 중 높은 쪽이 둘 다에 걸린다 · 같이 하는 사람의 메가도 켠다', () {
+      final boss = [
+        _f('boss', ['Normal'], hp: 5000, atk: 10, grade: 6),
+      ];
+      final me = [
+        _f('a', ['Fighting'], move: 'Fighting'),
+        _f('b', ['Normal']),
+      ];
+      final mate = [
+        _f('c', ['Fighting'], move: 'Fighting'),
+        _f('d', ['Normal']),
+      ];
+      MzPlan run(Map<int, int> roulette) => simulate(
+        me,
+        MzSetup(foes: boss, partner: mate, mode: MzMode.duo),
+        [0, 1, 0],
+        const {},
+        mateOrder: const [0, 1, 0],
+        roulette: roulette,
+      );
+      final low = run(const {0: 0}), high = run(const {0: 100});
+      expect(high.turns.first.ours!.damage.first, greaterThan(low.turns.first.ours!.damage.first));
+      expect(high.turns.first.mate!.damage.first, greaterThan(low.turns.first.mate!.damage.first));
+      expect(high.turns.first.theirs!.mateLeft, hasLength(2));
     });
 
     test('서포트 확률 1/3 → 2/4 → 3/5 · 3 대 3 은 가장 높은 등급이 쓰러지면 끝', () {
