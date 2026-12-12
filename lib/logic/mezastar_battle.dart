@@ -421,6 +421,7 @@ class MzPlan {
     this.low = 0,
     this.high = 0,
     this.sure = false,
+    this.topHp = 0,
   });
   final List<MzFighter> team;
   final List<MzTurn> turns;
@@ -442,6 +443,9 @@ class MzPlan {
 
   /// 룰렛이 가장 작은 칸만 나와도 같은 턴에 이기나
   final bool sure;
+
+  /// 못 이겼을 때 그 상대(가장 높은 등급 · 보스)에게 남은 HP
+  final double topHp;
 
   /// 실제로 친 팀 칸 (친 순서, 되풀이 포함) · 한 번도 안 치는 칸 — 셋째 태그는 거의 안 친다 (친 태그는 한 턴 쉬어 A → B → A)
   List<int> get attackers => [for (final t in turns) ?t.ours?.attacker];
@@ -473,6 +477,7 @@ class MzPlan {
     low: lo,
     high: hi,
     sure: sure,
+    topHp: topHp,
   );
 }
 
@@ -704,6 +709,7 @@ MzPlan simulate(
     mateOrder: mateOrder,
     gimmickTurn: gimmickTurn,
     winTurn: winTurn,
+    topHp: winTurn > 0 ? 0 : math.max(0, foeHp[top]),
   );
 }
 
@@ -948,7 +954,11 @@ class MzUpgrade {
   final MzPlan plan, base;
 }
 
-/// 내 태그([owned])로 짠 1위 팀에 없는 태그([others]) 하나를 넣어 보고, 더 빨리 이기거나 피해가 3%p 넘게 느는 것 [limit] 개
+/// 「한 장만 더」에서 효과가 비슷하다고 보는 피해 차이 (상대 평균, 0–1)
+const mzUpNear = 0.08;
+
+/// 내 태그([owned])로 짠 1위 팀에 없는 태그([others]) 하나를 넣어 보고, 더 빨리 이기거나 피해가 3%p 넘게 느는 것 [limit] 개.
+/// 가장 좋은 것과 이기는 턴이 같고 피해 차이가 [mzUpNear] 안이면 구하기 쉬운 낮은 등급부터 (2026-12-12 주인)
 List<MzUpgrade> upgrades(
   List<MzFighter> owned,
   List<MzFighter> others,
@@ -964,8 +974,14 @@ List<MzUpgrade> upgrades(
     for (final f in others)
       if (!have.contains(f.id)) f,
   ]..sort((a, b) => soloScore(b, s.foes).compareTo(soloScore(a, s.foes)));
+  // ★6 만 앞자리를 다 차지하지 않게 ★5 아래도 같은 수만큼 본다 (등급을 모르면 ★6 처럼)
+  int star(MzFighter f) => f.grade <= 0 ? 6 : f.grade;
+  final tries = [
+    ...pool.where((f) => star(f) >= 6).take(candidates),
+    ...pool.where((f) => star(f) < 6).take(candidates),
+  ];
   final out = <MzUpgrade>[];
-  for (final c in pool.take(candidates)) {
+  for (final c in tries) {
     MzPlan? best;
     for (var j = 0; j < base.team.length; j++) {
       final team = [...base.team]..[j] = c;
@@ -978,7 +994,16 @@ List<MzUpgrade> upgrades(
     if (faster || best.dealt - base.dealt > 0.03) out.add(MzUpgrade(c, best, base));
   }
   out.sort((a, b) => b.plan.score.compareTo(a.plan.score));
-  return out.take(limit).toList();
+  if (out.isEmpty) return out;
+  final top = out.first.plan;
+  bool near(MzUpgrade u) => u.plan.winTurn == top.winTurn && top.dealt - u.plan.dealt <= mzUpNear;
+  final easy = out.where(near).toList();
+  final rest = out.where((u) => !near(u)).toList();
+  easy.sort((a, b) {
+    final g = star(a.tag).compareTo(star(b.tag));
+    return g != 0 ? g : b.plan.score.compareTo(a.plan.score);
+  });
+  return [...easy, ...rest].take(limit).toList();
 }
 
 /// 기록으로 맞추기: (계산한 피해, 실제 피해) 들 → 우리 피해 배율 (3건 미만이면 1, 0.4–2.5 로 자름)

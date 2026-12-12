@@ -806,6 +806,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('배틀 추천: 가진 태그가 3장이면 처음부터 내 태그만 · 없는 태그 등급은 가진 ★6 을 막지 않는다', (tester) async {
+      final store = UserStore.memory();
+      for (final n in ['1-1-001', '1-1-002', '1-1-003']) {
+        store.setTagOwned('mz-intl:$n@KR', true);
+      }
+      store.setMzBattle({
+        'foes': ['mz-intl:1-1-002', '', ''],
+      });
+      final pools = <List<MzFighter>>[];
+      battlePlanner = (m, s, n) async {
+        pools.add(m);
+        return bestPlans(m, s, same: n, limit: 6);
+      };
+      await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
+      expect(pools.last, hasLength(3)); // 내 태그만
+      expect(store.mzBattle['mine'], isNull); // 고른 적 없음
+
+      await tester.tap(find.byKey(const Key('battle-only-mine')));
+      await _settle(tester);
+      expect(store.mzBattle['mine'], false); // 끈 것도 기억한다
+      final all = pools.last.length;
+      expect(all, greaterThan(3));
+
+      await tester.tap(find.byKey(const Key('battle-settings')));
+      await _settle(tester);
+      await tester.tap(find.descendant(of: find.byKey(const Key('battle-max-star')), matching: find.text('★3')));
+      await _settle(tester);
+      expect(store.mzBattle['star'], 3);
+      expect(pools.last.map((f) => f.id), containsAll(['mz-intl:1-1-001', 'mz-intl:1-1-002', 'mz-intl:1-1-003']));
+      expect(pools.last.where((f) => f.grade > 3).every((f) => f.id.startsWith('mz-intl:1-1-00')), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('배틀 추천: 볼까지 적은 판에서 상대를 바꾸면 새 판으로 — 적은 것을 덮지 않는다', (tester) async {
       final store = _battleStore();
       await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
@@ -1147,6 +1180,42 @@ void main() {
       expect(ups.map((u) => u.tag.id), contains('water'));
       expect(ups.map((u) => u.tag.id), isNot(contains('bug')));
       expect(ups.first.plan.dealt, greaterThan(ups.first.base.dealt));
+    });
+
+    test('한 장만 더: 효과가 비슷하면 낮은 등급부터, 훨씬 나은 것은 그대로 먼저', () {
+      final s = MzSetup(
+        foes: [
+          _f('boss', ['Fire'], hp: 2000, grade: 6),
+        ],
+      );
+      final owned = [
+        for (var i = 0; i < 3; i++) _f('n$i', ['Normal'], atk: 80),
+      ];
+      MzFighter w(String id, int atk, int grade) => _f(id, ['Water'], move: 'Water', atk: atk, grade: grade);
+      final near = upgrades(owned, [...owned, w('six', 205, 6), w('four', 200, 4)], s);
+      expect(near.map((u) => u.tag.id), ['four', 'six']);
+      final far = upgrades(owned, [...owned, w('six', 420, 6), w('four', 150, 4)], s);
+      expect(far.first.tag.id, 'six');
+      // ★6 이 아무리 많아도 ★5 아래를 본다
+      final many = upgrades(owned, [...owned, for (var i = 0; i < 12; i++) w('s$i', 206 + i, 6), w('four', 200, 4)], s);
+      expect(many.first.tag.id, 'four');
+    });
+
+    test('못 이기면 끝내야 할 상대에게 남은 HP 를 안다', () {
+      final team = [
+        _f('a', ['Normal'], atk: 60),
+      ];
+      final p = bestForTeam(
+        team,
+        MzSetup(
+          foes: [
+            _f('low', ['Normal'], hp: 10, grade: 3),
+            _f('top', ['Normal'], hp: 900, grade: 6),
+          ],
+        ),
+      )!;
+      expect(p.winTurn, 0);
+      expect(p.topHp, closeTo(p.foeLeft[1] * 900, 1e-6));
     });
 
     test('두 계획 차이 글 · 덱 JSON · 사진 칸 · 벡터 파일', () {
