@@ -25,7 +25,8 @@ import '../ml/mz_tag_vectors.dart';
 import '../ml/visual_search.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'r_battle_arena.dart' show ArenaTurn, HpBarPainter, arenaTurns;
+import 'r_battle_arena.dart' show ArenaSide, ArenaTurn, HpBarPainter, arenaHit, arenaTurns;
+import 'r_battle_why.dart';
 import 'r_mezastar_screen.dart' show TagCountStepper, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
 
@@ -404,16 +405,19 @@ Future<void> showBattleTag(
               ),
               if (m.gimmick) ?gimmickIcon(b.gimmick, size: 18),
               const SizedBox(width: 6),
-              if (m.category == 'Physical' || m.category == 'Special')
-                Text(
-                  m.category == 'Physical' ? tr('물리') : tr('특수'),
-                  style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                ),
+              Text(
+                joinDot([
+                  if (m.category == 'Physical') tr('물리'),
+                  if (m.category == 'Special') tr('특수'),
+                  trf('위력 {n}', {'n': powerLabel(me.moves[i])}),
+                ]),
+                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+              ),
             ],
           ),
           for (final t in targets)
             if (fighterOf(t) case final MzFighter f)
-              _StrikeLine(card: t, strike: gimmickStrike(me, me.moves[i], f), hp: f.hp),
+              _StrikeLine(by: card, card: t, strike: gimmickStrike(me, me.moves[i], f), hp: f.hp),
         ],
     ],
   );
@@ -421,8 +425,10 @@ Future<void> showBattleTag(
 
 /// 상대 그림 · 주는 피해 막대 · -n% · ×배율
 class _StrikeLine extends StatelessWidget {
-  const _StrikeLine({required this.card, required this.strike, required this.hp});
-  final TagCard card;
+  const _StrikeLine({required this.by, required this.card, required this.strike, required this.hp});
+
+  /// 치는 카드 · 맞는 카드
+  final TagCard by, card;
   final MzStrike strike;
   final num hp;
 
@@ -430,32 +436,36 @@ class _StrikeLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final share = hp <= 0 ? 0.0 : strike.damage / hp;
     final mult = strike.type * strike.stab;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        children: [
-          SizedBox.square(dimension: 34, child: AppImage(card.image, fit: BoxFit.contain)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: DamageBar(low: share, high: share, height: 10),
-          ),
-          SizedBox(
-            width: 52,
-            child: Text(
-              '-${(share * 100).round()}%',
-              textAlign: TextAlign.right,
-              style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
+    return InkWell(
+      onTap: () => showHitWhy(context, [
+        HitView(
+          card: by,
+          targets: [(card: card, strike: strike, before: 1, after: math.max(0, 1 - share), hp: hp.toDouble())],
+        ),
+      ]),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            SizedBox.square(dimension: 34, child: AppImage(card.image, fit: BoxFit.contain)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: DamageBar(low: share, high: share, height: 10),
             ),
-          ),
-          SizedBox(
-            width: 48,
-            child: Text(
-              '×${multLabel(mult)}',
-              textAlign: TextAlign.right,
-              style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: multColor(mult)),
+            SizedBox(
+              width: 52,
+              child: DamageText(hp: strike.damage, share: share, end: true),
             ),
-          ),
-        ],
+            SizedBox(
+              width: 48,
+              child: Text(
+                '×${multLabel(mult)}',
+                textAlign: TextAlign.right,
+                style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: multColor(mult)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -710,7 +720,7 @@ class BattleCompareScreen extends StatelessWidget {
             (superCount(a, foes) - superCount(b, foes)).sign,
             (i) => '×1.6 · ${superCount(plans[i], foes)}',
           ),
-          for (var t = 0; t < turns; t++) _turnLine(arenas, t),
+          for (var t = 0; t < turns; t++) _turnLine(context, arenas, t),
         ],
       ),
     );
@@ -804,15 +814,15 @@ class BattleCompareScreen extends StatelessWidget {
     return _row(side(0), Icon(icon, size: Gp.iM, color: Gp.muted), side(1));
   }
 
-  /// 한 턴 — 친 태그(켠 기믹) + 상대마다 남은 HP
-  Widget _turnLine(List<List<ArenaTurn>> arenas, int t) {
+  /// 한 턴 — 친 태그(켠 기믹) · 기술 타입과 위력 + 상대마다 남은 HP. 누르면 A · B 피해 풀이
+  Widget _turnLine(BuildContext context, List<List<ArenaTurn>> arenas, int t) {
     Widget side(int i) {
       if (t >= arenas[i].length) return const SizedBox(height: 34);
       final d = arenas[i][t];
       final h = d.turn.ours;
       final who = h == null ? null : teams[i][h.attacker];
       final icon = h?.gimmick == null ? null : gimmickIcon(who!.battle?.gimmick ?? '', size: 20);
-      final pic = SizedBox(
+      final thumb = SizedBox(
         width: 46,
         height: 34,
         child: Stack(
@@ -820,6 +830,32 @@ class BattleCompareScreen extends StatelessWidget {
           children: [
             if (who != null) Positioned.fill(child: AppImage(who.image, fit: BoxFit.contain)),
             if (icon != null) Positioned(left: -4, bottom: -4, child: icon),
+          ],
+        ),
+      );
+      // 「약 100」 처럼 길어도 턴마다 막대 길이가 같게 폭을 묶는다
+      final pic = SizedBox(
+        width: 62,
+        child: Column(
+          children: [
+            thumb,
+            if (h != null) ...[
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    typeIcon(h.move.type, size: 14),
+                    const SizedBox(width: 3),
+                    Text(
+                      powerLabel(h.move),
+                      style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w600, color: Gp.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       );
@@ -843,6 +879,18 @@ class BattleCompareScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // 이 턴에 깎은 HP
+                    if (h != null)
+                      SizedBox(
+                        width: 34,
+                        child: Text(
+                          '-${h.damage[k].round()}',
+                          maxLines: 1,
+                          textAlign: TextAlign.right,
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(fontSize: Gp.t12, height: 1.2, fontWeight: FontWeight.w600, color: Gp.ink),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -852,7 +900,7 @@ class BattleCompareScreen extends StatelessWidget {
       return Row(children: i == 0 ? [pic, const SizedBox(width: 8), bars] : [bars, const SizedBox(width: 8), pic]);
     }
 
-    return _row(
+    final row = _row(
       side(0),
       Text(
         trf('{n}턴', {'n': '${t + 1}'}),
@@ -861,6 +909,20 @@ class BattleCompareScreen extends StatelessWidget {
       ),
       side(1),
     );
+    final hits = [
+      for (var i = 0; i < 2; i++)
+        if (t < arenas[i].length)
+          ?arenaHit(
+            arenas[i][t],
+            ArenaSide.ours,
+            foes: foeCards,
+            team: teams[i],
+            lead: i == 0 ? 'A' : 'B',
+            color: cmpColor(i),
+          ),
+    ];
+    if (hits.isEmpty) return row;
+    return InkWell(key: ValueKey('battle-compare-turn-$t'), onTap: () => showHitWhy(context, hits), child: row);
   }
 
   Widget _row(Widget a, Widget mid, Widget b) => Container(

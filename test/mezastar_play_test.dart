@@ -611,6 +611,15 @@ void main() {
       await _settle(tester);
       expect(find.byType(BattleCompareScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-compare-team-1')), findsOneWidget);
+      // 턴 줄 → A · B 피해 풀이
+      await tester.ensureVisible(find.byKey(const ValueKey('battle-compare-turn-0')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-compare-turn-0')));
+      await _settle(tester);
+      expect(find.byKey(const Key('battle-hit-why')), findsOneWidget);
+      expect(find.text('위력'), findsNWidgets(2));
+      await tester.tapAt(const Offset(10, 10)); // 시트 닫기
+      await _settle(tester);
       await tester.pageBack();
       await _settle(tester);
 
@@ -662,6 +671,16 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-001')));
       await _settle(tester);
       expect((store.mzBattle['my']! as List).first, 'mz-intl:1-1-001');
+
+      // 기술 · 위력 → 피해 풀이
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-move-0')), 200, scrollable: _mainList());
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-move-0')));
+      await _settle(tester);
+      expect(find.byKey(const Key('battle-hit-why')), findsOneWidget);
+      expect(find.textContaining('20 × '), findsWidgets);
+      await tester.tapAt(const Offset(10, 10)); // 시트 닫기
+      await _settle(tester);
 
       // 나온 룰렛 → 남은 턴 다시 짜기 · 지우기
       final roulette = find.byWidgetPredicate(
@@ -858,6 +877,41 @@ void main() {
       expect(plansClose(plan(left: 0, win: 3), plan(left: 0.04)), isTrue);
       expect(plansClose(plan(left: 0, win: 3), plan(left: 0.2)), isFalse);
       expect(plansClose(plan(left: 0, win: 2), plan(left: 0, win: 3)), isFalse);
+    });
+
+    test('기술 위력: 표에 없는 기술은 본편 위력으로 (다이맥스 · Z기술은 100)', () {
+      TagMove m(String name, {num? ar}) => TagMove.fromJson({'name': name, 'type': 'Fire', 'ar': ?ar})!;
+      expect(m('Flame Charge').ar, 50);
+      expect(m('Outrage', ar: 120).ar, 120);
+      expect(m('Max Quake').ar, 100);
+    });
+
+    test('피해 풀이: 남긴 숫자로 다시 계산하면 깎인 HP 와 같다 (우리 · 상대)', () {
+      final foes = [
+        _f('a', ['Grass'], hp: 150, grade: 5),
+        _f('b', ['Water'], hp: 400, grade: 4),
+      ];
+      final team = [
+        for (var i = 0; i < 3; i++) _f('t$i', ['Fire'], move: 'Fire', hp: 200),
+      ];
+      final p = simulate(team, MzSetup(foes: foes), [0, 1, 0], const {});
+      var checked = 0;
+      for (final t in p.turns) {
+        for (final h in [?t.ours, ?t.theirs]) {
+          for (final (i, s) in h.strikes.indexed) {
+            if (s == null) {
+              expect(h.damage[i], 0);
+              continue;
+            }
+            final raw =
+                mzDamageScale * (s.off + s.roulette) / s.defStat * s.type * s.stab * (s.ar / 100) * s.boost * h.scale;
+            expect(h.damage[i], closeTo(h.left[i] <= 0 ? h.damage[i] : raw, 1e-6));
+            expect(raw, greaterThanOrEqualTo(h.damage[i] - 1e-6));
+            checked++;
+          }
+        }
+      }
+      expect(checked, greaterThan(4));
     });
 
     test('순위: 같은 턴에 이기면 룰렛이 작게 나와도 이기는 팀이 먼저', () {

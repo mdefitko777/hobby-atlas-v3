@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 
 import 'catalog.dart';
 import 'gunpula.dart' show gunpulaUserAgent;
+import 'mz_move_power.dart';
 import '../json_util.dart';
 import '../l10n/l10n.dart';
 
@@ -227,6 +228,7 @@ class TagMove {
     this.nameZh = '',
     this.category = '',
     this.ar = 100,
+    this.arGuess = false,
     this.gimmick = false,
   });
 
@@ -241,8 +243,11 @@ class TagMove {
   /// Physical · Special · '' (모름)
   final String category;
 
-  /// 기술의 공격 룰렛 배율 % (100 = 보통, 커뮤니티 Moves AR 표). 없으면 100
+  /// 기술 위력 (커뮤니티 표 Moves AR = 본편 게임 위력). 표에 없으면 [mzMovePower], 거기도 없으면(다이맥스 · Z기술) 100
   final double ar;
+
+  /// 위력 자료가 없어 100 으로 본 기술인가
+  final bool arGuess;
 
   /// 다이맥스 · Z기술 · 메가 같은 한 판 한 번 기술 (move2)
   final bool gimmick;
@@ -261,7 +266,8 @@ class TagMove {
       nameZh: jStr(m['zh']),
       type: jStr(m['type']),
       category: jStr(m['category']),
-      ar: ar is num && ar > 0 ? ar.toDouble() : 100,
+      ar: ar is num && ar > 0 ? ar.toDouble() : mzMovePower[name] ?? 100,
+      arGuess: !(ar is num && ar > 0) && !mzMovePower.containsKey(name),
       gimmick: gimmick,
     );
   }
@@ -299,10 +305,7 @@ class TagBattle {
     final st = jMap(t['stats']);
     if (st.isEmpty) return null;
     final gimmick = jStr(t['gimmick']);
-    final moves = [
-      ?TagMove.fromJson(t['move']),
-      ?TagMove.fromJson(t['move2'], gimmick: gimmick.isNotEmpty),
-    ];
+    final moves = [?TagMove.fromJson(t['move']), ?TagMove.fromJson(t['move2'], gimmick: gimmick.isNotEmpty)];
     if (moves.isEmpty) return null;
     return TagBattle(
       hp: jInt(st['hp']),

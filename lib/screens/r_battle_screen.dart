@@ -47,6 +47,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_arena.dart';
 import 'r_battle_parts.dart';
+import 'r_battle_why.dart';
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_play_log_screen.dart' show PlayEditScreen;
@@ -461,7 +462,13 @@ class _BattleScreenState extends State<BattleScreen> {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [_tabs(data, plan), const SizedBox(height: 16), ?_rouletteBar(plan, big: true)],
+                children: [
+                  _tabs(data, plan),
+                  const SizedBox(height: 12),
+                  _moveBar(data, plan),
+                  const SizedBox(height: 12),
+                  ?_rouletteBar(data, plan, big: true),
+                ],
               ),
             ),
           ),
@@ -1273,7 +1280,9 @@ class _BattleScreenState extends State<BattleScreen> {
       const SizedBox(height: 10),
       TurnDots(count: plan.turns.length, at: _turnOf(plan)),
       const SizedBox(height: 12),
-      ?_rouletteBar(plan),
+      _moveBar(data, plan),
+      const SizedBox(height: 8),
+      ?_rouletteBar(data, plan),
     ];
   }
 
@@ -1304,8 +1313,34 @@ class _BattleScreenState extends State<BattleScreen> {
     onCard: (c, foe) => _openCard(context, data, c, foe: foe),
   );
 
+  /// 이 턴에 쓰는 기술 · 위력 (우리 · 같이 하는 사람 · 상대) — 누르면 피해 풀이
+  Widget _moveBar(MzData data, MzPlan plan) {
+    final team = [for (final f in plan.team) data.byTag[f.id]!], mates = _mateCards(data), foes = _slotCards();
+    final t = arenaTurns(plan, foes.length, mates: mates.length)[_turnOf(plan)];
+    return MoveBar(
+      hits: [
+        for (final (who, hit, color) in [
+          (ArenaSide.ours, t.turn.ours, Gp.sideUs),
+          (ArenaSide.mate, t.turn.mate, Gp.star),
+          (ArenaSide.theirs, t.turn.theirs, Gp.sideFoe),
+        ])
+          if (hit != null)
+            if (arenaHit(
+                  t,
+                  who,
+                  foes: foes,
+                  team: team,
+                  mates: mates,
+                  onRecord: (foe, before, after) => _record(data, foe, before, after),
+                )
+                case final v?)
+              (card: v.card, hit: hit, color: color, onTap: () => showHitWhy(context, [v])),
+      ],
+    );
+  }
+
   /// 이 턴의 룰렛 (우리가 못 치는 턴이면 없음)
-  Widget? _rouletteBar(MzPlan plan, {bool big = false}) {
+  Widget? _rouletteBar(MzData data, MzPlan plan, {bool big = false}) {
     final t = plan.turns[_turnOf(plan)];
     final h = t.ours ?? t.mate;
     if (h == null) return null;
@@ -1322,6 +1357,7 @@ class _BattleScreenState extends State<BattleScreen> {
       values: {for (final (f, _) in hitters) ...f.wheelValues, if (dyna) ...mzDynaWheel}.toList()..sort(),
       picked: _roulette[t.turn - 1],
       support: supportLabel(h.chance),
+      supportImage: supportPick(data, _foeFighters(), _supportId).card?.image ?? '',
       chance: h.chance,
       onPick: (v) => _setRoulette(t.turn - 1, v),
       big: big,
@@ -1363,11 +1399,12 @@ class _BattleScreenState extends State<BattleScreen> {
     HelpItem(Icons.swap_vert, tr('가운데 꺾은줄: 파랑 = 우리가 먼저, 빨강 = 상대가 먼저')),
     HelpItem(Icons.format_list_numbered, tr('순위: 빨리 이기는 팀 → 룰렛이 작게 나와도 이기는 팀 → HP 가 많이 남는 팀')),
     HelpItem(Icons.casino_outlined, tr('판 중에 나온 룰렛 칸을 누르면 그 턴까지는 그대로 두고 남은 턴을 다시 짜요')),
+    HelpItem(Icons.calculate_outlined, tr('깎인 숫자나 기술을 누르면 위력 · 공격 · 방어 · 타입으로 왜 이만큼인지 보여요')),
     HelpItem(Icons.track_changes, tr('상대 HP 막대를 누르고 실제로 깎인 만큼 적으면 계산이 맞춰져요')),
     HelpItem(Icons.check_box_outlined, tr('네모 두 개를 고르면 A · B 비교')),
     HelpItem(Icons.bookmark_border, tr('추천 옆 리본을 켜면 구매함에 있는 태그만으로 짜요')),
     HelpItem(Icons.auto_awesome_outlined, tr('메가진화 · 다이맥스 · Z기술은 한 판에 한 번')),
-    HelpItem(Icons.info_outline, tr('피해 계산은 비공식 추정이에요')),
+    HelpItem(Icons.info_outline, tr('피해 계산은 비공식 추정이에요 — 기술 위력은 기계에 안 나와서 본편 게임 값을 써요')),
   ];
 }
 
@@ -1388,6 +1425,23 @@ List<String> planReasons(MzPlan p, List<MzFighter> foes, {int missing = 0}) {
   ];
 }
 
+/// 서포트: 잘 맞는 순 · 그중 1위(상대가 있을 때) · 지금 쓰는 것 (고른 것 → 1위 → 첫 번째)
+({List<TagCard> ranked, TagCard? best, TagCard? card}) supportPick(MzData data, List<MzFighter> foes, String? picked) {
+  final supports = data.supports;
+  final byId = {for (final s in supports) s.id: s};
+  final ranked = [
+    for (final (s, _) in rankSupports([
+      for (final s in supports)
+        if (s.types.isNotEmpty) MzSupport(id: s.id, type: s.types.first),
+    ], foes))
+      ?byId[s.id],
+    for (final s in supports)
+      if (s.types.isEmpty) s,
+  ];
+  final best = foes.isEmpty ? null : ranked.firstOrNull;
+  return (ranked: ranked, best: best, card: byId[picked] ?? best ?? supports.firstOrNull);
+}
+
 /// RB-0 한 줄: 트레이너 ID (누르면 크게) · 서포트 티켓 그림(누르면 크게) + 이름 + ▾(바꾸기)
 class _TopRow extends StatelessWidget {
   const _TopRow({
@@ -1405,19 +1459,7 @@ class _TopRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final supports = data.supports;
-    final byId = {for (final s in supports) s.id: s};
-    final ranked = [
-      for (final (s, _) in rankSupports([
-        for (final s in supports)
-          if (s.types.isNotEmpty) MzSupport(id: s.id, type: s.types.first),
-      ], foes))
-        ?byId[s.id],
-      for (final s in supports)
-        if (s.types.isEmpty) s,
-    ];
-    final best = foes.isEmpty ? null : ranked.firstOrNull;
-    final card = byId[supportId] ?? best ?? supports.firstOrNull;
+    final (:ranked, :best, :card) = supportPick(data, foes, supportId);
     return ListenableBuilder(
       listenable: MzQrStore.instance,
       builder: (context, _) {
