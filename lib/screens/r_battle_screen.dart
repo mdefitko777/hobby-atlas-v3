@@ -12,10 +12,10 @@
 // │ RB-1  │ UnderlineTab ×3 · ★ 아이콘          │ 판 종류 3 대 3 · 보스 · 둘이서 / ★ 켜면 높은 등급 상대만 (그 칸 금색 테두리) │ P04 │
 // │ RB-2  │ _FoeSlots (TagTile) · 머리 아이콘    │ 상대 그림 칸 · 숫자 = 상대가 치는 순서 · 📷 화면 찍어 채우기 │ P06 · P07 │
 // │ RB-3  │ TileRow · TagTile                   │ 둘이서: 같이 하는 사람 3장 (같이 쓰는 도감 · 전체에서) │ P06 │
-// │ RB-4  │ RankRow ×5 · 머리 아이콘           │ 추천: 빨리 이기는 순 → 피해 순 · 🏳 이긴 턴 · 막대(룰렛 최소~최대) · 리본(내 태그만) · 설정 · 필터 │ P01 · P04 │
+// │ RB-4  │ RankRow ×5 · 머리 아이콘           │ 추천: 빨리 이기는 순 → 피해 순 · 🏳 이긴 턴 · 막대(룰렛 최소~최대) · 리본(내 태그만, 3장부터 처음에 켜짐) · 설정(없는 태그 등급) · 필터 │ P01 · P04 │
 // │ RB-5  │ _MyRow                             │ 내 3장: 1–2장만 고르면 빈 칸을 채워 준다(흐림 + 점선) · 1위와 차이 · 파란 금 = 1위 │ P06 │
 // │ RB-6  │ FilledButton 「A · B」             │ A · B 두 줄 비교 → BattleCompareScreen │ P07 │
-// │ RB-7  │ _UpgradeRow                        │ 한 장만 더: 🏳 3 → 2 · 피해 +n% · ♡ 좋아요 │ P07 │
+// │ RB-7  │ _UpgradeRow                        │ 한 장만 더 (비슷하면 낮은 등급부터): 🏳 3 → 2 · 피해 +n% · ♡ 좋아요 │ P07 │
 // │ RB-8  │ BattleTeamCards (고른 줄을 펼침)    │ 3장 크게: 타입 · 배율 · 끝난 뒤 HP · 치는 턴 · 가진 장 수 ±, 누르면 도감 상세 │ P06 · P10 │
 // │ RB-9  │ TurnTabs · ArenaPager · RouletteBar │ 턴: 기계 화면 같은 대전 (r_battle_arena) / 머리: 룰렛 지우기 · 왜? │ P01 · P10 │
 // │ RB-20 │ PinBar · _openRanks                │ 내려 읽는 동안 맨 위: 상대 · 고른 조합 → 눌러서 고르기 시트 │ P04 · P07 │
@@ -109,8 +109,15 @@ class _BattleScreenState extends State<BattleScreen> {
   final List<TagCard?> _mate = [null, null, null];
   final List<TagCard?> _my = [null, null, null];
   MzFirst _first = MzFirst.speed;
-  bool _onlyMine = false;
+
+  /// 내 태그만 — 고른 적이 없으면(null) 가진 태그가 3장 이상일 때 켠다 (처음 열 때 [_mineDefault] 로 정한다)
+  bool? _mineSet;
+  bool _mineDefault = false;
+  bool get _onlyMine => _mineSet ?? _mineDefault;
   int _maxSame = 1;
+
+  /// 없는 태그는 이 등급까지만 추천 (0 = 전부). 가진 태그는 등급과 상관없이 나온다
+  int _maxStar = 0;
 
   /// 추천에 쓸 태그 거르기 (탄 · 세대 · 등급 · 타입) — 아직 안 나온 세대를 빼려고
   TagFilter _poolFilter = TagFilter();
@@ -236,7 +243,11 @@ class _BattleScreenState extends State<BattleScreen> {
       ]);
     _normOrder();
     _first = MzFirst.values.where((f) => f.name == m['first']).firstOrNull ?? MzFirst.speed;
-    _onlyMine = m['mine'] == true;
+    final mine = m['mine'];
+    _mineSet = mine is bool ? mine : null;
+    _mineDefault = data.mine(Marks.read(context).store.tagOwned).length >= 3;
+    final star = m['star'];
+    _maxStar = star is int && star >= 3 && star <= 5 ? star : 0;
     final same = m['same'];
     _maxSame = (same is int ? same : 1).clamp(1, 3);
     _poolFilter = TagFilter.fromJson(m['pool']);
@@ -273,7 +284,8 @@ class _BattleScreenState extends State<BattleScreen> {
     if (_goal != MzGoal.all) 'goal': _goal.name,
     if (_order.isNotEmpty) 'order': [..._order],
     if (_first != MzFirst.speed) 'first': _first.name,
-    if (_onlyMine) 'mine': true,
+    'mine': ?_mineSet,
+    if (_maxStar > 0) 'star': _maxStar,
     if (_maxSame != 1) 'same': _maxSame,
     if (_poolFilter.count > 0) 'pool': _poolFilter.toJson(),
     'support': ?_supportId,
@@ -636,7 +648,14 @@ class _BattleScreenState extends State<BattleScreen> {
 
   /// 고를 수 있는 태그 — 내 태그만이면 구매함, 아니면 한국 도감 · 필터
   List<TagCard> _pool(MzData data, Set<String> owned, CollectStatus Function(String) status, {bool? onlyMine}) {
-    final base = (onlyMine ?? _onlyMine) ? data.mine(owned) : _krCards(data);
+    final mine = data.mine(owned);
+    final has = {for (final c in mine) c.tagId};
+    final base = (onlyMine ?? _onlyMine)
+        ? mine
+        : [
+            for (final c in _krCards(data))
+              if (_maxStar == 0 || has.contains(c.tagId) || (c.grade ?? 6) <= _maxStar) c,
+          ];
     return [
       for (final c in base)
         if (_poolFilter.hit(c, status(c.id))) c,
@@ -1069,6 +1088,17 @@ class _BattleScreenState extends State<BattleScreen> {
                 setSheet(() {});
               },
             ),
+            _label(tr('없는 태그는 이 등급까지')),
+            SquareSegments<int>(
+              key: const Key('battle-max-star'),
+              values: const [0, 5, 4, 3],
+              current: _maxStar,
+              child: (n) => Text(n == 0 ? tr('전부') : '★$n'),
+              onPick: (n) {
+                _change(data, () => _maxStar = n); // STATE: 없는 태그 등급 (가진 태그는 그대로)
+                setSheet(() {});
+              },
+            ),
             _label(tr('같은 포켓몬 최대')),
             SquareSegments<int>(
               key: const Key('battle-max-same'),
@@ -1165,12 +1195,13 @@ class _BattleScreenState extends State<BattleScreen> {
             tip: tr('내 태그만'),
             icon: _onlyMine ? Icons.bookmark : Icons.bookmark_border,
             color: _onlyMine ? Gp.own : Gp.muted,
-            onTap: () => _change(data, () => _onlyMine = !_onlyMine), // STATE: 내 태그만
+            onTap: () => _change(data, () => _mineSet = !_onlyMine), // STATE: 내 태그만
           ),
           _HeadIcon(
             key: const Key('battle-settings'),
             tip: tr('설정'),
             icon: Icons.settings_outlined,
+            color: _maxStar > 0 ? Gp.accent : null,
             onTap: () => _openSettings(data),
           ),
           FilterButton(
@@ -1192,7 +1223,10 @@ class _BattleScreenState extends State<BattleScreen> {
       ),
     );
     if (_pool(data, owned, status).isEmpty) {
-      return [header, EmptyView(message: _onlyMine ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('맞는 태그 없음'))];
+      return [
+        header,
+        EmptyView(message: _onlyMine && data.mine(owned).isEmpty ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('맞는 태그 없음')),
+      ];
     }
     if (_foeFighters().isEmpty) return [header];
     final plans = _plans;
@@ -1467,6 +1501,7 @@ class _BattleScreenState extends State<BattleScreen> {
 
   List<HelpItem> _help() => [
     HelpItem(Icons.flag_outlined, tr('3 대 3 은 가장 높은 등급 상대가 쓰러지면 끝나요 — 빨리 이기는 조합이 위')),
+    HelpItem(Icons.favorite, tr('♥ 숫자 = 못 이길 때 그 상대에게 남는 HP')),
     HelpItem(Icons.star_border, tr('★ 를 켜면 등급이 가장 높은 상대만 노려요')),
     HelpItem(Icons.bar_chart, tr('막대: 진한 칸 = 룰렛이 가장 작게 나올 때, 옅은 칸 = 가장 크게 나올 때')),
     HelpItem(Icons.bedtime, tr('숫자 = 치는 턴, 달 = 한 번도 안 치는 태그 — 안 치는 태그만 다른 조합은 피해가 같아서 하나로 묶어요')),

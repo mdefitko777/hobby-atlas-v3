@@ -110,29 +110,40 @@ class DamageBar extends StatelessWidget {
   }
 }
 
-/// 🏳 이긴 턴 · 못 이기면 ✕ 쓰러뜨린 수 — 글자 없이 (2026-12-12 주인)
+/// 🏳 이긴 턴 · 못 이기면 ✕ 쓰러뜨린 수 + ♥ 끝내야 할 상대에게 남은 HP — 글자 없이 (2026-12-12 주인)
 class WinTag extends StatelessWidget {
   const WinTag(this.plan, {super.key});
   final MzPlan plan;
 
   @override
   Widget build(BuildContext context) {
-    final s = winLabel(plan);
-    if (s == null) return const SizedBox.shrink();
     final win = plan.winTurn > 0;
+    final left = win ? 0 : plan.topHp.ceil();
+    final down = winLabel(plan);
+    final s = [
+      ?down,
+      if (left > 0) trf('남은 HP {n}', {'n': '$left'}),
+    ].join(' · ');
+    if (s.isEmpty) return const SizedBox.shrink();
     final c = win ? Gp.danger : Gp.muted;
+    final style = TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: c);
     return Semantics(
       label: s,
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(win ? Icons.flag_outlined : Icons.close, size: Gp.iS, color: c),
-          const SizedBox(width: 2),
-          Text(
-            '${win ? plan.winTurn : plan.foesDown}',
-            style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: c),
-          ),
+          if (down != null) ...[
+            Icon(win ? Icons.flag_outlined : Icons.close, size: Gp.iS, color: c),
+            const SizedBox(width: 2),
+            Text('${win ? plan.winTurn : plan.foesDown}', style: style),
+          ],
+          if (left > 0) ...[
+            if (down != null) const SizedBox(width: 6),
+            Icon(Icons.favorite, size: Gp.iS, color: c),
+            const SizedBox(width: 2),
+            Text('$left', style: style),
+          ],
         ],
       ),
     );
