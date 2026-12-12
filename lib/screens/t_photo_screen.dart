@@ -442,7 +442,7 @@ class _PhotoViewScreenState extends State<PhotoViewScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           AspectRatio(
             aspectRatio: 1,

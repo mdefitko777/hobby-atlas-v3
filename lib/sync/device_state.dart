@@ -84,6 +84,7 @@ const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.set('guide_manual_lit', intItems: true),
   DeviceSection.set('tag_owned'),
   DeviceSection.set('tag_liked'),
+  DeviceSection.map('tag_counts'),
   DeviceSection.set('special_friends'),
   DeviceSection.value('my_channels', empty: defaultMyChannels),
   DeviceSection.value('lego_scope', empty: 'recent'),

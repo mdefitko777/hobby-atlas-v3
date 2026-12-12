@@ -446,7 +446,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     };
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 32),
+      padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
       itemCount: rows.length,
       findChildIndexCallback: (key) => at[key],
       itemBuilder: (context, i) {

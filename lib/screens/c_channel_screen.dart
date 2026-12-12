@@ -227,7 +227,7 @@ class _ChannelManagerScreenState extends State<ChannelManagerScreen> {
           // 창 너비에 맞춰 3~6열
           final cols = (box.maxWidth / 120).floor().clamp(3, 6);
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom),
             children: [
               _GroupTitle(title: tr('내 채널'), hint: tr('길게 눌러 순서 변경')),
               if (_mine.isEmpty)

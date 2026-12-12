@@ -16,6 +16,8 @@
 // │ R-5d │ 칸 위 MarkOverlay (리본 · ♡)        │ 바로 구매함 · 좋아요 → 토스트(되돌리기)   │ P03 · P07     │
 // │ R-6  │ 바텀 시트 showTagSheet (칸 · 줄)    │ 태그 상세: 큰 그림 · 이름 · 번호 · 탄 · 등급 │ P07 · P10   │
 // │ R-6a │ 시트의 TogglePill 2개 (♡ · 리본)     │ 좋아요 · 구매함 (상품 상세와 같은 버튼)   │ P03 · P07     │
+// │ R-6d │ TagCountStepper (− n장 +)          │ 가진 장 수: 0 = 없음 → + 로 구매함, 2장 이상은 배틀 추천에서 그만큼 중복 사용 │ P07 · P01 │
+// │ R-6e │ TagStats (여섯 능력치 막대)          │ 메자스타 태그의 배틀 능력치              │ P01           │
 // │ R-6b │ 시트 그림 누르기 → openImageViewer  │ 공식 그림 크게 (앞 · 뒤 넘기기, 확대)     │ P02 · P08     │
 // │ R-13 │ MzToolRow (r_mezastar_tools)        │ 메자스타 도구: 배틀 추천 · 한 판 기록 · 통계 · QR │ P07 │
 // │ R-6c │ 시트 ↗ 공식 페이지 (앱 밖 브라우저)  │ 프렌다 픽 목록 · 태그스타 팝업            │ P09           │
@@ -45,6 +47,7 @@ import '../data/user_store.dart' show UserStore;
 import '../detail_pane.dart';
 import '../l10n/l10n.dart';
 import '../level.dart';
+import '../logic/mezastar_play.dart' show mzTagOf;
 import '../marks.dart';
 import '../models.dart' show CollectStatus;
 import '../sync/account.dart' show AccountScope;
@@ -92,12 +95,139 @@ void toggleTagLike(BuildContext context, TagCard c) {
 void toggleTagOwn(BuildContext context, TagCard c) {
   final store = Marks.read(context).store;
   final before = store.tagStatus(c.id);
+  final count = store.tagCount(c.id);
   store.setTagMark(c.id, owned: before != CollectStatus.owned); // STATE: 구매함 → 칸 리본 · 수집 수
   showToast(
     context,
     before == CollectStatus.owned ? tr('구매함에서 뺐어요') : trf('「{name}」 구매함에 넣었어요', {'name': c.name}),
-    onUndo: () => store.setTagStatus(c.id, before),
+    onUndo: () => count > 0 ? store.setTagCount(c.id, count) : store.setTagStatus(c.id, before),
   );
+}
+
+/// R-6d 가진 장 수 — [−] n장 [+]. 0장이면 「없음」(빨강)이고 + 를 누르면 구매함에 들어간다.
+/// [allPrints] = 다른 지역 인쇄까지 더한 수 (배틀 추천: 같은 태그로 친다). − 는 이 인쇄 먼저, 없으면 다른 인쇄에서 뺀다
+class TagCountStepper extends StatelessWidget {
+  const TagCountStepper(this.card, {super.key, this.allPrints = false, this.height = 32});
+  final TagCard card;
+  final bool allPrints;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = Marks.of(context).store;
+    final n = allPrints ? store.tagCountAll(card.tagId) : store.tagCount(card.id);
+    void add(int d) {
+      var id = card.id;
+      if (d < 0 && store.tagCount(id) == 0) {
+        id = store.tagOwned.firstWhere((x) => mzTagOf(x) == card.tagId, orElse: () => id);
+      }
+      final before = store.tagStatus(id), count = store.tagCount(id);
+      store.setTagCount(id, count + d); // STATE: 가진 장 수
+      // 처음 넣을 때 · 다 뺄 때만 토스트 (장 수만 바꿀 때는 숫자가 바로 보인다)
+      if (count + d > 0 && count > 0) return;
+      showToast(
+        context,
+        d > 0 ? trf('「{name}」 구매함에 넣었어요', {'name': card.name}) : tr('구매함에서 뺐어요'),
+        onUndo: () => count > 0 ? store.setTagCount(id, count) : store.setTagStatus(id, before),
+      );
+    }
+
+    Widget button(String key, IconData icon, String tip, VoidCallback? onTap) => Expanded(
+      child: Tooltip(
+        message: tip,
+        child: InkWell(
+          key: ValueKey('$key-${card.tagId}'),
+          onTap: onTap,
+          child: SizedBox(
+            height: height,
+            child: Icon(icon, size: Gp.iS, color: onTap == null ? Gp.faint : Gp.ink),
+          ),
+        ),
+      ),
+    );
+    return Material(
+      color: Gp.panel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Gp.rSmall),
+        side: BorderSide(color: Gp.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          button('tag-count-minus', Icons.remove, tr('한 장 빼기'), n > 0 ? () => add(-1) : null),
+          Text(
+            key: ValueKey('tag-count-${card.tagId}'),
+            n > 0 ? trf('{n}장', {'n': '$n'}) : tr('없음'),
+            style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: n > 0 ? Gp.own : Gp.danger),
+          ),
+          button('tag-count-plus', Icons.add, tr('한 장 더하기'), n < 99 ? () => add(1) : null),
+        ],
+      ),
+    );
+  }
+}
+
+/// R-6e 여섯 능력치 막대 (두 칸 × 세 줄)
+class TagStats extends StatelessWidget {
+  const TagStats(this.battle, {super.key});
+  final TagBattle battle;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = battle;
+    Widget cell(String label, int v, Color c) => Row(
+      children: [
+        SizedBox(
+          width: 44,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+          ),
+        ),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: (v / 230).clamp(0.0, 1.0), // 가장 큰 공격이 226
+              minHeight: 6,
+              color: c,
+              backgroundColor: Gp.soft,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 30,
+          child: Text(
+            '$v',
+            textAlign: TextAlign.right,
+            style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: Gp.ink),
+          ),
+        ),
+      ],
+    );
+    final rows = [
+      (cell('HP', b.hp, Gp.own), cell(tr('스피드'), b.spe, Gp.star)),
+      (cell(tr('공격'), b.atk, Gp.danger), cell(tr('방어'), b.def, Gp.accent)),
+      (cell(tr('특공'), b.spa, Gp.danger), cell(tr('특방'), b.spd, Gp.accent)),
+    ];
+    return Column(
+      children: [
+        for (final (l, r) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              children: [
+                Expanded(child: l),
+                const SizedBox(width: 14),
+                Expanded(child: r),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 // ── R-1 입구 카드 ─────────────────────────────────────────────────────────────────
@@ -868,18 +998,25 @@ class TagCell extends StatelessWidget {
 
 /// 태그 상세 — 큰 그림 · 이름 · 번호 · 탄 · 등급 + ♡ 좋아요 · 구매함 (상품 상세와 같은 버튼).
 /// [onOpenBook] = 검색 · 컬렉션에서 열었을 때 "도감에서 보기"
-Future<void> showTagSheet(BuildContext context, TagCard card, {TagBook? book, VoidCallback? onOpenBook}) =>
-    showGpSheet<void>(
-      context,
-      tall: true,
-      builder: (_) => _TagSheet(card: card, book: book, onOpenBook: onOpenBook),
-    );
+/// [extra] = 배틀 추천이 아래에 붙이는 것 (기술 · 상대마다 피해)
+Future<void> showTagSheet(
+  BuildContext context,
+  TagCard card, {
+  TagBook? book,
+  VoidCallback? onOpenBook,
+  List<Widget> extra = const [],
+}) => showGpSheet<void>(
+  context,
+  tall: true,
+  builder: (_) => _TagSheet(card: card, book: book, onOpenBook: onOpenBook, extra: extra),
+);
 
 class _TagSheet extends StatelessWidget {
-  const _TagSheet({required this.card, this.book, this.onOpenBook});
+  const _TagSheet({required this.card, this.book, this.onOpenBook, this.extra = const []});
   final TagCard card;
   final TagBook? book;
   final VoidCallback? onOpenBook;
+  final List<Widget> extra;
 
   @override
   Widget build(BuildContext context) {
@@ -887,7 +1024,7 @@ class _TagSheet extends StatelessWidget {
     final tier = tagTier(status);
     final sets = [for (final id in card.setIds) book?.set(id)?.name ?? id.substring(id.indexOf(':') + 1)];
     final where = card.game == TagGame.mezastar ? '${card.game.label} ${card.region}' : card.game.label;
-    return SafeArea(
+    return SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
         child: Column(
@@ -976,6 +1113,7 @@ class _TagSheet extends StatelessWidget {
               joinDot([...sets, ...card.variant.split(' · ').where(_readable)]),
               style: TextStyle(fontSize: Gp.t12, color: Gp.faint),
             ),
+            if (card.battle case final b?) ...[const SizedBox(height: 10), TagStats(b)],
             const SizedBox(height: 14),
             Row(
               children: [
@@ -1002,6 +1140,11 @@ class _TagSheet extends StatelessWidget {
                 ),
               ],
             ),
+            if (card.game == TagGame.mezastar && status == CollectStatus.owned) ...[
+              const SizedBox(height: 8),
+              TagCountStepper(card, height: 40),
+            ],
+            ...extra,
             if (onOpenBook != null) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(

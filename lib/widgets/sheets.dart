@@ -12,7 +12,8 @@ const gpSheetHeight = 0.62;
 
 /// 아래 시트 열기 — 흰 바탕 · 손잡이는 테마(lib/theme.dart bottomSheetTheme).
 /// [heightFactor] = 화면의 그만큼 높이(필터 시트 [gpSheetHeight]), 없으면 내용 높이.
-/// [tall] = 내용이 길어 화면 절반을 넘을 수 있다 · [keyboard] = 글자 칸이 있어 키보드만큼 올린다
+/// 아래쪽 내비게이션 줄(태블릿 작업 표시줄 포함) 높이만큼은 여기서 늘 띄운다 — 시트마다 SafeArea 를 넣을 필요 없음
+/// (2026-12-12 주인: 계산 시트 아래 절반이 가려졌다). [tall] = 내용이 길어 화면 절반을 넘을 수 있다 · [keyboard] = 글자 칸이 있어 키보드만큼 올린다
 Future<T?> showGpSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -23,7 +24,10 @@ Future<T?> showGpSheet<T>(
   context: context,
   isScrollControlled: heightFactor != null || tall || keyboard,
   builder: (sheet) {
-    var child = builder(sheet);
+    Widget child = SafeArea(
+      top: false,
+      child: Builder(builder: builder), // 안쪽은 이미 띄운 화면 크기로 본다 (두 번 띄우지 않게)
+    );
     if (heightFactor != null) child = FractionallySizedBox(heightFactor: heightFactor, child: child);
     if (keyboard) {
       child = Padding(

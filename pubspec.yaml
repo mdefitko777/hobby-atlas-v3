@@ -70,6 +70,10 @@ dependencies:
   google_mlkit_translation: ^0.15.1
   # 패치(Shorebird 코드 푸시): 패치 번호 읽기 · 지금 확인 (lib/update/app_patch.dart) — 순수 다트, 네이티브 코드 없음
   shorebird_code_push: ^2.0.7
+  # 메자스타 한 판 기록의 「내 주변」 가게 (lib/data/my_place.dart)
+  geolocator: ^14.0.1
+  # 배틀 추천을 보는 동안 화면이 꺼지지 않게 (lib/data/keep_awake.dart)
+  wakelock_plus: ^1.8.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

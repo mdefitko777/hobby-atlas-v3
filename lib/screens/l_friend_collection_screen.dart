@@ -181,7 +181,7 @@ class _FriendCollectionScreenState extends State<FriendCollectionScreen> {
     String mark(Kit k) => m.owned(k) ? '나도 구매함' : (m.liked(k) ? '내 좋아요' : '');
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+      padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
       children: [
         const SizedBox(height: 4), // 꼬리표 뜻은 ? 에 (긴 안내 줄 대신)
         for (final k in kits)
@@ -230,7 +230,7 @@ class _FriendCollectionScreenState extends State<FriendCollectionScreen> {
       ],
     );
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom),
       children: [
         Row(
           children: [

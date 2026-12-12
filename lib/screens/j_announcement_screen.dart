@@ -661,7 +661,7 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final stage = announcementStages.indexOf(item.status).clamp(0, announcementStages.length - 1);
     return ListView(
-      padding: EdgeInsets.zero,
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       children: [
         if (item.image.isNotEmpty) AspectRatio(aspectRatio: 16 / 9, child: BlurFitImage(item.image)),
         Padding(

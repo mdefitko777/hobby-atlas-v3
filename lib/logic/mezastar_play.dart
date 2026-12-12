@@ -1,8 +1,9 @@
 // 메자스타 한 판 기록 · 통계 (순수 Dart). 저장은 UserStore local_state 'mz_plays' (계정 기기 기록으로 맞춤),
 // 화면은 lib/screens/r_play_log_screen.dart · r_play_stats_screen.dart.
 //
-// 한 판 = 시작 1번(시작 금액) + 포획 0번 이상(포획 금액 · 노린 포켓몬 · 나온 볼 · 잡았나 · 실제로 받은 태그).
-// 포획은 돈을 내면 태그가 꼭 하나 나온다 — 노린 포켓몬을 못 잡아도 다른 태그가 나온다 → '잡았나'와 '받은 태그'를 따로 적는다.
+// 한 판 = 시작 1번(시작 금액) + 볼 던지기. 순서는 게임 그대로 (공식 플레이 방법 · 2026-12-12 주인):
+//   볼이 정해진다 → 만난 상대 1~3마리가 잡힌다 → 잡은 것마다 돈을 내고 태그로 만들지 고른다 → 가끔 교환 찬스.
+// 잡은 비율은 산 것 · 안 산 것을 똑같이 한 번씩 센다 ([mzOutcomes]).
 library;
 
 import '../json_util.dart';
@@ -23,17 +24,62 @@ extension MzBallInfo on MzBall {
   };
 
   /// 공식 게임 아이콘 (PokeAPI sprites 의 도구 그림)
-  String get icon => 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${switch (this) {
-    MzBall.monster => 'poke-ball',
-    MzBall.great => 'great-ball',
-    MzBall.ultra => 'ultra-ball',
-    MzBall.master => 'master-ball',
-  }}.png';
+  String get icon =>
+      'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${switch (this) {
+        MzBall.monster => 'poke-ball',
+        MzBall.great => 'great-ball',
+        MzBall.ultra => 'ultra-ball',
+        MzBall.master => 'master-ball',
+      }}.png';
 }
 
 MzBall? _ball(Object? v) => MzBall.values.where((b) => b.name == v).firstOrNull;
 
-/// 포획 한 번
+/// 잡은 포켓몬 하나 — [bought] = 돈을 내고 태그로 만들었나
+class MzCatch {
+  const MzCatch({required this.tag, this.grade = 0, this.bought = false});
+
+  /// 인쇄 id (mz-intl:1-3-005@KR)
+  final String tag;
+  final int grade;
+  final bool bought;
+
+  Map<String, Object?> toJson() => {'tag': tag, if (grade > 0) 'grade': grade, if (bought) 'bought': true};
+
+  static MzCatch fromJson(Object? raw) {
+    final m = jMap(raw);
+    return MzCatch(tag: jStr(m['tag']), grade: jInt(m['grade']), bought: m['bought'] == true);
+  }
+}
+
+/// 교환 찬스 — 떴으면 적는다. [got] 이 비면 떴지만 바꾸지 않은 것
+class MzTrade {
+  const MzTrade({this.gave = '', this.gaveGrade = 0, this.got = '', this.gotGrade = 0});
+
+  /// 내준 태그 · 받은 태그 (인쇄 id) · 그 등급
+  final String gave, got;
+  final int gaveGrade, gotGrade;
+  bool get done => gave.isNotEmpty && got.isNotEmpty;
+
+  Map<String, Object?> toJson() => {
+    if (gave.isNotEmpty) 'gave': gave,
+    if (gaveGrade > 0) 'gave_grade': gaveGrade,
+    if (got.isNotEmpty) 'got': got,
+    if (gotGrade > 0) 'got_grade': gotGrade,
+  };
+
+  static MzTrade fromJson(Object? raw) {
+    final m = jMap(raw);
+    return MzTrade(
+      gave: jStr(m['gave']),
+      gaveGrade: jInt(m['gave_grade']),
+      got: jStr(m['got']),
+      gotGrade: jInt(m['got_grade']),
+    );
+  }
+}
+
+/// 볼 던지기 한 번
 class MzCapture {
   const MzCapture({
     required this.price,
@@ -43,30 +89,51 @@ class MzCapture {
     this.caught = false,
     this.got = '',
     this.gotGrade = 0,
+    this.catches,
+    this.trade,
   });
 
-  /// 낸 돈 (원)
+  /// 이 던지기로 낸 돈 모두 (원) — 산 마리 수 × 한 마리 금액
   final int price;
 
   /// 노린 포켓몬의 태그 id (mz-intl:1-3-005) — '' = 안 적음
   final String target;
   final int targetGrade;
   final MzBall? ball;
-  final bool caught;
 
-  /// 실제로 받은 태그 (인쇄 id mz-intl:1-3-005@KR) — '' = 안 적음
+  /// 옛 기록(2026-12-12 앞): 노린 것을 잡았나 · 받은 태그 하나. 새 기록은 [catches] 에서 만든다
+  final bool caught;
   final String got;
   final int gotGrade;
 
-  Map<String, Object?> toJson() => {
-    'price': price,
-    if (target.isNotEmpty) 'target': target,
-    if (targetGrade > 0) 'target_grade': targetGrade,
-    if (ball != null) 'ball': ball!.name,
-    'caught': caught,
-    if (got.isNotEmpty) 'got': got,
-    if (gotGrade > 0) 'got_grade': gotGrade,
+  /// 잡은 포켓몬 전부 (빈 목록 = 다 놓침). null = 옛 기록
+  final List<MzCatch>? catches;
+  final MzTrade? trade;
+
+  /// 노린 포켓몬을 잡았나
+  bool get hitTarget => switch (catches) {
+    null => caught,
+    final c => target.isNotEmpty && c.any((x) => mzTagOf(x.tag) == mzTagOf(target)),
   };
+
+  /// 산 마리 수
+  int get bought => catches?.where((c) => c.bought).length ?? (got.isNotEmpty ? 1 : 0);
+
+  Map<String, Object?> toJson() {
+    final first = catches?.where((c) => c.bought).firstOrNull;
+    final g = first?.tag ?? got, gg = first?.grade ?? gotGrade;
+    return {
+      'price': price,
+      if (target.isNotEmpty) 'target': target,
+      if (targetGrade > 0) 'target_grade': targetGrade,
+      if (ball != null) 'ball': ball!.name,
+      'caught': hitTarget,
+      if (g.isNotEmpty) 'got': g,
+      if (gg > 0) 'got_grade': gg,
+      if (catches != null) 'catches': [for (final c in catches!) c.toJson()],
+      if (trade != null) 'trade': trade!.toJson(),
+    };
+  }
 
   static MzCapture fromJson(Object? raw) {
     final m = jMap(raw);
@@ -78,6 +145,8 @@ class MzCapture {
       caught: m['caught'] == true,
       got: jStr(m['got']),
       gotGrade: jInt(m['got_grade']),
+      catches: m['catches'] is List ? [for (final c in jList(m['catches'])) MzCatch.fromJson(c)] : null,
+      trade: m['trade'] is Map ? MzTrade.fromJson(m['trade']) : null,
     );
   }
 }
@@ -99,7 +168,7 @@ class MzPlay {
   /// 한 날짜 · 시각 (기기 시각)
   final DateTime at;
 
-  /// 가게 이름 (직접 적음)
+  /// 가게 이름 — 공식 목록(lib/data/mz_stores.dart)에서 고르거나 직접 적음
   final String store;
   final int startPrice;
 
@@ -190,6 +259,27 @@ List<MzPlay> mzFilter(List<MzPlay> plays, {DateTime? from, DateTime? to, String?
       p,
 ];
 
+/// 볼을 던졌을 때 앞에 있던 포켓몬마다: 잡았나 (산 것 · 안 산 것 똑같이 한 번).
+/// 옛 기록은 노린 포켓몬 하나만 안다
+List<({String tag, int grade, bool caught})> mzOutcomes(MzPlay p, MzCapture c) {
+  final got = c.catches;
+  if (got == null) {
+    return [if (c.target.isNotEmpty) (tag: mzTagOf(c.target), grade: c.targetGrade, caught: c.caught)];
+  }
+  final left = [...got];
+  final out = <({String tag, int grade, bool caught})>[];
+  for (final (i, f) in p.foes.indexed) {
+    final k = left.indexWhere((x) => mzTagOf(x.tag) == mzTagOf(f));
+    if (k >= 0) left.removeAt(k);
+    out.add((tag: mzTagOf(f), grade: i < p.foeGrades.length ? p.foeGrades[i] : 0, caught: k >= 0));
+  }
+  // 상대를 안 적은 판 — 잡은 것만 안다
+  for (final x in left) {
+    out.add((tag: mzTagOf(x.tag), grade: x.grade, caught: true));
+  }
+  return out;
+}
+
 /// 합계 한 줄
 class MzTotals {
   const MzTotals({
@@ -197,21 +287,38 @@ class MzTotals {
     required this.startSpend,
     required this.captureSpend,
     required this.captures,
+    required this.tries,
     required this.caught,
+    required this.bought,
   });
-  final int games, startSpend, captureSpend, captures, caught;
+
+  /// [captures] = 볼 던진 수 · [tries] = 그때 앞에 있던 상대 수 · [caught] = 잡은 수(안 산 것도) · [bought] = 산 수
+  final int games, startSpend, captureSpend, captures, tries, caught, bought;
   int get spend => startSpend + captureSpend;
 
   static MzTotals of(Iterable<MzPlay> plays) {
-    var games = 0, start = 0, cap = 0, n = 0, ok = 0;
+    var games = 0, start = 0, cap = 0, n = 0, tries = 0, ok = 0, paid = 0;
     for (final p in plays) {
       games++;
       start += p.startPrice;
       cap += p.captureSpend;
       n += p.captures.length;
-      ok += p.captures.where((c) => c.caught).length;
+      for (final c in p.captures) {
+        final o = mzOutcomes(p, c);
+        tries += o.length;
+        ok += o.where((x) => x.caught).length;
+        paid += c.bought;
+      }
     }
-    return MzTotals(games: games, startSpend: start, captureSpend: cap, captures: n, caught: ok);
+    return MzTotals(
+      games: games,
+      startSpend: start,
+      captureSpend: cap,
+      captures: n,
+      tries: tries,
+      caught: ok,
+      bought: paid,
+    );
   }
 }
 
@@ -236,21 +343,50 @@ List<(String, MzTotals)> mzByStore(List<MzPlay> plays) {
   return out;
 }
 
-/// 볼마다: 나온 수 · 잡은 수
-Map<MzBall, ({int count, int caught})> mzBalls(List<MzPlay> plays) {
-  final out = {for (final b in MzBall.values) b: (count: 0, caught: 0)};
+/// 볼마다: 나온 수 · 그때 앞에 있던 상대 수 · 잡은 수
+Map<MzBall, ({int count, int tries, int caught})> mzBalls(List<MzPlay> plays) {
+  final out = {for (final b in MzBall.values) b: (count: 0, tries: 0, caught: 0)};
   for (final p in plays) {
     for (final c in p.captures) {
       final b = c.ball;
       if (b == null) continue;
-      final o = out[b]!;
-      out[b] = (count: o.count + 1, caught: o.caught + (c.caught ? 1 : 0));
+      final o = out[b]!, r = mzOutcomes(p, c);
+      out[b] = (count: o.count + 1, tries: o.tries + r.length, caught: o.caught + r.where((x) => x.caught).length);
     }
   }
   return out;
 }
 
-/// 등급 하나의 확률: 상대를 적은 판 중 그 등급이 나온 판 · 그 등급을 노린 포획 중 잡은 것
+/// 교환 찬스: 하나라도 잡은 던지기 [chances] 번 중 [seen] 번 떴고, 바꾼 것 [done] 번 (같은 등급 [same] · 더 높은 등급 [up])
+({int chances, int seen, int done, int same, int up}) mzTrades(List<MzPlay> plays) {
+  var chances = 0, seen = 0, done = 0, same = 0, up = 0;
+  for (final p in plays) {
+    for (final c in p.captures) {
+      if (c.catches == null || c.catches!.isEmpty) continue; // 옛 기록은 떴는지 모른다
+      chances++;
+      final t = c.trade;
+      if (t == null) continue;
+      seen++;
+      if (!t.done) continue;
+      done++;
+      if (t.gotGrade > t.gaveGrade) {
+        up++;
+      } else if (t.gotGrade == t.gaveGrade) {
+        same++;
+      }
+    }
+  }
+  return (chances: chances, seen: seen, done: done, same: same, up: up);
+}
+
+/// 바꾼 교환들 (새 판부터)
+List<MzTrade> mzTradeList(List<MzPlay> plays) => [
+  for (final p in [...plays]..sort((a, b) => b.at.compareTo(a.at)))
+    for (final c in p.captures)
+      if (c.trade case final t? when t.done) t,
+];
+
+/// 등급 하나의 확률: 상대를 적은 판 중 그 등급이 나온 판 · 볼을 던졌을 때 앞에 있던 그 등급 중 잡은 것
 class MzGradeRate {
   const MzGradeRate({
     required this.grade,
@@ -272,9 +408,11 @@ MzGradeRate mzGradeRate(List<MzPlay> plays, int grade) {
       if (p.foeGrades.contains(grade)) seen++;
     }
     for (final c in p.captures) {
-      if (c.targetGrade != grade) continue;
-      tries++;
-      if (c.caught) caught++;
+      for (final o in mzOutcomes(p, c)) {
+        if (o.grade != grade) continue;
+        tries++;
+        if (o.caught) caught++;
+      }
     }
   }
   return MzGradeRate(grade: grade, gamesSeen: seen, gamesWithFoes: withFoes, tries: tries, caught: caught);
@@ -294,11 +432,12 @@ List<MzTargetRow> mzByTarget(List<MzPlay> plays) {
       if (c.target.isEmpty) continue;
       final k = mzTagOf(c.target);
       final o = m[k] ?? (tries: 0, fails: 0, spend: 0);
-      m[k] = (tries: o.tries + 1, fails: o.fails + (c.caught ? 0 : 1), spend: o.spend + c.price);
+      m[k] = (tries: o.tries + 1, fails: o.fails + (c.hitTarget ? 0 : 1), spend: o.spend + c.price);
     }
   }
   final out = [
-    for (final e in m.entries) MzTargetRow(tag: e.key, tries: e.value.tries, fails: e.value.fails, spend: e.value.spend),
+    for (final e in m.entries)
+      MzTargetRow(tag: e.key, tries: e.value.tries, fails: e.value.fails, spend: e.value.spend),
   ];
   out.sort((a, b) => b.fails != a.fails ? b.fails.compareTo(a.fails) : b.tries.compareTo(a.tries));
   return out;
