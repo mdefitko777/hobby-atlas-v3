@@ -13,9 +13,12 @@
 //   · 서포트: 공격마다 성공 1/3 → (쓰러뜨릴 때마다) 2/4 · 3/5, 실패 = 공격 +10. 성공 피해는 몰라 계획엔 +10 만.
 //   · 상대는 정해 준 순서대로 한 마리씩 친다 (기절한 상대는 건너뛴다). 누가 먼저 치는지는 고를 수 있다.
 //   · 한 판 3턴.
-//   · 기믹은 한 판에 종류마다 한 번: 메가 = 그 뒤로 능력치 +15, 다이맥스 = 다음 두 번 공격 +100 · 다이 기술,
-//     Z기술 = 그 한 번 ×1.2 (주인이 준 일본 플레이어 실측표).
-// 피해 = K × 위력/100 × (공격 + 룰렛) ÷ 방어 × 타입 배율 × 같은 타입 1.2 × 기믹 — 타입 배율은 일본 실측 1.6 · 0.65 · 0.4,
+//   · 기믹은 한 판에 종류마다 한 번: 메가 = 그 뒤로 능력치 +15, 다이맥스 = 다음 두 번 공격 +20 · 룰렛 최대 70 · 다이 기술,
+//     Z기술 = 그 한 번 공격 +60 (Z파워, 최대 +70) 대신 공격 룰렛 · 서포트 없음.
+//     주인이 준 표의 「다이맥스 공격 약 +100」 은 능력치 +20 쯤에 룰렛 70 을 더한 최대값이고(eda333.com 2022-02-23 · 134 → 230),
+//     「Z기술 약 ×1.2」 는 (161 + 60) ÷ (161 + 20) 과 맞는다 → 전에는 +100 에 룰렛을 또 더해 두 번 셌다 (2026-12-12 고침).
+//     다이 · Z 기술의 위력은 어디에도 없다 → 바탕 기술(move)의 위력을 쓴다. 본편도 바탕 기술로 정한다 ([fighterOf]).
+// 피해 = K × 위력/100 × (공격 + 룰렛) ÷ 방어 × 타입 배율 × 같은 타입 1.2 — 타입 배율은 일본 실측 1.6 · 0.65 · 0.4,
 // K 는 한국 실측과 견준 어림 ([mzDamageScale]). 판 기록(실제로 깎인 HP)이 쌓이면 [calibScale] 로 맞춘다.
 library;
 
@@ -188,6 +191,12 @@ const mzFoeScale = 1.0;
 /// 한 판 턴 수
 const mzTurns = 3;
 
+/// 다이맥스: 능력치마다 +20 쯤 (레벨 10, eda333.com 이 본 값 21–23) — 룰렛은 따로 [mzDynaWheel]
+const mzDynaStat = 20;
+
+/// Z파워: 그 공격에 더하는 값 — 보통 +60, 가장 잘 모으면 +70 (eda333.com), 못 모으면 +50 으로 어림
+const mzZPower = 60, mzZPowerLow = 50, mzZPowerHigh = 70;
+
 /// 서포트: 실패 = 그 공격 +10, 성공 = 서포트 포켓몬이 같이 친다 (피해는 모름 → 계획에는 +10 만 넣는다)
 const mzSupportBonus = 10;
 
@@ -213,24 +222,23 @@ class MzStrike {
     required this.type,
     required this.stab,
     required this.ar,
-    required this.boost,
     required this.damage,
     this.extra = 0,
   });
   final MzMove move;
 
-  /// 공격 수치 (기술 종류에 따라 공격 · 특수공격, 메가 +15 · 다이맥스 +100 포함)
+  /// 공격 수치 (기술 종류에 따라 공격 · 특수공격, 메가 +15 · 다이맥스 +20 · Z파워 +60 포함)
   final double off;
   final int roulette;
 
   /// 받는 쪽 방어 · 특수방어
   final double defStat;
 
-  /// 타입 배율 · 같은 타입 · 기술 위력 · 기믹 배율
-  final double type, stab, ar, boost;
+  /// 타입 배율 · 같은 타입 · 기술 위력
+  final double type, stab, ar;
   final double damage;
 
-  /// [off] 에 든 기믹 몫 (메가 +15 · 다이맥스 +100)
+  /// [off] 에 든 기믹 몫 (메가 +15 · 다이맥스 +20 · Z파워 +60)
   final int extra;
 }
 
@@ -254,34 +262,26 @@ double _defStat(MzFighter f, MzMove m) {
   return math.max(v, 20);
 }
 
-/// 카드 상세에 보이는 피해 — 기믹 기술이면 그 기믹을 켠 값으로 (메가 +15 · 다이맥스 +100 · Z기술 ×1.2, 계획을 짤 때와 같게)
+/// 카드 상세에 보이는 피해 — 기믹 기술이면 그 기믹을 켠 값으로 (메가 +15 · 다이맥스 +20 · Z파워 +60, 계획을 짤 때와 같게)
 MzStrike gimmickStrike(MzFighter att, MzMove move, MzFighter def) => !move.gimmick
     ? strike(att, move, def)
     : switch (att.gimmick) {
         MzGimmick.mega => strike(att, move, def, statBoost: 15),
-        MzGimmick.dynamax => strike(att, move, def, offBoost: 100),
-        MzGimmick.zMove => strike(att, move, def, boost: 1.2),
+        MzGimmick.dynamax => strike(att, move, def, offBoost: mzDynaStat, roulette: math.max(att.roulette, 35)),
+        MzGimmick.zMove => strike(att, move, def, offBoost: mzZPower, roulette: 0),
         MzGimmick.none || MzGimmick.other => strike(att, move, def),
       };
 
-/// [att] 가 [move] 로 [def] 를 칠 때. [statBoost] = 메가 뒤 +15, [offBoost] = 다이맥스 +100, [boost] = Z기술 1.2,
+/// [att] 가 [move] 로 [def] 를 칠 때. [statBoost] = 메가 뒤 +15, [offBoost] = 다이맥스 +20 · Z파워 +60,
 /// [roulette] = 룰렛 칸 (없으면 가운데 칸으로 어림)
-MzStrike strike(
-  MzFighter att,
-  MzMove move,
-  MzFighter def, {
-  int statBoost = 0,
-  int offBoost = 0,
-  double boost = 1,
-  int? roulette,
-}) {
+MzStrike strike(MzFighter att, MzMove move, MzFighter def, {int statBoost = 0, int offBoost = 0, int? roulette}) {
   final off = _offStat(att, move) + statBoost + offBoost;
-  final r = roulette ?? (offBoost > 0 ? math.max(att.roulette, 35) : att.roulette); // 다이맥스 룰렛은 최대 70 → 가운데쯤
+  final r = roulette ?? att.roulette;
   final ds = _defStat(def, move);
   final t = typeMult(move.type, def.types);
   final stab = att.types.contains(move.type) ? mzStab : 1.0;
   final ar = move.ar <= 0 ? 100.0 : move.ar;
-  final dmg = mzDamageScale * (off + r) / ds * t * stab * (ar / 100) * boost;
+  final dmg = mzDamageScale * (off + r) / ds * t * stab * (ar / 100);
   return MzStrike(
     move: move,
     off: off,
@@ -290,7 +290,6 @@ MzStrike strike(
     type: t,
     stab: stab,
     ar: ar,
-    boost: boost,
     damage: dmg,
     extra: statBoost + offBoost,
   );
@@ -540,7 +539,9 @@ MzPlan simulate(
         roulette[t] ??
         [
           wheel(f),
-          if (duo && mine >= 0 && ourHp[mine] > 0) wheel(team[mine]),
+          // Z기술을 쓰는 사람은 룰렛을 안 돌린다
+          if (duo && mine >= 0 && ourHp[mine] > 0 && !(team[mine].gimmick == MzGimmick.zMove && gimmickTurn[mine] == t))
+            wheel(team[mine]),
           if (mateNow >= 0 && mateNow < s.partner.length && mateHp[mateNow] > 0) wheel(s.partner[mateNow]),
         ].reduce(math.max);
 
@@ -548,8 +549,8 @@ MzPlan simulate(
     MzHit? hit(MzFighter f, int idx, {required bool ours}) {
       MzGimmick? used;
       var move = f.main;
-      var boost = 1.0;
       var offBoost = 0;
+      var z = false; // Z기술 — 공격 룰렛 · 서포트 룰렛이 없다
       final stats = ours ? statBoost : mateStat, dyna = ours ? dynaLeft : mateDyna;
       if (ours ? gimmickTurn[idx] == t : mateUsed.add(f.gimmick)) {
         used = f.gimmick;
@@ -560,25 +561,26 @@ MzPlan simulate(
             dyna[idx] = 2;
           case MzGimmick.zMove:
             move = f.special ?? f.main;
-            boost = 1.2;
+            z = true;
+            offBoost = wheel == _min ? mzZPowerLow : (wheel == _max ? mzZPowerHigh : mzZPower);
           case MzGimmick.none || MzGimmick.other:
             used = null;
         }
       }
       if (dyna[idx] > 0) {
         move = f.special ?? f.main;
-        offBoost = 100;
+        offBoost = mzDynaStat;
         dyna[idx]--;
       }
       final stat = stats[idx];
-      final chance = s.support ? supportChance(downs()) : 0.0;
-      var r = roll(f);
+      final chance = s.support && !z ? supportChance(downs()) : 0.0;
+      var r = z ? 0 : roll(f);
       // 다이맥스한 공격의 룰렛은 칸이 더 높다 (최대 70) — 실제로 나온 칸을 안 적었으면 가운데 35 · 큰 칸 70 으로
-      if (offBoost > 0 && roulette[t] == null) {
+      if (!z && offBoost > 0 && roulette[t] == null) {
         if (wheel == _mid) r = math.max(r, 35);
         if (wheel == _max) r = math.max(r, mzDynaWheel.last);
       }
-      final bonus = s.support ? mzSupportBonus : 0;
+      final bonus = s.support && !z ? mzSupportBonus : 0;
       final dmg = <double>[];
       final strikes = <MzStrike?>[];
       for (var i = 0; i < foes.length; i++) {
@@ -587,7 +589,7 @@ MzPlan simulate(
           strikes.add(null);
           continue;
         }
-        final x = strike(f, move, foes[i], statBoost: stat, offBoost: offBoost, boost: boost, roulette: r + bonus);
+        final x = strike(f, move, foes[i], statBoost: stat, offBoost: offBoost, roulette: r + bonus);
         strikes.add(x);
         final real = math.min(x.damage * s.scale, foeHp[i]);
         foeHp[i] -= real;

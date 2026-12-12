@@ -903,8 +903,7 @@ void main() {
               expect(h.damage[i], 0);
               continue;
             }
-            final raw =
-                mzDamageScale * (s.off + s.roulette) / s.defStat * s.type * s.stab * (s.ar / 100) * s.boost * h.scale;
+            final raw = mzDamageScale * (s.off + s.roulette) / s.defStat * s.type * s.stab * (s.ar / 100) * h.scale;
             expect(h.damage[i], closeTo(h.left[i] <= 0 ? h.damage[i] : raw, 1e-6));
             expect(raw, greaterThanOrEqualTo(h.damage[i] - 1e-6));
             checked++;
@@ -912,6 +911,54 @@ void main() {
         }
       }
       expect(checked, greaterThan(4));
+    });
+
+    test('다이 · Z 기술의 위력 · 물리/특수는 바탕 기술 것 (약 표시), 메가는 그대로', () {
+      MzMove second(String gimmick) {
+        final b = TagBattle.fromJson({
+          'stats': {'hp': 100, 'atk': 90, 'def': 70, 'spa': 80, 'spd': 70, 'spe': 60, 'energy': 90},
+          'move': {'name': 'Shadow Ball', 'type': 'Ghost', 'category': 'Special', 'ar': 80},
+          'move2': {'name': 'Never-Ending Nightmare', 'type': 'Ghost'},
+          'gimmick': gimmick,
+        })!;
+        return fighterOf(
+          TagCard(
+            id: 'x@KR',
+            tagId: 'x',
+            game: TagGame.mezastar,
+            region: 'KR',
+            number: '1',
+            name: 'x',
+            setIds: const ['s'],
+            battle: b,
+          ),
+        )!.special!;
+      }
+
+      final z = second('Z-Move');
+      expect((z.ar, z.category, z.guess), (80, 'Special', true));
+    });
+
+    test('Z기술 턴엔 공격 룰렛 · 서포트가 없고, 다이맥스는 +100 을 룰렛에 또 더하지 않는다', () {
+      final foes = [
+        _f('a', ['Grass'], hp: 9000, grade: 5),
+      ];
+      MzHit first(MzGimmick g, {Map<int, int> roulette = const {}}) => simulate(
+        [
+          _f('t', ['Fire'], move: 'Fire', hp: 2000, gimmick: g),
+          _f('u', ['Fire'], move: 'Fire', hp: 2000),
+          _f('v', ['Fire'], move: 'Fire', hp: 2000),
+        ],
+        MzSetup(foes: foes),
+        [0, 1, 0],
+        const {0: 0},
+        roulette: roulette,
+      ).turns.first.ours!;
+      final z = first(MzGimmick.zMove, roulette: const {0: 50});
+      expect((z.strikes.single!.extra, z.strikes.single!.roulette, z.chance, z.bonus), (mzZPower, 0, 0, 0));
+      final d = first(MzGimmick.dynamax);
+      expect((d.strikes.single!.extra, d.strikes.single!.roulette - d.bonus), (mzDynaStat, 35));
+      expect(first(MzGimmick.dynamax, roulette: const {0: 70}).strikes.single!.roulette - d.bonus, 70);
     });
 
     test('순위: 같은 턴에 이기면 룰렛이 작게 나와도 이기는 팀이 먼저', () {
@@ -1185,7 +1232,10 @@ void main() {
       final d = me(MzGimmick.dynamax);
       expect(gimmickStrike(d, max, foe).damage, greaterThan(gimmickStrike(d, normal, foe).damage));
       expect(gimmickStrike(d, normal, foe).damage, strike(d, normal, foe).damage);
-      expect(gimmickStrike(me(MzGimmick.zMove), max, foe).damage, closeTo(strike(d, max, foe).damage * 1.2, 0.01));
+      // Z기술: 룰렛 없이 공격 +60 → 룰렛 20 을 맞힌 보통 공격의 1.2–1.3배쯤
+      final z = gimmickStrike(me(MzGimmick.zMove), max, foe);
+      expect(z.roulette, 0);
+      expect(z.damage / strike(d, max, foe).damage, closeTo(190 / 150, 0.01));
     });
 
     test('한 번도 안 치는 태그만 다른 조합은 하나로 — 순위마다 싸움이 다르다', () {

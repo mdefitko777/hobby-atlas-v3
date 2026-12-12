@@ -1347,9 +1347,10 @@ class _BattleScreenState extends State<BattleScreen> {
     final mates = _setup?.partner ?? const <MzFighter>[];
     // 이번에 치는 태그 (둘이서면 두 사람). 다이맥스한 공격은 칸이 더 높은 룰렛이 나온다
     final hitters = [
-      if (t.ours case final o?) (plan.team[o.attacker], o),
-      if (t.mate case final m? when m.attacker < mates.length) (mates[m.attacker], m),
+      if (t.ours case final o? when o.gimmick != MzGimmick.zMove) (plan.team[o.attacker], o),
+      if (t.mate case final m? when m.gimmick != MzGimmick.zMove && m.attacker < mates.length) (mates[m.attacker], m),
     ];
+    if (hitters.isEmpty) return null; // Z기술은 공격 룰렛이 없다
     final dyna = hitters.any((x) => x.$1.gimmick == MzGimmick.dynamax && x.$2.move.gimmick);
     return RouletteBar(
       turn: t.turn,
@@ -1403,7 +1404,7 @@ class _BattleScreenState extends State<BattleScreen> {
     HelpItem(Icons.track_changes, tr('상대 HP 막대를 누르고 실제로 깎인 만큼 적으면 계산이 맞춰져요')),
     HelpItem(Icons.check_box_outlined, tr('네모 두 개를 고르면 A · B 비교')),
     HelpItem(Icons.bookmark_border, tr('추천 옆 리본을 켜면 구매함에 있는 태그만으로 짜요')),
-    HelpItem(Icons.auto_awesome_outlined, tr('메가진화 · 다이맥스 · Z기술은 한 판에 한 번')),
+    HelpItem(Icons.auto_awesome_outlined, tr('메가진화 · 다이맥스 · Z기술은 한 판에 한 번 — Z기술은 룰렛 대신 공격 약 +60')),
     HelpItem(Icons.info_outline, tr('피해 계산은 비공식 추정이에요 — 기술 위력은 기계에 안 나와서 본편 게임 값을 써요')),
   ];
 }
