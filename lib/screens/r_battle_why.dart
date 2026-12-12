@@ -4,9 +4,9 @@
 // ┌──────── 디자인 가이드 대응표: R-B 피해 풀이 ──────────────────────────────────────┐
 // │ 번호   │ Flutter 위젯명 │ 비즈니스 명칭(한글)                                        │ 원칙(P번호) │
 // │ RB-22 │ MoveBar       │ 이 턴에 쓰는 기술: 타입 · 이름 · 위력 (왼쪽 = 우리, 오른쪽 = 상대). 누르면 피해 풀이 │ P01 · P10 │
-// │ RB-23 │ showHitWhy    │ 피해 풀이: 치는 카드 칸(위력 · 공격 · 룰렛 · 배율) + 맞은 카드마다 방어 · 타입 · HP · 깎인 HP(%) · 계산식 │ P10 · P06 │
+// │ RB-23 │ showHitWhy    │ 피해 풀이: 치는 카드 칸(위력 · 공격 · 룰렛 · 배율) · 룰렛 칸 · 상성 + 맞은 카드마다 방어 · 타입 · HP · 피해(%) · 계산식 · 약점 │ P10 · P06 │
+// │ RB-24 │ TurnCalc      │ 이 턴의 피해마다 계산식 한 줄 (왼쪽 색 = 친 쪽)                    │ P10 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -17,6 +17,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'r_mezastar_screen.dart' show typeIcon;
 import 'r_mezastar_tools.dart';
+import 'r_tag_facts.dart';
 
 /// 맞은 카드 하나 — [before] · [after] = 맞기 전 · 뒤 남은 HP 비율, [hp] = 가득 찬 HP
 typedef HitTarget = ({TagCard card, MzStrike strike, double before, double after, double hp});
@@ -226,6 +227,10 @@ class _HitWhy extends StatelessWidget {
         _head(s),
         // 태그 기술: 짝의 기술을 한 줄 더 — 맞은 카드의 계산식도 두 줄이 된다
         if (mate != null) ...[const SizedBox(height: 14), _head(mate, mate: true)],
+        const SizedBox(height: 10),
+        TagWheels(hit.card, used: s, bonus: hit.bonus),
+        const SizedBox(height: 8),
+        for (final m in [s, ?mate]) MoveMatch(m.move.type),
         for (final t in hit.targets) _target(context, t),
       ],
     );
@@ -317,14 +322,8 @@ class _HitWhy extends StatelessWidget {
     final muted = TextStyle(fontSize: Gp.t12, color: Gp.muted);
     final strong = TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink);
     final left = t.before * t.hp;
-    String formula(MzStrike s) => [
-      '${mzDamageScale.round()} × ${_num(s.off + s.roulette)} ÷ ${_num(s.defStat)}',
-      if (s.ar != 100) multLabel(s.ar / 100),
-      if (s.stab != 1) _num(s.stab),
-      if ((hit.scale - 1).abs() > 0.005) hit.scale.toStringAsFixed(2),
-      if (s.type != 1) multLabel(s.type),
-    ].join(' × ');
-    return Padding(
+    final damage = s.damage * hit.scale;
+    final row = Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Row(
         children: [
@@ -357,13 +356,16 @@ class _HitWhy extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text('${formula(x)} = ${(x.own * hit.scale).round()}', style: muted),
+                  Text(
+                    '${calcOf(x, scale: hit.scale, bonus: hit.bonus)} = ${(x.own * hit.scale).round()}',
+                    style: muted,
+                  ),
                 ],
               ],
             ),
           ),
           const SizedBox(width: 6),
-          DamageText(hp: math.max(0, t.before - t.after) * t.hp, share: math.max(0, t.before - t.after), end: true),
+          DamageText(hp: damage, share: t.hp <= 0 ? 0 : damage / t.hp, end: true),
           if (hit.onRecord case final record?)
             IconButton(
               tooltip: tr('실제 결과 적기'),
@@ -377,5 +379,46 @@ class _HitWhy extends StatelessWidget {
         ],
       ),
     );
+    return Column(children: [row, const SizedBox(height: 8), TypeMatch(t.card.types)]);
   }
+}
+
+// ── RB-24 이 턴의 계산 ───────────────────────────────────────────────────────────────
+
+/// 대전 아래: 이 턴에 준 · 받은 피해마다 계산식 한 줄. 누르면 피해 풀이 (주인 2026-12-13: 피해 아래에는 늘 계산 과정)
+class TurnCalc extends StatelessWidget {
+  const TurnCalc({super.key, required this.hits});
+  final List<({HitView view, Color color})> hits;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final h in hits)
+        for (final t in h.view.targets)
+          InkWell(
+            onTap: () => showHitWhy(context, [h.view]),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 5),
+              child: Row(
+                children: [
+                  Container(width: 3, height: 32, color: h.color),
+                  const SizedBox(width: 8),
+                  SizedBox(width: 46, height: 34, child: AppImage(h.view.card.image, fit: BoxFit.contain)),
+                  Icon(Icons.chevron_right, size: 16, color: Gp.muted),
+                  SizedBox(width: 46, height: 34, child: AppImage(t.card.image, fit: BoxFit.contain)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: CalcText(t.strike, scale: h.view.scale, bonus: h.view.bonus),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '-${(t.strike.damage * h.view.scale).round()}',
+                    style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.ink),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    ],
+  );
 }

@@ -32,6 +32,7 @@ import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter, poke
 import 'package:hobby_atlas/screens/r_qr_wallet.dart';
 import 'package:hobby_atlas/screens/r_rank_screen.dart';
 import 'package:hobby_atlas/screens/t_photo_screen.dart' show photoPicker;
+import 'package:hobby_atlas/screens/r_tag_facts.dart';
 import 'package:hobby_atlas/theme.dart';
 
 MzFighter _f(
@@ -713,6 +714,10 @@ void main() {
       await _settle(tester);
       expect(find.byType(TagStats), findsOneWidget);
       expect(find.textContaining('×'), findsWidgets);
+      // 룰렛 · 기술 상성 · 약한 타입
+      expect(find.byType(TagWheels), findsOneWidget);
+      expect(find.byType(MoveMatch), findsWidgets);
+      expect(find.byType(TypeMatch), findsOneWidget);
       await tester.tapAt(const Offset(10, 10)); // 시트 닫기
       await _settle(tester);
 
@@ -733,7 +738,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-003')));
       await _settle(tester);
       expect((store.mzBattle['mate']! as List).first, 'mz-intl:1-1-003');
-      expect(find.byKey(const ValueKey('battle-turn-1-mate')), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-turn-1-mate')), 200, scrollable: _mainList());
     });
 
     testWidgets('배틀 추천: 내려 읽으면 상대 · 고른 조합이 맨 위 줄로 → 시트에서 바꾸기 · 턴 탭', (tester) async {
@@ -746,7 +751,8 @@ void main() {
       expect(find.byKey(const Key('battle-pin-foes')), findsOneWidget);
 
       // 턴 탭 → 그 턴의 대전
-      await tester.ensureVisible(find.byKey(const ValueKey('battle-turn-2')));
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-turn-2')), -200, scrollable: _mainList());
+      await tester.drag(_mainList(), const Offset(0, 200)); // 맨 위 줄에 가리지 않게
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('battle-turn-2')));
       await _settle(tester);
@@ -1066,26 +1072,48 @@ void main() {
       expect(first(MzGimmick.dynamax, roulette: const {0: 70}).strikes.single!.roulette - d.bonus, 70);
     });
 
-    test('순위: 같은 턴에 이기면 룰렛이 작게 나와도 이기는 팀이 먼저', () {
-      // 튼튼하지만 큰 칸이 나와야 이기는 태그 · 약하지만 늘 이기는 태그
+    test('순위: 빨리 이기는 팀 → 총피해 — 조금만 남았어도 더 세게 치는 태그가 마무리한다', () {
       final boss = [
-        _f('boss', ['Normal'], hp: 188, atk: 10, grade: 6),
+        _f('boss', ['Normal'], hp: 60, atk: 10, grade: 6),
       ];
       final plans = bestPlans(
         [
-          for (var i = 0; i < 8; i++) _f('t$i', ['Fighting'], move: 'Fighting', atk: 100 + i * 8, hp: 400 - i * 40),
+          // 첫 턴에 거의 다 깎으면 나머지는 누가 쳐도 이긴다 → 센 쪽
+          _f('a', ['Fire'], atk: 250),
+          for (var i = 0; i < 5; i++) _f('t$i', ['Water'], atk: 60 + i * 20, hp: 400 - i * 60),
         ],
         MzSetup(foes: boss, mode: MzMode.boss),
         limit: 8,
       );
-      // 이긴 턴이 같은 줄끼리는 확실한 쪽이 위
+      expect(plans.first.winTurn, 2);
+      expect(plans.first.attackers.map((i) => plans.first.team[i].id).toSet(), {'a', 't4'});
+      // 준 피해는 남은 HP 로 자르지 않는다
+      expect(plans.first.total, greaterThan(60));
       for (var i = 1; i < plans.length; i++) {
-        if (plans[i].winTurn == plans[i - 1].winTurn && plans[i].sure) {
-          expect(plans[i - 1].sure, isTrue, reason: '$i');
+        final a = plans[i - 1], b = plans[i];
+        if (a.winTurn == b.winTurn && a.foesDown == b.foesDown) {
+          expect(a.total, greaterThanOrEqualTo(b.total - 0.5), reason: '$i');
         }
       }
-      expect(plans.first.sure, isTrue);
-      expect(plans.any((p) => p.winTurn > 0 && !p.sure), isTrue);
+    });
+
+    test('순위: 총피해가 커도 하나도 못 쓰러뜨리면, 쓰러뜨리는 팀이 먼저', () {
+      final foes = [
+        _f('wall', ['Normal'], hp: 900, atk: 10, grade: 6),
+        _f('weak', ['Ghost'], hp: 70, atk: 10, grade: 3),
+      ];
+      final s = MzSetup(foes: foes);
+      // 격투: 벽에게 세지만 고스트에게는 거의 안 통한다 · 악: 고스트를 쓰러뜨린다
+      final big = bestForTeam([
+        _f('fight', ['Fighting'], move: 'Fighting', atk: 220),
+      ], s)!;
+      final ko = bestForTeam([
+        _f('dark', ['Dark'], move: 'Dark', atk: 100),
+      ], s)!;
+      expect(big.foesDown, 0);
+      expect(ko.foesDown, 1);
+      expect(big.total, greaterThan(ko.total));
+      expect(ko.score, greaterThan(big.score));
     });
 
     test('둘이서 룰렛: 두 사람 중 높은 쪽이 둘 다에 걸린다 · 같이 하는 사람의 메가도 켠다', () {
@@ -1237,7 +1265,20 @@ void main() {
         teamLeft: const [0.0],
         winTurn: 3,
       );
-      expect(planGap(a, b), ['1턴 빠름', '피해 +50%p', '기절 1 적음']);
+      expect(planGap(a, b), ['1턴 빠름', '기절 1 적음']);
+      final foe = [
+        _f('foe', ['Normal'], hp: 5000, atk: 10),
+      ];
+      MzPlan hit(int atk) => simulate(
+        [
+          _f('a$atk', ['Fire'], atk: atk),
+        ],
+        MzSetup(foes: foe),
+        [0],
+        const {},
+      );
+      final more = hit(200), less = hit(100);
+      expect(planGap(more, less), ['총피해 +${more.total - less.total}']);
       final d = MzDeck(
         id: 'd1',
         name: '물 덱',

@@ -56,6 +56,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart' show allChannelId;
 import 'r_mezastar_tools.dart' show MzToolRow;
+import 'r_tag_facts.dart';
 
 /// R 열기 (도감 카드 · 검색 결과)
 void openTagAtlas(BuildContext context, TagGame game, {String? region, String query = '', String? setId}) =>
@@ -1142,7 +1143,7 @@ class _TagSheet extends StatelessWidget {
               joinDot([...sets, ...card.variant.split(' · ').where(_readable)]),
               style: TextStyle(fontSize: Gp.t12, color: Gp.faint),
             ),
-            if (card.battle case final b?) ...[const SizedBox(height: 10), TagStats(b)],
+            if (card.battle case final b?) ...[const SizedBox(height: 10), TagStats(b), TagFacts(card)],
             const SizedBox(height: 14),
             Row(
               children: [

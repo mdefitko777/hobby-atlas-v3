@@ -3,7 +3,7 @@
 //
 // ┌──────── 디자인 가이드 대응표: R-K 순위 상세 ──────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명     │ 비즈니스 명칭(한글)                                   │ 원칙(P번호) │
-// │ RK-7  │ FoeDetail         │ 상대 상세: 약한 · 버티는 타입 · 계산(HP ÷ 3장 평균 = n번) · 카운터 / 리본 = 내 태그 3턴 · 추천 │ P10 · P06 │
+// │ RK-7  │ FoeDetail         │ 상대 상세: 약한 · 버티는 타입 · 계산(HP ÷ 3장 평균 = n번) · 카운터 / 리본 = 내 태그 조합들(배틀 추천과 같은 목록) · 추천 │ P10 · P06 │
 // │ RK-10 │ PullDetail        │ 이 태그가 있으면 새로 이기는 상대                        │ P06 · P10 │
 // └─────────────────────────────────────────────────────────────────────────────┘
 import 'dart:math' as math;
@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:flutter/material.dart';
 
 import '../data/tag_atlas.dart';
+import '../data/user_store.dart' show UserStore;
 import '../l10n/l10n.dart';
 import '../logic/mezastar_battle.dart';
 import '../logic/mezastar_rank.dart';
@@ -19,9 +20,10 @@ import '../marks.dart';
 import '../models.dart' show CollectStatus;
 import '../theme.dart';
 import '../widgets.dart';
-import 'r_battle_arena.dart' show HpBarPainter;
+import 'r_battle_parts.dart' show BattlePic, RankNum, WinTag, turnsOf;
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
+import 'r_tag_facts.dart';
 import 'r_rank_sheets.dart';
 
 const rankHeadPad = EdgeInsets.fromLTRB(Gp.gutter, 16, 6, 8);
@@ -32,15 +34,30 @@ bool rankInline = false;
 
 Future<R> _run<M, R>(R Function(M) f, M m) => rankInline ? Future.value(f(m)) : compute(f, m);
 
-typedef _Job = (List<MzFighter> foes, List<MzFighter> own, List<MzFighter> others, double scale);
+typedef _Job = (List<MzFighter> foes, List<MzFighter> own, List<MzFighter> others, MzRules rules);
 
-List<MzWall> _walls(_Job j) => wallRank(j.$1, j.$2, scale: j.$4);
-List<MzGoalPlan> _goals(_Job j) => goalPlans(j.$1, j.$2, j.$3, scale: j.$4);
-List<MzPull> _pulls(_Job j) => pullRank(j.$1, j.$2, j.$3, scale: j.$4);
+List<MzWall> _walls(_Job j) => wallRank(j.$1, j.$2, scale: j.$4.scale);
+List<MzGoalPlan> _goals(_Job j) => goalPlans(j.$1, j.$2, j.$3, rules: j.$4);
+List<MzPull> _pulls(_Job j) => pullRank(j.$1, j.$2, j.$3, rules: j.$4);
+List<MzPlan> _plans(_Job j) => soloPlans(j.$2, j.$1.first, rules: j.$4);
 
-/// 순위 화면과 상세가 같이 보는 것 — 켠 탄의 태그, 내 태그, 맞춘 배율
+/// 순위 화면과 상세가 같이 보는 것 — 켠 탄의 태그, 내 태그, 배틀 추천에 남긴 조건
 class RankPool {
-  RankPool(this.data, this.cards, Set<String> owned, this.scale) : mine = data.mine(owned);
+  RankPool(this.data, this.cards, UserStore store) : mine = data.mine(store.tagOwned) {
+    final m = store.mzBattle;
+    filter = TagFilter.fromJson(m['pool']);
+    team = [
+      for (final c in mine)
+        if (filter.hit(c, store.tagStatus(c.id))) c,
+    ];
+    final same = m['same'];
+    rules = MzRules(
+      first: MzFirst.values.where((f) => f.name == m['first']).firstOrNull ?? MzFirst.speed,
+      limit: MzLimit(maxSame: (same is int ? same : 1).clamp(1, 3), copies: mzCopiesOf(store), strict: true),
+      scale: calibOf(m['calib']),
+    );
+    sig = _sigOf(cards, store);
+  }
   final MzData data;
 
   /// 켠 탄의 태그 (배틀 수치가 있는 것만)
@@ -48,10 +65,15 @@ class RankPool {
 
   /// 내 태그 (어느 탄이든)
   final List<TagCard> mine;
-  final double scale;
+
+  /// 싸움에 낼 내 태그 — 배틀 추천의 거르기([filter])를 같이 쓴다. 두 화면의 추천이 같아야 한다 (주인 2026-12-13)
+  late final List<TagCard> team;
+  late final TagFilter filter;
+  late final MzRules rules;
+  double get scale => rules.scale;
 
   late final List<MzFighter> fighters = [for (final c in cards) fighterOf(c)!];
-  late final List<MzFighter> own = [for (final c in mine) fighterOf(c)!];
+  late final List<MzFighter> own = [for (final c in team) fighterOf(c)!];
   late final Set<String> ownIds = {for (final c in mine) c.tagId};
   late final List<MzFighter> others = [
     for (final f in fighters)
@@ -60,24 +82,30 @@ class RankPool {
 
   TagCard cardOf(MzFighter f) => data.byTag[f.id]!;
 
-  /// 구매함이 바뀌었으면 새로 — 상세를 열어 둔 채 도감 시트에서 구매함을 눌러도 추천이 따라오게
-  RankPool withOwned(Set<String> owned) {
-    final ids = {for (final c in data.mine(owned)) c.tagId};
-    return ids.length == ownIds.length && ids.containsAll(ownIds) ? this : RankPool(data, cards, owned, scale);
-  }
+  /// 구매함 · 장 수 · 거르기가 바뀌었으면 새로 — 상세를 열어 둔 채 도감 시트에서 구매함을 눌러도 추천이 따라오게
+  RankPool fresh(UserStore store) => _sigOf(cards, store) == sig ? this : RankPool(data, cards, store);
 
   /// 이 값이 같으면 다시 계산하지 않는다
-  late final String sig = [
-    [for (final c in cards) c.tagId].join(',').hashCode,
-    (ownIds.toList()..sort()).join(','),
-    scale.toStringAsFixed(3),
-  ].join('|');
+  late final String sig;
 
-  Future<List<MzWall>> walls() => _run(_walls, (fighters, fighters, const <MzFighter>[], scale));
+  static String _sigOf(List<TagCard> cards, UserStore store) {
+    final m = store.mzBattle;
+    final copies = mzCopiesOf(store).entries.map((e) => '${e.key}*${e.value}').toList()..sort();
+    return [
+      [for (final c in cards) c.tagId].join(',').hashCode,
+      copies.join(','),
+      m['first'],
+      m['same'],
+      m['pool'],
+      calibOf(m['calib']).toStringAsFixed(3),
+    ].join('|');
+  }
+
+  Future<List<MzWall>> walls() => _run(_walls, (fighters, fighters, const <MzFighter>[], rules));
 
   /// [foes] 마다 내 태그로 싸운 계획. [extra] = 없는 태그도 하나씩 더해 본다
   Future<List<MzGoalPlan>> goals(List<MzFighter> foes, {bool extra = true}) =>
-      _run(_goals, (foes, own, extra ? others : const <MzFighter>[], scale));
+      _run(_goals, (foes, own, extra ? others : const <MzFighter>[], rules));
 
   Future<List<MzPull>> pulls() => _run(_pulls, (
     [
@@ -86,8 +114,11 @@ class RankPool {
     ],
     own,
     others,
-    scale,
+    rules,
   ));
+
+  /// 내 태그로 [foe] 하나와 싸우는 조합들 — 배틀 추천의 목록과 같다
+  Future<List<MzPlan>> plans(MzFighter foe) => _run(_plans, ([foe], own, const <MzFighter>[], rules));
 }
 
 /// [sig] 가 바뀌면 다시 계산한다. 새 값이 올 때까지 앞 값을 그대로 보여 준다
@@ -243,8 +274,8 @@ class RankDot extends StatelessWidget {
   );
 }
 
-/// 화면에 쓰는 HP — 반올림하되, 조금이라도 남았으면 0 이라고 쓰지 않는다
-int rankHp(double v) => v <= 0 ? 0 : math.max(1, v.round());
+/// 화면에 쓰는 남은 HP — 올림 (조금이라도 남았으면 0 이 아니고, 배틀 추천의 ♥ 와 같은 값)
+int rankHp(double v) => v <= 0 ? 0 : v.ceil();
 
 /// 상대가 쓰러지면 깃발, 아니면 남은 HP
 class RankLeft extends StatelessWidget {
@@ -290,23 +321,6 @@ class RankHit extends StatelessWidget {
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6), child: text),
     );
   }
-}
-
-/// 몫 막대 (0–1)
-class RankBar extends StatelessWidget {
-  const RankBar(this.share, {super.key});
-  final double share;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(3),
-    child: LinearProgressIndicator(
-      value: share.clamp(0.0, 1.0),
-      minHeight: 6,
-      color: Gp.danger,
-      backgroundColor: Gp.danger.withValues(alpha: 0.18),
-    ),
-  );
 }
 
 /// 「8.4번」 — 큰 숫자 + 작은 말
@@ -503,7 +517,7 @@ class _FoeDetailState extends State<FoeDetail> {
 
   @override
   Widget build(BuildContext context) {
-    pool = widget.pool.withOwned(Marks.of(context).store.tagOwned);
+    pool = widget.pool.fresh(Marks.of(context).store);
     return CustomScrollView(
       key: const Key('rank-foe-detail'),
       slivers: [
@@ -526,43 +540,15 @@ class _FoeDetailState extends State<FoeDetail> {
   }
 
   /// 약한 타입 · 버티는 타입
-  Widget _types() {
-    final m = {for (final t in mzTypes) t: typeMult(t, _foe.types)};
-    Widget row(String label, Color color, List<String> types) => Padding(
-      padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 64,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                label,
-                style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: color),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Wrap(
-              spacing: 5,
-              runSpacing: 5,
-              children: [for (final t in types) Tooltip(message: '×${multLabel(m[t]!)}', child: typeIcon(t, size: 22))],
-            ),
-          ),
-        ],
+  Widget _types() => Column(
+    children: [
+      SectionHeader(tr('타입'), padding: rankHeadPad),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+        child: TypeMatch(_foe.types),
       ),
-    );
-    final weak = [...m.keys.where((t) => m[t]! > 1.2)]..sort((a, b) => m[b]!.compareTo(m[a]!));
-    final hard = [...m.keys.where((t) => m[t]! < 0.9)]..sort((a, b) => m[a]!.compareTo(m[b]!));
-    return Column(
-      children: [
-        SectionHeader(tr('타입'), padding: rankHeadPad),
-        if (weak.isNotEmpty) row(tr('약해요'), Gp.danger, weak),
-        if (hard.isNotEmpty) row(tr('버텨요'), Gp.own, hard),
-      ],
-    );
-  }
+    ],
+  );
 
   /// 모든 태그로: 계산(가장 센 3장) + 카운터
   List<Widget> _allSlivers(BuildContext context) {
@@ -586,7 +572,7 @@ class _FoeDetailState extends State<FoeDetail> {
         child: Column(
           children: [
             SectionHeader(tr('계산'), padding: rankHeadPad),
-            _threePics([for (final b in wall.top) (pool.cardOf(b.by), b.damage, '', () => _openBlow(context, b))]),
+            _threePics([for (final b in wall.top) (pool.cardOf(b.by), b, () => _openBlow(context, b))]),
             Container(
               margin: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 10),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -661,15 +647,14 @@ class _FoeDetailState extends State<FoeDetail> {
                         typeIcon(b.strike.move.type, size: 20),
                         const SizedBox(width: 6),
                         Expanded(child: rankName(c)),
+                        RankHit(b.damage),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    RankBar(b.damage / _foe.hp),
+                    const SizedBox(height: 4),
+                    CalcText(b.strike, scale: b.scale),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              RankHit(b.damage),
             ],
           ),
         ),
@@ -687,20 +672,31 @@ class _FoeDetailState extends State<FoeDetail> {
     hp: _foe.hp.toDouble(),
   );
 
-  /// 내 태그로: 3턴 계획 + 추천 (이기는 것 → 조금 남는 것)
-  Widget _mineSliver() => RankCalc<List<MzGoalPlan>>(
+  /// 내 태그로: 싸우는 조합들(배틀 추천과 같은 목록) + 못 이기면 더하면 좋은 태그
+  Widget _mineSliver() => RankCalc<(List<MzPlan>, MzGoalPlan)>(
     sig: pool.sig,
-    run: () => pool.goals([_foe]),
+    run: () async => (await pool.plans(_foe), (await pool.goals([_foe])).first),
     builder: (context, v) {
       if (v == null) return SliverToBoxAdapter(child: rankBusy());
-      final g = v.first;
+      final (plans, g) = v;
       return SliverMainAxisGroup(
         slivers: [
           SliverToBoxAdapter(
-            child: switch (g.now) {
-              null => EmptyView(message: tr('구매함에 메자스타 태그를 넣으면 추천해 드려요')),
-              final now => _nowPlan(context, g, now),
-            },
+            child: SectionHeader(tr('내 태그'), padding: rankHeadPad, trailing: _teamFilter(context)),
+          ),
+          if (plans.isEmpty)
+            SliverToBoxAdapter(
+              child: EmptyView(message: pool.mine.isEmpty ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('맞는 태그 없음')),
+            ),
+          SliverList.builder(
+            itemCount: plans.length,
+            itemBuilder: (context, i) => RankPlanRow(
+              key: ValueKey('rank-plan-$i'),
+              pool: pool,
+              rank: i + 1,
+              plan: plans[i],
+              onTap: () => showOrderSheet(context, pool, foe: widget.card, plan: plans[i]),
+            ),
           ),
           if (g.more.isNotEmpty) SliverToBoxAdapter(child: SectionHeader(tr('추천'), padding: rankHeadPad)),
           SliverList.builder(
@@ -713,7 +709,7 @@ class _FoeDetailState extends State<FoeDetail> {
                 card: c,
                 ready: x.ready,
                 left: x.wins ? 0 : x.plan.topHp,
-                hp: _foe.hp.toDouble(),
+                below: _planSum(x.plan),
                 onTap: () => showOrderSheet(context, pool, foe: widget.card, plan: x.plan, plus: c),
               );
             },
@@ -723,40 +719,29 @@ class _FoeDetailState extends State<FoeDetail> {
     },
   );
 
-  /// 지금 내 태그로 3턴 — 누르면 순서
-  Widget _nowPlan(BuildContext context, MzGoalPlan g, MzPlan now) => Column(
-    children: [
-      SectionHeader(
-        tr('내 태그'),
-        padding: rankHeadPad.copyWith(right: Gp.gutter),
-        trailing: RankLeft(g.left, size: 22),
-      ),
-      InkWell(
-        key: const Key('rank-mine-plan'),
-        onTap: () => showOrderSheet(context, pool, foe: widget.card, plan: now),
-        child: Column(
-          children: [
-            _threePics([
-              for (final t in now.turns)
-                if (t.ours case final h?)
-                  (pool.cardOf(now.team[h.attacker]), h.damage.first, trf('{n}턴', {'n': '${t.turn}'}), null),
-            ]),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Gp.gutter, 6, Gp.gutter, 4),
-              child: SizedBox(
-                width: double.infinity,
-                height: 16,
-                child: CustomPaint(painter: HpBarPainter(before: 1, after: g.left / _foe.hp)),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
+  /// 배틀 추천과 같이 쓰는 태그 거르기 — 여기서 바꾸면 거기서도 바뀐다
+  Widget _teamFilter(BuildContext context) {
+    final store = Marks.read(context).store;
+    return FilterButton(
+      key: const Key('rank-team-filter'),
+      count: pool.filter.count,
+      onTap: () async {
+        final f = await showTagFilter(
+          context,
+          cards: pool.mine,
+          status: store.tagStatus,
+          initial: pool.filter,
+          sets: pool.data.kr.sets,
+          gens: true,
+        );
+        if (f == null) return;
+        store.setMzBattle({...store.mzBattle}..['pool'] = f.count > 0 ? f.toJson() : null);
+      },
+    );
+  }
 
-  /// 그림 3장 나란히 + 피해 — (그림, 피해, 위 글, 피해를 누르면)
-  Widget _threePics(List<(TagCard, double, String, VoidCallback?)> items) => Padding(
+  /// 그림 3장 나란히 + 피해 + 계산식 — (그림, 한 방, 피해를 누르면)
+  Widget _threePics(List<(TagCard, MzBlow, VoidCallback)> items) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -768,14 +753,10 @@ class _FoeDetailState extends State<FoeDetail> {
                 ? const SizedBox.shrink()
                 : Column(
                     children: [
-                      if (items[i].$3.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Text(items[i].$3, style: rankSmall),
-                        ),
                       RankPic(items[i].$1, height: 78, onTap: () => openRankTag(context, pool, items[i].$1)),
                       const SizedBox(height: 2),
-                      RankHit(items[i].$2, onTap: items[i].$4),
+                      RankHit(items[i].$2.damage, onTap: items[i].$3),
+                      CalcText(items[i].$2.strike, scale: items[i].$2.scale, align: TextAlign.center, size: Gp.t11),
                     ],
                   ),
           ),
@@ -783,6 +764,84 @@ class _FoeDetailState extends State<FoeDetail> {
       ],
     ),
   );
+}
+
+/// 총피해 + 턴마다 나눈 것
+Widget _planSum(MzPlan p) => Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    TotalHit(p, size: Gp.t16),
+    totalCalcText(p),
+  ],
+);
+
+/// 조합 한 줄 (배틀 추천의 순위 줄과 같은 모양) — 순위 · 깃발 · 총피해, 태그 3장과 치는 턴, 턴마다 계산식. 누르면 순서
+class RankPlanRow extends StatelessWidget {
+  const RankPlanRow({super.key, required this.pool, required this.rank, required this.plan, required this.onTap});
+  final RankPool pool;
+  final int rank;
+  final MzPlan plan;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final turns = turnsOf(plan);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gp.gutter, 3, Gp.gutter, 3),
+      child: Material(
+        color: Gp.panel,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Gp.radius),
+          side: BorderSide(color: rank == 1 ? Gp.accent : Gp.line, width: rank == 1 ? 1.5 : 0.5),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Gp.radius),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [RankNum(rank), const SizedBox(width: 6), WinTag(plan), const Spacer(), TotalHit(plan)]),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (final (i, f) in plan.team.indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      BattlePic(
+                        pool.cardOf(f),
+                        size: 64,
+                        turns: turns[i],
+                        onTap: () => openRankTag(context, pool, pool.cardOf(f)),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 8),
+                for (final t in plan.turns)
+                  if (t.ours case final h?)
+                    if (h.strikes.first case final s?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          children: [
+                            SizedBox(width: 36, child: Text(trf('{n}턴', {'n': '${t.turn}'}), style: rankSmall)),
+                            typeIcon(h.move.type, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: CalcText(s, scale: h.scale, bonus: h.bonus),
+                            ),
+                            RankHit(h.raw(0), size: Gp.t14),
+                          ],
+                        ),
+                      ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 계산하는 동안
@@ -816,7 +875,7 @@ class _ChopPainter extends CustomPainter {
   bool shouldRepaint(_ChopPainter old) => old.times != times;
 }
 
-/// 태그 하나 + 결과 — 그림(✓ = 지금 잡을 수 있음) · ★ 이름 · 깎는 만큼 · 깃발 또는 남은 HP
+/// 태그 하나 + 결과 — 그림(✓ = 지금 잡을 수 있음) · ★ 이름 · 총피해 · 깃발 또는 남은 HP
 class RankExtraRow extends StatelessWidget {
   const RankExtraRow({
     super.key,
@@ -824,17 +883,16 @@ class RankExtraRow extends StatelessWidget {
     required this.card,
     required this.ready,
     required this.left,
-    required this.hp,
     required this.onTap,
-    this.below,
+    required this.below,
   });
   final RankPool pool;
   final TagCard card;
 
-  /// 이름 아래 — 없으면 깎는 만큼 막대 (모두 이기는 목록은 막대가 다 같아서 타입을 놓는다)
-  final Widget? below;
+  /// 이름 아래 — 총피해 계산 또는 타입
+  final Widget below;
   final bool ready;
-  final double left, hp;
+  final double left;
   final VoidCallback onTap;
 
   @override
@@ -865,7 +923,7 @@ class RankExtraRow extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  below ?? RankBar((hp - left) / hp),
+                  below,
                 ],
               ),
             ),
@@ -915,9 +973,8 @@ class PullDetail extends StatelessWidget {
           ready: false,
           below: Row(children: rankTypes(c)),
           left: 0,
-          hp: foe.hp.toDouble(),
           onTap: () {
-            final p = soloPlan(pool.own, foe, plus: pull.tag, scale: pool.scale);
+            final p = plusPlan(pool.own, foe, pull.tag, rules: pool.rules);
             if (p != null) showOrderSheet(context, pool, foe: c, plan: p, plus: card);
           },
         );

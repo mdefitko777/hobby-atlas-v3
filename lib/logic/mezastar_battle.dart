@@ -1,7 +1,8 @@
 // 메자스타 배틀 추천 (순수 Dart — 위젯 · 데이터 파일 없음). 화면은 lib/screens/r_battle_screen.dart.
 //
 // 무엇을 하나: 태그 3장 + 턴마다 누가 칠지 + 기믹(메가 · 다이맥스 · Z기술)을 언제 쓸지를 다 해 보고,
-// 가장 빨리 이기고(가장 높은 등급 · 보스를 쓰러뜨림) 피해를 많이 주는 계획을 고른다. 숫자는 추정 — 화면에 「비공식」.
+// 가장 빨리 이기고(가장 높은 등급 · 보스를 쓰러뜨림) 그중 총피해가 큰 계획을 고른다. 숫자는 추정 — 화면에 「비공식」.
+// 총피해는 남은 HP 로 자르지 않는다 — 5 만 남았어도 더 세게 치는 태그를 고른다 (주인 2026-12-13).
 //
 // 규칙 (주인 2026-12-11 · 12-12 + 일본 · 한국 플레이어 실측):
 //   · 턴마다 우리 3마리 중 1마리가 친다 — 기술은 상대를 모두 같은 식으로 친다 (상대도 같다).
@@ -431,6 +432,9 @@ class MzHit {
 
   /// 태그 기술: 이어서 친 짝의 기술
   MzMove? get second => strikes.nonNulls.firstOrNull?.second?.move;
+
+  /// 맞은 쪽 [i] 에게 준 피해 — 남은 HP 로 자르지 않은 값 ([damage] 는 자른 값, 안 맞았으면 0)
+  double raw(int i) => i < strikes.length ? (strikes[i]?.damage ?? 0) * scale : 0;
 }
 
 /// 한 턴
@@ -461,6 +465,7 @@ class MzPlan {
     this.high = 0,
     this.sure = false,
     this.topHp = 0,
+    this.aim = const [],
   });
   final List<MzFighter> team;
   final List<MzTurn> turns;
@@ -486,6 +491,19 @@ class MzPlan {
   /// 못 이겼을 때 그 상대(가장 높은 등급 · 보스)에게 남은 HP
   final double topHp;
 
+  /// 총피해에 세는 상대 칸 (★ 높은 쪽만 노리면 그 하나)
+  final List<int> aim;
+
+  /// 우리 쪽 공격마다 준 피해의 합 (턴, 피해) — 남은 HP 로 자르지 않는다.
+  /// 상대마다 반올림한 뒤 더한다 — 화면에 보이는 숫자끼리 더한 값과 같게 (120 + 120 = 241 로 보이지 않게)
+  List<(int, int)> get hitTotals => [
+    for (final t in turns)
+      for (final h in [?t.ours, ?t.mate]) (t.turn, aim.fold(0, (a, i) => a + h.raw(i).round())),
+  ];
+
+  /// 총피해 — 추천 순서는 이긴 턴 · 쓰러뜨린 수 다음에 이 값으로 정한다
+  int get total => hitTotals.fold(0, (a, b) => a + b.$2);
+
   /// 실제로 친 팀 칸 (친 순서, 되풀이 포함) · 한 번도 안 치는 칸 — 셋째 태그는 거의 안 친다 (친 태그는 한 턴 쉬어 A → B → A)
   List<int> get attackers => [for (final t in turns) ?t.ours?.attacker];
   Set<int> get bench => {for (var i = 0; i < team.length; i++) i}.difference(attackers.toSet());
@@ -503,22 +521,29 @@ class MzPlan {
   /// 상대에게 준 피해 (상대 평균, 0–1)
   double get dealt => foeLeft.isEmpty ? 0 : foeLeft.fold(0.0, (a, l) => a + (1 - l)) / foeLeft.length;
 
-  MzPlan withRange(double lo, double hi, {required double score, required bool sure}) => MzPlan(
+  MzPlan withScore(double v) => _copy(score: v);
+  MzPlan withRange(double lo, double hi, {required bool sure}) => _copy(low: lo, high: hi, sure: sure);
+
+  MzPlan _copy({double? score, double? low, double? high, bool? sure}) => MzPlan(
     team: team,
     turns: turns,
-    score: score,
+    score: score ?? this.score,
     foeLeft: foeLeft,
     teamLeft: teamLeft,
     order: order,
     mateOrder: mateOrder,
     gimmickTurn: gimmickTurn,
     winTurn: winTurn,
-    low: lo,
-    high: hi,
-    sure: sure,
+    low: low ?? this.low,
+    high: high ?? this.high,
+    sure: sure ?? this.sure,
     topHp: topHp,
+    aim: aim,
   );
 }
+
+/// 이긴 턴 · 쓰러뜨린 수가 하나 다른 만큼의 점수 — 총피해(×10)가 아무리 커도 못 넘는다
+const mzRankStep = 1e6;
 
 /// 다이맥스한 턴에 나올 수 있는 룰렛 칸 (2026-12-12 주인이 기계에서 본 칸)
 const mzDynaWheel = [10, 20, 25, 35, 50, 60, 70];
@@ -732,24 +757,11 @@ MzPlan simulate(
   }
   final foeLeft = [for (var i = 0; i < foes.length; i++) math.max(0.0, foeHp[i]) / foeMax[i]];
   final teamLeft = [for (var i = 0; i < team.length; i++) math.max(0.0, ourHp[i]) / team[i].hp];
-  final dealt = foeLeft.fold(0.0, (a, l) => a + (1 - l)) / math.max(1, foeLeft.length);
-  // 점수: 빨리 이기기 > (다 쓰러뜨리기 목표면) 끝내기 전에 쓰러뜨린 수 > 준 피해 > 우리 기절 적게
-  var score = 0.0;
-  if (winTurn > 0) score += 1000 + (s.turns - winTurn + 1) * 300;
-  if (s.goal == MzGoal.all) score += (winTurn > 0 ? downsBeforeWin : foeLeft.where((l) => l <= 0).length) * 150;
-  if (s.mode == MzMode.wild && foeLeft.isNotEmpty) score += (1 - foeLeft[top]) * 200; // 못 이겨도 대장에게 가까이
-  score += dealt * 300;
-  score -= teamLeft.where((l) => l <= 0).length * 80;
-  score += teamLeft.fold(0.0, (a, b) => a + b) * 5; // 같으면 덜 다친 쪽
-  if (s.highBalls) {
-    for (final (i, f) in team.indexed) {
-      if (teamLeft[i] > 0) score += f.grade >= 6 ? 40 : (f.grade == 5 ? 25 : 0);
-    }
-  }
-  return MzPlan(
+  final aim = s.goal == MzGoal.top ? [top] : [for (var i = 0; i < foes.length; i++) i];
+  final plan = MzPlan(
     team: team,
     turns: turns,
-    score: score,
+    score: 0,
     foeLeft: foeLeft,
     teamLeft: teamLeft,
     order: order,
@@ -757,7 +769,20 @@ MzPlan simulate(
     gimmickTurn: gimmickTurn,
     winTurn: winTurn,
     topHp: winTurn > 0 ? 0 : math.max(0, foeHp[top]),
+    aim: aim,
   );
+  // 순서: 빨리 이기기 → (다 쓰러뜨리기 목표면) 쓰러뜨린 수 → 총피해 → 덜 다친 쪽. 앞의 것이 다르면 뒤는 보지 않는다
+  var rank = winTurn > 0 ? 100 + (s.turns - winTurn + 1) * 10 : 0;
+  if (s.goal == MzGoal.all) rank += winTurn > 0 ? downsBeforeWin : plan.foesDown;
+  var score = rank * mzRankStep + plan.total * 10;
+  score -= plan.oursDown;
+  score += teamLeft.fold(0.0, (a, b) => a + b);
+  if (s.highBalls) {
+    for (final (i, f) in team.indexed) {
+      if (teamLeft[i] > 0) score += f.grade >= 6 ? 40 : (f.grade == 5 ? 25 : 0);
+    }
+  }
+  return plan.withScore(score);
 }
 
 /// 피로 규칙을 지키는 순서 전부 (바로 앞 턴에 친 태그는 못 친다). 칠 태그가 없으면 -1(쉼)
@@ -786,7 +811,8 @@ List<List<int>> attackOrders(int teamSize, int turns) {
   return out;
 }
 
-/// 혼자 얼마나 잘 맞는지 (후보 줄이기용): 상대마다 주는 피해 비율의 합 (대장은 두 배)
+/// 혼자 얼마나 세게 치는지 (후보 줄이기용): 상대마다 보통 기술 + 기믹을 켠 한 방의 합 (대장은 두 배).
+/// 기믹은 종류마다 한 판 한 번이라 보통 기술도 같이 본다
 double soloScore(MzFighter f, List<MzFighter> foes) {
   var sum = 0.0;
   var top = 0;
@@ -794,7 +820,13 @@ double soloScore(MzFighter f, List<MzFighter> foes) {
     if (foes[i].grade > foes[top].grade) top = i;
   }
   for (final (i, foe) in foes.indexed) {
-    final v = math.min(1.2, strike(f, f.main, foe).damage / math.max(1, foe.hp));
+    final plain = strike(f, f.main, foe).damage;
+    final best = switch (f.gimmick) {
+      MzGimmick.mega => strike(f, f.main, foe, statBoost: 15).damage,
+      MzGimmick.tag => tagStrike(f, foe).damage,
+      _ => f.special == null ? plain : gimmickStrike(f, f.special!, foe).damage,
+    };
+    final v = plain + math.max(plain, best);
     sum += i == top ? v * 2 : v;
   }
   return sum;
@@ -836,7 +868,8 @@ List<MzPlan> bestPlans(
   MzLimit same = const MzLimit(),
 }) {
   if (mine.isEmpty || s.foes.isEmpty) return const [];
-  final n = candidates ?? (s.mode == MzMode.duo ? 9 : 14);
+  // 상대가 하나면 8장이면 된다 — 실제 태그 213장으로 견주니 20장을 다 해 본 것과 1위가 같았다 (2026-12-13)
+  final n = candidates ?? (s.mode == MzMode.duo ? 9 : (s.foes.length == 1 ? 8 : 14));
   final ranked = [...mine]..sort((a, b) => soloScore(b, s.foes).compareTo(soloScore(a, s.foes)));
   final pool = ranked.take(n).toList();
   final plans = <MzPlan>[];
@@ -971,28 +1004,17 @@ MzPlan? bestForTeam(
     }
   }
   if (tried.isEmpty) return null;
-  // 가운데 칸으로 비슷한 계획들 가운데 룰렛이 작게 나와도 이기는 쪽을 고른다 (같은 턴에 이기면 남은 HP 보다 확실함이 먼저)
-  tried.sort((a, b) => b.score.compareTo(a.score));
-  MzPlan sim(MzPlan p, MzWheelPick wheel) =>
-      simulate(team, s, p.order, p.gimmickTurn, roulette: roulette, mateOrder: p.mateOrder, wheel: wheel);
-  MzPlan? best, low;
-  var score = double.negativeInfinity;
-  var sure = false;
-  for (final p in tried.take(12)) {
-    if (p.score + mzSureScore < score) break; // 다 더해도 못 넘는다
-    final lo = sim(p, _min);
-    final safe = p.winTurn > 0 && lo.winTurn > 0 && lo.winTurn <= p.winTurn;
-    final v = p.score + (safe ? mzSureScore : lo.dealt * mzSureScore * 0.6);
-    if (v > score) {
-      (best, low, score, sure) = (p, lo, v, safe);
-    }
-  }
-  final hi = sim(best!, _max).dealt;
-  return best.withRange(low!.dealt, math.max(hi, best.dealt), score: score, sure: sure);
+  final best = tried.reduce((a, b) => b.score > a.score ? b : a);
+  MzPlan sim(MzWheelPick wheel) =>
+      simulate(team, s, best.order, best.gimmickTurn, roulette: roulette, mateOrder: best.mateOrder, wheel: wheel);
+  final lo = sim(_min), hi = sim(_max);
+  return best.withRange(
+    lo.dealt,
+    math.max(hi.dealt, best.dealt),
+    // 룰렛이 가장 작아도 같은 턴에 이기나
+    sure: best.winTurn > 0 && lo.winTurn > 0 && lo.winTurn <= best.winTurn,
+  );
 }
-
-/// 룰렛이 가장 작아도 이기는 계획의 점수 (이긴 턴 하나 차이 300 · 쓰러뜨린 수 150 보다는 작게)
-const mzSureScore = 100.0;
 
 /// 한 장만 더 있으면 — [base] 팀의 한 칸을 [c] 로 바꾸면 나아지는 계획
 class MzUpgrade {

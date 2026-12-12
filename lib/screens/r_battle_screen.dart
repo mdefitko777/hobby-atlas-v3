@@ -51,6 +51,7 @@ import 'r_battle_why.dart';
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_play_log_screen.dart' show PlayEditScreen;
+import 'r_tag_facts.dart';
 import 'r_qr_wallet.dart' show addQrPhoto, openQrFull, openTicketFull;
 import 't_photo_screen.dart' show PhotoChoice, askPhotoSource, photoPicker;
 
@@ -178,16 +179,6 @@ class _BattleScreenState extends State<BattleScreen> {
     _scroll.dispose();
     _rev.dispose();
     super.dispose();
-  }
-
-  /// 태그마다 가진 장 수 (지역 인쇄를 더함) — 2장이면 같은 태그를 두 번 쓸 수 있다
-  Map<String, int> _copiesOf(UserStore store) {
-    final out = <String, int>{};
-    for (final id in store.tagOwned) {
-      final t = mzTagOf(id);
-      out[t] = (out[t] ?? 0) + store.tagCount(id);
-    }
-    return out;
   }
 
   /// 팀 칸마다 모자란 태그인가 (한 장뿐인데 두 번 나오면 둘째부터)
@@ -331,8 +322,8 @@ class _BattleScreenState extends State<BattleScreen> {
           final data = snap.data!;
           if (!_restored) {
             _restore(data);
-          } else if (!mapEquals(_copiesOf(store), _had)) {
-            _had = _copiesOf(store);
+          } else if (!mapEquals(mzCopiesOf(store), _had)) {
+            _had = mzCopiesOf(store);
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) _recalc(data);
             });
@@ -691,7 +682,7 @@ class _BattleScreenState extends State<BattleScreen> {
 
   Future<void> _recalc(MzData data) async {
     final store = Marks.read(context).store;
-    final copies = _had = _copiesOf(store);
+    final copies = _had = mzCopiesOf(store);
     final foes = _foeFighters();
     final pool = [for (final c in _pool(data, store.tagOwned, store.tagStatus)) ?fighterOf(c)];
     if (foes.isEmpty || pool.isEmpty) {
@@ -1248,7 +1239,7 @@ class _BattleScreenState extends State<BattleScreen> {
   /// 순위 줄 · 내 3장 · A·B 버튼. [sheet] = 고르기 시트 안 — 내 3장이 먼저, 펼친 칸 없이, 고르면 닫힌다
   List<Widget> _rankRows(MzData data, UserStore store, {BuildContext? sheet}) {
     final foes = _foeFighters();
-    final copies = _copiesOf(store);
+    final copies = mzCopiesOf(store);
     final slotCards = _slotCards();
     final plans = _plans;
     TagCard cardOf(MzFighter f) => data.byTag[f.id]!;
@@ -1354,7 +1345,7 @@ class _BattleScreenState extends State<BattleScreen> {
   List<Widget> _turnSection(MzData data) {
     final plan = _live ?? _planOf(_sel);
     if (plan == null || plan.turns.isEmpty) return const [];
-    final lacking = _lacking([for (final f in plan.team) f.id], _copiesOf(Marks.read(context).store));
+    final lacking = _lacking([for (final f in plan.team) f.id], mzCopiesOf(Marks.read(context).store));
     return [
       SectionHeader(
         tr('턴'),
@@ -1394,6 +1385,8 @@ class _BattleScreenState extends State<BattleScreen> {
       _moveBar(data, plan),
       const SizedBox(height: 8),
       ?_rouletteBar(data, plan),
+      SectionHeader(tr('계산'), padding: _headPad),
+      _turnCalc(data, plan),
     ];
   }
 
@@ -1424,31 +1417,42 @@ class _BattleScreenState extends State<BattleScreen> {
     onCard: (c, foe) => _openCard(context, data, c, foe: foe),
   );
 
-  /// 이 턴에 쓰는 기술 · 위력 (우리 · 같이 하는 사람 · 상대) — 누르면 피해 풀이
-  Widget _moveBar(MzData data, MzPlan plan) {
+  /// 이 턴의 공격들 (우리 · 같이 하는 사람 · 상대)
+  List<({HitView view, MzHit hit, Color color})> _hitsOf(MzData data, MzPlan plan) {
     final team = [for (final f in plan.team) data.byTag[f.id]!], mates = _mateCards(data), foes = _slotCards();
     final t = arenaTurns(plan, foes.length, mates: mates.length)[_turnOf(plan)];
-    return MoveBar(
-      hits: [
-        for (final (who, hit, color) in [
-          (ArenaSide.ours, t.turn.ours, Gp.sideUs),
-          (ArenaSide.mate, t.turn.mate, Gp.star),
-          (ArenaSide.theirs, t.turn.theirs, Gp.sideFoe),
-        ])
-          if (hit != null)
-            if (arenaHit(
-                  t,
-                  who,
-                  foes: foes,
-                  team: team,
-                  mates: mates,
-                  onRecord: (foe, before, after) => _record(data, foe, before, after),
-                )
-                case final v?)
-              (card: v.card, hit: hit, color: color, onTap: () => showHitWhy(context, [v])),
-      ],
-    );
+    return [
+      for (final (who, hit, color) in [
+        (ArenaSide.ours, t.turn.ours, Gp.sideUs),
+        (ArenaSide.mate, t.turn.mate, Gp.star),
+        (ArenaSide.theirs, t.turn.theirs, Gp.sideFoe),
+      ])
+        if (hit != null)
+          if (arenaHit(
+                t,
+                who,
+                foes: foes,
+                team: team,
+                mates: mates,
+                onRecord: (foe, before, after) => _record(data, foe, before, after),
+              )
+              case final v?)
+            (view: v, hit: hit, color: color),
+    ];
   }
+
+  /// 쓰는 기술 · 위력 — 누르면 피해 풀이
+  Widget _moveBar(MzData data, MzPlan plan) => MoveBar(
+    hits: [
+      for (final h in _hitsOf(data, plan))
+        (card: h.view.card, hit: h.hit, color: h.color, onTap: () => showHitWhy(context, [h.view])),
+    ],
+  );
+
+  Widget _turnCalc(MzData data, MzPlan plan) => TurnCalc(
+    key: const Key('battle-turn-calc'),
+    hits: [for (final h in _hitsOf(data, plan)) (view: h.view, color: h.color)],
+  );
 
   /// 이 턴의 룰렛 (우리가 못 치는 턴이면 없음)
   Widget? _rouletteBar(MzData data, MzPlan plan, {bool big = false}) {
@@ -1503,14 +1507,14 @@ class _BattleScreenState extends State<BattleScreen> {
     HelpItem(Icons.flag_outlined, tr('3 대 3 은 가장 높은 등급 상대가 쓰러지면 끝나요 — 빨리 이기는 조합이 위')),
     HelpItem(Icons.favorite, tr('♥ 숫자 = 못 이길 때 그 상대에게 남는 HP')),
     HelpItem(Icons.star_border, tr('★ 를 켜면 등급이 가장 높은 상대만 노려요')),
-    HelpItem(Icons.bar_chart, tr('막대: 진한 칸 = 룰렛이 가장 작게 나올 때, 옅은 칸 = 가장 크게 나올 때')),
+    HelpItem(Icons.bar_chart, tr('총피해 = 남은 HP 로 자르지 않고 다 더한 피해 (상대가 셋이면 셋의 합)')),
     HelpItem(Icons.bedtime, tr('숫자 = 치는 턴, 달 = 한 번도 안 치는 태그 — 안 치는 태그만 다른 조합은 피해가 같아서 하나로 묶어요')),
     HelpItem(Icons.touch_app_outlined, tr('카드를 누르면 도감 정보와 주는 피해, ＋ · － 로 가진 장 수를 바꿔요 (2장이면 두 번 나올 수 있어요)')),
     HelpItem(Icons.bolt_outlined, tr('친 태그는 다음 턴에 쉬고, 그다음 턴에 다시 칠 수 있어요')),
     HelpItem(Icons.support_outlined, tr('서포트는 처음 1/3, 상대를 쓰러뜨릴 때마다 2/4 · 3/5 — 실패하면 공격 +10 (계획은 +10 으로)')),
     HelpItem(Icons.people_outline, tr('둘이서: 왼쪽 = 나, 오른쪽 = 같이 하는 사람 · 룰렛은 둘 중 높은 쪽 · 서포트 없음 · 보스 HP 는 추정')),
     HelpItem(Icons.swap_vert, tr('가운데 꺾은줄: 파랑 = 우리가 먼저, 빨강 = 상대가 먼저')),
-    HelpItem(Icons.format_list_numbered, tr('순위: 빨리 이기는 팀 → 룰렛이 작게 나와도 이기는 팀 → HP 가 많이 남는 팀')),
+    HelpItem(Icons.format_list_numbered, tr('순위: 빨리 이기는 팀 → 많이 쓰러뜨리는 팀 → 총피해가 큰 팀')),
     HelpItem(Icons.casino_outlined, tr('판 중에 나온 룰렛 칸을 누르면 그 턴까지는 그대로 두고 남은 턴을 다시 짜요')),
     HelpItem(Icons.calculate_outlined, tr('깎인 숫자나 기술을 누르면 위력 · 공격 · 방어 · 타입으로 왜 이만큼인지 보여요')),
     HelpItem(Icons.track_changes, tr('상대 HP 막대를 누르고 실제로 깎인 만큼 적으면 계산이 맞춰져요')),
@@ -1909,11 +1913,9 @@ class _MyRow extends StatelessWidget {
                     Icon(Icons.person_outline, size: Gp.iM, color: Gp.accent),
                     const SizedBox(width: 4),
                     WinTag(p),
+                    const Spacer(),
+                    TotalHit(p),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: DamageBar(low: p.low, high: p.high, marker: t?.dealt),
-                    ),
-                    const SizedBox(width: 4),
                     CmpBox(key: const ValueKey('battle-cmp-my'), slot: cmp, onTap: onCheck),
                     IconButton(
                       key: const ValueKey('battle-deck-save-my'),
@@ -1930,6 +1932,7 @@ class _MyRow extends StatelessWidget {
                 )
               else
                 const SizedBox(height: 6),
+              if (p != null) ...[totalCalcText(p), const SizedBox(height: 6)],
               Row(
                 children: [
                   if (p == null) ...[
@@ -1974,7 +1977,7 @@ class _MyRow extends StatelessWidget {
   }
 }
 
-/// RB-7 한 장만 더 — 그림 · 🏳 3 → 2 · 피해 +n% · ♡
+/// RB-7 한 장만 더 — 그림 · 🏳 3 → 2 · 총피해 196 → 245 · ♡
 class _UpgradeRow extends StatelessWidget {
   const _UpgradeRow({
     super.key,
@@ -1994,7 +1997,6 @@ class _UpgradeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = up.base, p = up.plan;
     final faster = p.winTurn > 0 && (b.winTurn == 0 || p.winTurn < b.winTurn);
-    final dd = ((p.dealt - b.dealt) * 100).round();
     final red = TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.danger);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, 4, 4),
@@ -2011,7 +2013,11 @@ class _UpgradeRow extends StatelessWidget {
                   Text('${b.winTurn > 0 ? b.winTurn : '–'} → ${p.winTurn}', style: red),
                   const SizedBox(width: 12),
                 ],
-                if (dd > 0) Text('+$dd%', style: red),
+                Text(
+                  '${tr('총피해')} ',
+                  style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                ),
+                Text('${b.total} → ${p.total}', style: red),
               ],
             ),
           ),

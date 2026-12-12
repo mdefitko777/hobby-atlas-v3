@@ -19,6 +19,7 @@ import 'r_battle_arena.dart' show HpBarPainter, RouletteCoin;
 import 'r_battle_why.dart' show moveLabel, powerLabel;
 import 'r_mezastar_screen.dart' show typeIcon;
 import 'r_mezastar_tools.dart';
+import 'r_tag_facts.dart';
 import 'r_rank_parts.dart';
 
 Future<void> _sheet(BuildContext context, Key key, List<Widget> Function(BuildContext sheet) children) =>
@@ -93,6 +94,16 @@ Future<void> showOrderSheet(
       tr('순서'),
       padding: rankHeadPad.copyWith(right: Gp.gutter),
       trailing: RankLeft(plan.winTurn > 0 ? 0 : plan.topHp, size: 22),
+    ),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 10),
+      child: Row(
+        children: [
+          TotalHit(plan, size: 22),
+          const SizedBox(width: 12),
+          Expanded(child: totalCalcText(plan)),
+        ],
+      ),
     ),
     for (final (i, h) in hits.indexed)
       _Step(
@@ -169,7 +180,7 @@ class _Step extends StatelessWidget {
                       if (roll > 0) ...[const SizedBox(width: 6), RouletteCoin(roll, size: 26)],
                       const Spacer(),
                       RankHit(
-                        (before - after) * hp,
+                        hit.raw(0),
                         size: 22,
                         onTap: s == null
                             ? null
@@ -187,6 +198,8 @@ class _Step extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (s != null) CalcText(s, scale: hit.scale, bonus: hit.bonus),
+                  const SizedBox(height: 4),
                   _hpBar(before, after, height: 14),
                   const SizedBox(height: 4),
                   Row(
@@ -281,8 +294,21 @@ Future<void> showStrikeSheet(
     for (final x in [strike, ?strike.second]) ...[
       if (!identical(x, strike))
         Divider(height: 24, thickness: 0.5, indent: Gp.gutter, endIndent: Gp.gutter, color: Gp.line),
-      ..._strikeRows(by, x, defTypes: defTypes, scale: scale, bonus: bonus),
+      ..._strikeRows(by, x, whole: strike, defTypes: defTypes, scale: scale, bonus: bonus),
     ],
+    // 치는 태그의 약점 (맞는 쪽 약점은 방어 칸 아래)
+    SectionHeader(tr('타입'), padding: rankHeadPad),
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RankPic(by, width: 72, height: 54),
+          const SizedBox(width: 12),
+          Expanded(child: TypeMatch(by.types)),
+        ],
+      ),
+    ),
   ];
 });
 
@@ -290,6 +316,7 @@ Future<void> showStrikeSheet(
 List<Widget> _strikeRows(
   TagCard by,
   MzStrike strike, {
+  required MzStrike whole,
   required List<String> defTypes,
   required double scale,
   required int bonus,
@@ -302,13 +329,6 @@ List<Widget> _strikeRows(
   final roll = strike.roulette - bonus;
   final scaled = (scale - 1).abs() > 0.005;
   Widget text(String s) => Text(s, maxLines: 1, style: rankSmall);
-  final formula = [
-    '${mzDamageScale.round()} × ${_n(strike.off + strike.roulette)} ÷ ${_n(strike.defStat)}',
-    if (strike.ar != 100) multLabel(strike.ar / 100),
-    if (strike.stab != 1) _n(strike.stab),
-    if (strike.type != 1) multLabel(strike.type),
-    if (scaled) scale.toStringAsFixed(2),
-  ].join(' × ');
   return [
     SectionHeader(tr('공격'), padding: rankHeadPad),
     _panel('+', [
@@ -317,6 +337,13 @@ List<Widget> _strikeRows(
       if (roll > 0) rankCell(text(tr('룰렛')), RouletteCoin(roll, size: 28)),
       if (bonus > 0) rankCell(text(tr('서포트')), rankNum('$bonus')),
     ]),
+    if (identical(strike, whole)) ...[
+      SectionHeader(tr('룰렛'), padding: rankHeadPad),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+        child: TagWheels(by, used: whole, bonus: bonus),
+      ),
+    ],
     SectionHeader(tr('방어'), padding: rankHeadPad),
     _panel('', [
       rankCell(
@@ -328,6 +355,8 @@ List<Widget> _strikeRows(
         rankNum(_n(strike.defStat)),
       ),
     ]),
+    if (defTypes.isNotEmpty && identical(strike, whole))
+      Padding(padding: const EdgeInsets.fromLTRB(Gp.gutter, 10, Gp.gutter, 0), child: TypeMatch(defTypes)),
     SectionHeader(tr('기술'), padding: rankHeadPad),
     Padding(
       padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 8),
@@ -361,14 +390,15 @@ List<Widget> _strikeRows(
         ),
       if (scaled) rankCell(text(tr('실제 기록')), rankNum('×${scale.toStringAsFixed(2)}')),
     ]),
+    Padding(padding: const EdgeInsets.fromLTRB(Gp.gutter, 10, Gp.gutter, 0), child: MoveMatch(move.type)),
     Padding(
-      padding: const EdgeInsets.fromLTRB(Gp.gutter, 16, Gp.gutter, 0),
+      padding: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 0),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Row(
           children: [
             Text(
-              '$formula = ',
+              '${calcOf(strike, scale: scale, bonus: bonus)} = ',
               style: TextStyle(fontSize: Gp.t14, color: Gp.muted),
             ),
             rankNum('${damage.round()}', color: Gp.danger, size: 22),

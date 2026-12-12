@@ -413,7 +413,7 @@ class _Arena extends StatelessWidget {
                     if (ours != null)
                       _HitBadge(
                         type: ours.move.type,
-                        lost: data.foeBefore[i] - data.foeMid[i],
+                        lost: ours.raw(i),
                         hp: ours.maxHp[i],
                         onTap: () => widget.why(context, data, ArenaSide.ours),
                       ),
@@ -443,7 +443,7 @@ class _Arena extends StatelessWidget {
                     if (theirs != null)
                       _HitBadge(
                         type: theirs.move.type,
-                        lost: data.teamBefore[i] - data.teamAfter[i],
+                        lost: theirs.raw(i),
                         hp: theirs.maxHp[i],
                         onTap: () => widget.why(context, data, ArenaSide.theirs),
                       ),
@@ -805,7 +805,7 @@ class _DuoArena extends StatelessWidget {
                               : _HitBadge(
                                   key: ValueKey('battle-turn-${t.turn}-${i == 0 ? 'ours' : 'mate'}-badge'),
                                   type: h.move.type,
-                                  lost: before - after,
+                                  lost: h.raw(0),
                                   hp: h.maxHp[0],
                                   onTap: () => widget.why(context, data, i == 0 ? ArenaSide.ours : ArenaSide.mate),
                                 ),
@@ -919,7 +919,9 @@ class _DuoArena extends StatelessWidget {
                             bottom: dims.pic(cards[at], 1).height - 8,
                             child: _HitBadge(
                               type: foeType,
-                              lost: before[at] - after[at],
+                              lost: who == 'mate'
+                                  ? (t.theirs!.mateStrikes[at]?.damage ?? 0) * t.theirs!.scale
+                                  : t.theirs!.raw(at),
                               hp: t.theirs!.maxHp[who == 'mate' ? widget.teamCards.length + at : at],
                               onTap: () => widget.why(context, data, ArenaSide.theirs),
                             ),
@@ -969,7 +971,7 @@ class _HitBadge extends StatelessWidget {
   const _HitBadge({super.key, required this.type, required this.lost, required this.hp, this.onTap});
   final String type;
 
-  /// 깎인 비율 (0–1) · 가득 찬 HP → 크게 = 깎인 HP, 작게 = %
+  /// 준 피해(남은 HP 로 자르지 않음) · 가득 찬 HP → 크게 = 피해, 작게 = %
   final double lost, hp;
   final VoidCallback? onTap;
 
@@ -989,7 +991,7 @@ class _HitBadge extends StatelessWidget {
         children: [
           ClipRRect(borderRadius: BorderRadius.circular(Gp.rSmall), child: typeIcon(type, size: 32)),
           const SizedBox(width: 6),
-          DamageText(hp: lost * hp, share: lost, color: Colors.white),
+          DamageText(hp: lost, share: hp <= 0 ? 0 : lost / hp, color: Colors.white),
         ],
       ),
     ),
