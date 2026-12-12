@@ -13,7 +13,7 @@
 // │ RB-2  │ _FoeSlots (TagTile) · 머리 아이콘    │ 상대 그림 칸 · 숫자 = 상대가 치는 순서 · 📷 화면 찍어 채우기 │ P06 · P07 │
 // │ RB-3  │ TileRow · TagTile                   │ 둘이서: 같이 하는 사람 3장 (같이 쓰는 도감 · 전체에서) │ P06 │
 // │ RB-4  │ RankRow ×5 · 머리 아이콘           │ 추천: 빨리 이기는 순 → 피해 순 · 🏳 이긴 턴 · 막대(룰렛 최소~최대) · 리본(내 태그만) · 설정 · 필터 │ P01 · P04 │
-// │ RB-5  │ _MyRow                             │ 내 3장: 점선 칸 → 고르기 · 1위와 차이 · 파란 금 = 1위 │ P06 │
+// │ RB-5  │ _MyRow                             │ 내 3장: 1–2장만 고르면 빈 칸을 채워 준다(흐림 + 점선) · 1위와 차이 · 파란 금 = 1위 │ P06 │
 // │ RB-6  │ FilledButton 「A · B」             │ A · B 두 줄 비교 → BattleCompareScreen │ P07 │
 // │ RB-7  │ _UpgradeRow                        │ 한 장만 더: 🏳 3 → 2 · 피해 +n% · ♡ 좋아요 │ P07 │
 // │ RB-8  │ BattleTeamCards (고른 줄을 펼침)    │ 3장 크게: 타입 · 배율 · 끝난 뒤 HP · 치는 턴 · 가진 장 수 ±, 누르면 도감 상세 │ P06 · P10 │
@@ -71,6 +71,13 @@ List<MzUpgrade> _upgrade((List<MzFighter>, List<MzFighter>, MzSetup, MzLimit) a)
 @visibleForTesting
 Future<List<MzPlan>> Function(List<MzFighter> pool, MzSetup setup, MzLimit same) battlePlanner = (m, s, n) =>
     compute(_plan, (m, s, n));
+
+/// 내 3장의 빈 칸 채우기 — (고른 태그, 채울 수 있는 태그, 조건, 같은 포켓몬 최대)
+@visibleForTesting
+Future<MzPlan?> Function(List<MzFighter> must, List<MzFighter> pool, MzSetup setup, MzLimit same) battleFiller =
+    (u, m, s, n) => compute(_fill, (u, m, s, n));
+
+MzPlan? _fill((List<MzFighter>, List<MzFighter>, MzSetup, MzLimit) a) => fillTeam(a.$1, a.$2, a.$3, same: a.$4);
 
 /// 한 장만 더 있으면 — (내 태그, 도감 태그, 조건, 같은 포켓몬 최대)
 @visibleForTesting
@@ -681,12 +688,21 @@ class _BattleScreenState extends State<BattleScreen> {
     final ask = ++_ask;
     setState(() => _busy = true); // STATE: 계산 중
     final setup = _makeSetup();
-    final plans = await battlePlanner(pool, setup, MzLimit(maxSame: _maxSame, copies: copies, strict: _onlyMine));
+    final limit = MzLimit(maxSame: _maxSame, copies: copies, strict: _onlyMine);
+    final my = _myFighters();
+    final (plans, myPlan) = await (
+      battlePlanner(pool, setup, limit),
+      my.isEmpty
+          ? Future<MzPlan?>.value()
+          : my.length >= 3
+          ? Future.value(bestForTeam(my, setup))
+          : battleFiller(my, pool, setup, limit).then((p) => p == null ? null : _inSlotOrder(p, setup)),
+    ).wait;
     if (!mounted || ask != _ask) return;
     setState(() {
       _plans = plans; // STATE: 계산 결과 · 룰렛은 새 계획이라 비움
       _setup = setup;
-      _myPlan = _calcMy(setup);
+      _myPlan = myPlan;
       if (_sel == 'my' ? _myPlan == null : (int.tryParse(_sel.substring(1)) ?? 99) >= plans.length) _sel = 'r0';
       _cmp.removeWhere((k) => k == 'my' ? _myPlan == null : (int.tryParse(k.substring(1)) ?? 99) >= plans.length);
       _roulette.clear();
@@ -706,10 +722,67 @@ class _BattleScreenState extends State<BattleScreen> {
     });
   }
 
-  MzPlan? _calcMy(MzSetup setup) {
-    final team = [for (final c in _my) ?(c == null ? null : fighterOf(c))];
-    if (team.isEmpty || setup.foes.isEmpty) return null;
-    return bestForTeam(team, setup);
+  List<MzFighter> _myFighters() => [for (final c in _my) ?(c == null ? null : fighterOf(c))];
+
+  /// 빈 칸이 남았을 때 꼭 쳐야 하는 팀 칸 (고른 태그의 자리)
+  List<int> _useSlots() {
+    final plan = _myPlan;
+    if (plan == null || _myFighters().length >= 3) return const [];
+    final left = [for (var i = 0; i < plan.team.length; i++) i];
+    return [
+      for (final f in _myFighters())
+        if (left.where((k) => plan.team[k].id == f.id).firstOrNull case final k?) (left..remove(k), k).$2,
+    ];
+  }
+
+  /// [fillTeam] 의 팀(고른 것 → 채운 것)을 화면 칸 순서로 — 작은 그림 · 큰 그림 · 맨 위 줄이 같은 순서가 되게
+  MzPlan _inSlotOrder(MzPlan p, MzSetup setup) {
+    final n = _myFighters().length;
+    if (p.team.length <= n) return p;
+    final must = [for (var i = 0; i < n; i++) i], add = [for (var i = n; i < p.team.length; i++) i];
+    final at = [
+      for (final c in _my)
+        if (c != null && fighterOf(c) != null)
+          ?must.isEmpty ? null : must.removeAt(0)
+        else if (c == null)
+          ?add.isEmpty ? null : add.removeAt(0),
+      ...must,
+      ...add,
+    ];
+    return bestForTeam(
+          [for (final i in at) p.team[i]],
+          setup,
+          use: [
+            for (final (k, i) in at.indexed)
+              if (i < n) k,
+          ],
+        ) ??
+        p;
+  }
+
+  /// 내 3장 줄의 칸 — 고른 칸은 그대로, 빈 칸엔 채운 태그. 계획이 아직 옛 칸의 것이면(계산 중) 고른 것만
+  List<_MySlot> _mySlots(MzData data) {
+    final plan = _myPlan;
+    final left = [for (var i = 0; i < (plan?.team.length ?? 0); i++) i];
+    final at = <int?>[null, null, null];
+    var stale = plan == null;
+    for (final (i, c) in _my.indexed) {
+      if (c == null || fighterOf(c) == null) continue;
+      final k = left.where((k) => plan!.team[k].id == c.tagId).firstOrNull;
+      k == null ? stale = true : left.remove(at[i] = k);
+    }
+    final turns = plan == null ? const <List<int>>[] : turnsOf(plan);
+    return [
+      for (final (i, c) in _my.indexed)
+        if (stale)
+          (card: c, auto: false, turns: null)
+        else if (c != null)
+          (card: c, auto: false, turns: at[i] == null ? null : turns[at[i]!])
+        else if (left.isNotEmpty && data.byTag[plan!.team[left.first].id] != null)
+          (card: data.byTag[plan.team[left.first].id], auto: true, turns: turns[left.removeAt(0)])
+        else
+          (card: null, auto: false, turns: null),
+    ];
   }
 
   MzPlan? _planOf(String key) {
@@ -740,6 +813,8 @@ class _BattleScreenState extends State<BattleScreen> {
             if (e.value <= last) e.value: e.key,
         },
         fixedMate: cur.mateOrder.take(last + 1).toList(),
+        // 내 3장의 빈 칸을 채운 계획이면 고른 태그는 다시 짜도 꼭 친다
+        use: _sel == 'my' ? _useSlots() : const [],
         roulette: {..._roulette},
       );
     });
@@ -1159,24 +1234,26 @@ class _BattleScreenState extends State<BattleScreen> {
 
     int? cmpOf(String k) => _cmp.contains(k) ? _cmp.indexOf(k) : null;
     final my = _myPlan;
+    final slots = _mySlots(data);
     final mine = _MyRow(
-      cards: _my,
+      slots: slots,
       plan: my,
       top: plans?.firstOrNull,
       selected: _sel == 'my',
       cmp: cmpOf('my'),
       saved: my != null && _hasDeck(my.team),
-      missing: _lacking([for (final c in _my) c?.tagId ?? ''], copies),
+      missing: _lacking([for (final s in slots) s.card?.tagId ?? ''], copies),
       detail: my == null ? null : detailOf('my', my),
-      onSlot: (i) => _my[i] == null
-          ? _pickMy(data, i)
-          : _openCard(
-              context,
-              data,
-              _my[i]!,
-              onChange: () => _pickMy(data, i),
-              onClear: () => _change(data, () => _my[i] = null), // STATE: 내 3장 칸 비우기
-            ),
+      onSlot: (i) => switch (slots[i].card) {
+        null => _pickMy(data, i),
+        final c => _openCard(
+          context,
+          data,
+          c,
+          onChange: () => _pickMy(data, i),
+          onClear: slots[i].auto ? null : () => _change(data, () => _my[i] = null), // STATE: 내 3장 칸 비우기
+        ),
+      },
       onClear: (i) => _change(data, () => _my[i] = null), // STATE: 내 3장 칸 비우기
       onTap: () => pick('my'),
       onCheck: () => _toggleCmp('my'),
@@ -1738,10 +1815,14 @@ class _DashPainter extends CustomPainter {
   bool shouldRepaint(_DashPainter old) => old.color != color;
 }
 
-/// RB-5 내 3장 — 비었으면 점선 칸, 고르면 순위 줄과 같은 모양 + 1위와 차이 (길게 누르면 칸 비우기)
+/// 내 3장 칸 하나 — [auto] = 빈 칸을 채운 태그, [turns] = 치는 턴
+typedef _MySlot = ({TagCard? card, bool auto, List<int>? turns});
+
+/// RB-5 내 3장 — 비었으면 점선 칸, 고르면 순위 줄과 같은 모양 + 1위와 차이 (길게 누르면 칸 비우기).
+/// 1–2장만 고르면 나머지는 채운 태그 (흐린 그림 + 점선 테)
 class _MyRow extends StatelessWidget {
   const _MyRow({
-    required this.cards,
+    required this.slots,
     required this.plan,
     required this.top,
     required this.selected,
@@ -1756,7 +1837,7 @@ class _MyRow extends StatelessWidget {
     this.detail,
   });
   final Widget? detail;
-  final List<TagCard?> cards;
+  final List<_MySlot> slots;
   final MzPlan? plan, top;
   final bool selected, saved;
   final int? cmp;
@@ -1770,10 +1851,6 @@ class _MyRow extends StatelessWidget {
     final p = plan;
     final t = top;
     final gap = p == null || t == null ? '' : joinDot(planGap(p, t));
-    // 화면 칸 → 계획의 팀 칸 (빈 칸은 빠진다)
-    final byTeam = p == null ? const <List<int>>[] : turnsOf(p);
-    var k = 0;
-    final turns = [for (final c in cards) c == null || c.battle == null || k >= byTeam.length ? null : byTeam[k++]];
     return Container(
       key: const Key('battle-my'),
       margin: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 3),
@@ -1826,12 +1903,18 @@ class _MyRow extends StatelessWidget {
                   ],
                   for (var i = 0; i < 3; i++) ...[
                     if (i > 0) const SizedBox(width: 8),
-                    if (cards[i] case final c?)
+                    if (slots[i].card case final c?)
                       GestureDetector(
                         key: ValueKey('battle-my-$i'),
                         onTap: () => onSlot(i),
-                        onLongPress: () => onClear(i),
-                        child: BattlePic(c, size: 54, missing: missing[i], turns: turns[i]),
+                        onLongPress: slots[i].auto ? null : () => onClear(i),
+                        child: slots[i].auto
+                            ? CustomPaint(
+                                key: ValueKey('battle-my-auto-$i'),
+                                foregroundPainter: _DashPainter(Gp.faint),
+                                child: BattlePic(c, size: 54, missing: missing[i], faint: true, turns: slots[i].turns),
+                              )
+                            : BattlePic(c, size: 54, missing: missing[i], turns: slots[i].turns),
                       )
                     else
                       _DashSlot(key: ValueKey('battle-my-$i'), size: 54, onTap: () => onSlot(i)),

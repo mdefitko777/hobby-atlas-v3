@@ -813,8 +813,53 @@ List<MzPlan> bestPlans(
   return plans.where((p) => fought.add(p.foughtKey)).take(limit).toList();
 }
 
+/// 고른 1–2장([must])은 그대로 두고 빈 칸을 [pool] 에서 채운 가장 좋은 계획 (2026-12-12 주인).
+/// 팀 앞쪽 = 고른 태그(고른 순서대로), 뒤쪽 = 채운 태그. 고른 태그는 모두 한 번은 친다 ([bestForTeam] 의 use).
+/// 채울 태그가 없으면 고른 것만으로 짠다
+MzPlan? fillTeam(List<MzFighter> must, List<MzFighter> pool, MzSetup s, {MzLimit same = const MzLimit()}) {
+  if (must.isEmpty || s.foes.isEmpty) return null;
+  final use = [for (var i = 0; i < must.length; i++) i];
+  MzPlan? plan(List<MzFighter> team) => bestForTeam(team, s, use: use);
+  if (must.length >= 3) return bestForTeam(must, s);
+
+  // 고른 것끼리 이미 같은 포켓몬이면 (직접 골랐으니 둔다) 채우는 태그만 본다
+  final free = !fitsSame(must, same);
+  final kinds = {for (final f in must) f.kind};
+  bool fits(List<MzFighter> add) =>
+      free ? fitsSame(add, same) && !add.any((f) => kinds.contains(f.kind)) : fitsSame([...must, ...add], same);
+
+  final duo = s.mode == MzMode.duo;
+  final n = must.length == 2 ? (duo ? 40 : 80) : (duo ? 14 : 24);
+  final score = {for (final f in pool) f: soloScore(f, s.foes)};
+  final near = ([
+    for (final f in pool)
+      if (fits([f])) f,
+  ]..sort((a, b) => score[b]!.compareTo(score[a]!))).take(n).toList();
+  MzPlan? best;
+  void tryAdd(List<MzFighter> add) {
+    if (!fits(add)) return;
+    final p = plan([...must, ...add]);
+    if (p != null && (best == null || p.score > best!.score)) best = p;
+  }
+
+  if (must.length == 1) {
+    for (var a = 0; a < near.length; a++) {
+      for (var b = a; b < near.length; b++) {
+        tryAdd([near[a], near[b]]);
+      }
+    }
+  }
+  if (best == null) {
+    for (final f in near) {
+      tryAdd([f]);
+    }
+  }
+  return best ?? bestForTeam(must, s);
+}
+
 /// 팀 하나로 가장 좋은 계획 — 순서(피로 규칙) · 기믹 켤 턴(· 둘이서면 같이 하는 사람 순서)을 다 해 본다.
 /// 판 중에 룰렛을 넣으면: [fixed] = 이미 친 턴들의 순서, [fixedGimmick] = 그 턴들에 기믹을 켠 팀 칸 (턴 → 칸),
+/// [use] = 꼭 한 번은 쳐야 하는 칸 (직접 고른 태그),
 /// [fixedMate] = 같이 하는 사람의 이미 친 순서, [roulette] = 턴 → 나온 룰렛 칸. 앞 턴은 그대로 두고 남은 턴만 다시 고른다
 MzPlan? bestForTeam(
   List<MzFighter> team,
@@ -822,6 +867,7 @@ MzPlan? bestForTeam(
   List<int> fixed = const [],
   Map<int, int> fixedGimmick = const {},
   List<int> fixedMate = const [],
+  List<int> use = const [],
   Map<int, int> roulette = const {},
 }) {
   if (team.isEmpty) return null;
@@ -834,6 +880,7 @@ MzPlan? bestForTeam(
   final tried = <MzPlan>[];
   for (final order in attackOrders(team.length, s.turns)) {
     if (fixed.indexed.any((e) => order[e.$1] != e.$2)) continue;
+    if (use.any((i) => !order.contains(i))) continue;
     // 기믹이 있는 칸마다 켤 턴 (그 칸이 치는 턴 중 하나, 또는 안 씀) — 종류마다 한 판 한 번
     final gimmicky = [
       for (var i = 0; i < team.length; i++)
