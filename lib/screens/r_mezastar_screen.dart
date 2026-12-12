@@ -28,6 +28,7 @@
 // │ R-10 │ AppBar 오른쪽 ? (HelpButton)       │ 칸 색 · 누르기 · 아이콘 뜻 한 줄씩        │ P10           │
 // │ R-11 │ TagCollectionSection (F 컬렉션 안)  │ 좋아요 · 구매함 탭 끝의 "태그 · 픽" 줄    │ P06 · P01     │
 // │ R-14 │ 태그 시트 SoftTag 「{이름} 표시」     │ 친구와 같이 쓰는 도감에서 친구가 표시한 칸 (u_books.dart UB-4) │ P01 │
+// │ R-15 │ TogglePill · _SetGoneButton · 👁 │ 지금 못 구함: 태그 하나 · 탄 전체 · 숨기기       │ P01 · P04     │
 // │ R-12 │ TagEdge (r_tag_edge.dart)           │ 화면 오른쪽 끝 손잡이 → 태그 도감 입구 판 (포켓몬 채널, 켤지 한 번 묻기) │ P07 · P06 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 도감 카드 → R(쌓기) → 태그 시트(덮기). 검색 결과 · 컬렉션 줄 → 태그 시트(덮기) → R(쌓기).
@@ -102,6 +103,126 @@ void toggleTagOwn(BuildContext context, TagCard c) {
     context,
     before == CollectStatus.owned ? tr('구매함에서 뺐어요') : trf('「{name}」 구매함에 넣었어요', {'name': c.name}),
     onUndo: () => count > 0 ? store.setTagCount(c.id, count) : store.setTagStatus(c.id, before),
+  );
+}
+
+/// 태그 id → 나오는 탄들. 레귤러처럼 여러 탄에서 나오는 태그는 한 탄이 끝나도 다른 탄에서 구할 수 있다
+Map<String, Set<String>> _setsOfTag(TagBook b) {
+  final m = <String, Set<String>>{};
+  for (final c in b.cards) {
+    if (!c.isSupport) (m[c.tagId] ??= {}).addAll(c.setIds);
+  }
+  return m;
+}
+
+/// 탄 전체가 「지금 못 구함」 인가 — 그 탄에만 있는 태그가 다 켜졌을 때
+bool isSetGone(UserStore store, TagBook b, String setId) {
+  if (store.tagGone.isEmpty) return false;
+  final only = [
+    for (final e in _setsOfTag(b).entries)
+      if (e.value.length == 1 && e.value.contains(setId)) e.key,
+  ];
+  return only.isNotEmpty && only.every(store.isTagGone);
+}
+
+/// 탄 전체를 지금 못 구함으로 켜고 끄기 + 토스트(되돌리기). 여러 탄에 있는 태그는 그 탄들이 모두 꺼졌을 때만 켠다
+void toggleSetGone(BuildContext context, TagBook b, TagSet set) {
+  final store = Marks.read(context).store;
+  final before = {...store.tagGone};
+  final on = !isSetGone(store, b, set.id);
+  final sets = _setsOfTag(b);
+  if (on) {
+    store.setTagsGone([
+      for (final e in sets.entries)
+        if (e.value.contains(set.id) && e.value.every((s) => s == set.id || isSetGone(store, b, s))) e.key,
+    ], true); // STATE: 탄 전체 지금 못 구함
+  } else {
+    store.setTagsGone([
+      for (final e in sets.entries)
+        if (e.value.contains(set.id)) e.key,
+    ], false);
+  }
+  final now = {...store.tagGone};
+  showToast(
+    context,
+    on ? trf('「{name}」 지금 못 구함', {'name': set.name}) : tr('지금 못 구함을 껐어요'),
+    onUndo: () =>
+        on ? store.setTagsGone(now.difference(before), false) : store.setTagsGone(before.difference(now), true),
+  );
+}
+
+/// 지금 못 구함 단추 — 이 태그만 / 탄 전체를 고른다 (2026-12-13 주인: 1탄은 이제 통째로 못 구한다).
+/// 켜진 태그인데 탄 전체가 켜진 것이 아니면 바로 끈다
+Future<void> pickTagGone(BuildContext context, TagCard c, TagBook? b) async {
+  final store = Marks.read(context).store;
+  final on = store.isTagGone(c.id);
+  final sets = [
+    for (final id in c.setIds)
+      if (b?.set(id) case final s? when !on || isSetGone(store, b!, id)) s,
+  ];
+  if (sets.isEmpty) return toggleTagGone(context, c);
+  final pick = await showPickSheet<int>(
+    context,
+    title: tr('지금 못 구함'),
+    values: [-1, for (final (i, _) in sets.indexed) i],
+    current: -2,
+    label: (i) => i < 0 ? tr('이 태그만') : trf('{name} 전체', {'name': sets[i].name}),
+  );
+  if (pick == null || !context.mounted) return;
+  pick < 0 ? toggleTagGone(context, c) : toggleSetGone(context, b!, sets[pick]);
+}
+
+/// 태그 하나 지금 못 구함 켜고 끄기 + 토스트(되돌리기)
+void toggleTagGone(BuildContext context, TagCard c) {
+  final store = Marks.read(context).store;
+  final on = !store.isTagGone(c.id);
+  store.setTagGone(c.id, on); // STATE: 지금 못 구함 → 칸 자물쇠 · 숨기기
+  showToast(
+    context,
+    on ? trf('「{name}」 지금 못 구함', {'name': c.name}) : tr('지금 못 구함을 껐어요'),
+    onUndo: () => store.setTagGone(c.id, !on),
+  );
+}
+
+/// R-15 지금 못 구하는 태그 — 칸 오른쪽 아래 자물쇠 시계
+class GoneIcon extends StatelessWidget {
+  const GoneIcon({super.key});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tr('지금 못 구함'),
+    child: Container(
+      width: 20,
+      height: 20,
+      decoration: BoxDecoration(color: Gp.ink.withValues(alpha: 0.72), shape: BoxShape.circle),
+      child: Icon(Icons.lock_clock, size: 13, color: Gp.bg),
+    ),
+  );
+}
+
+/// 그림 왼쪽 아래 「없음」 — 지금 못 구하는 태그면 자물쇠 시계도 (배틀 추천 · 순위)
+class MissingTag extends StatelessWidget {
+  const MissingTag(this.card, {super.key});
+  final TagCard card;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+    decoration: BoxDecoration(color: Gp.danger, borderRadius: BorderRadius.circular(Gp.rSmall)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          tr('없음'),
+          textScaler: TextScaler.noScaling,
+          style: const TextStyle(fontSize: Gp.t11 - 1, fontWeight: FontWeight.w700, color: Colors.white),
+        ),
+        if (Marks.of(context).store.isTagGone(card.id)) ...[
+          const SizedBox(width: 2),
+          Icon(Icons.lock_clock, size: 11, color: Colors.white, semanticLabel: tr('지금 못 구함')),
+        ],
+      ],
+    ),
   );
 }
 
@@ -311,10 +432,12 @@ class TagFilter {
     this.mark = TagMarkFilter.any,
     Set<String>? sets,
     Set<int>? gens,
+    Set<int>? stars,
   }) : rarities = rarities ?? {},
        types = types ?? {},
        sets = sets ?? {},
-       gens = gens ?? {};
+       gens = gens ?? {},
+       stars = stars ?? {};
   final Set<String> rarities;
   final Set<String> types;
   TagMarkFilter mark;
@@ -323,17 +446,28 @@ class TagFilter {
   final Set<String> sets;
   final Set<int> gens;
 
-  int get count => rarities.length + types.length + sets.length + gens.length + (mark == TagMarkFilter.any ? 0 : 1);
+  /// 별 수 (★2–★6, 2026-12-13 주인)
+  final Set<int> stars;
 
-  TagFilter copy() =>
-      TagFilter(rarities: {...rarities}, types: {...types}, mark: mark, sets: {...sets}, gens: {...gens});
+  int get count =>
+      rarities.length + types.length + sets.length + gens.length + stars.length + (mark == TagMarkFilter.any ? 0 : 1);
+
+  TagFilter copy() => TagFilter(
+    rarities: {...rarities},
+    types: {...types},
+    mark: mark,
+    sets: {...sets},
+    gens: {...gens},
+    stars: {...stars},
+  );
 
   bool hit(TagCard c, CollectStatus s) =>
       mark.hit(s) &&
       (rarities.isEmpty || rarities.contains(c.rarity)) &&
       (types.isEmpty || c.types.any(types.contains)) &&
       (sets.isEmpty || c.setIds.any(sets.contains)) &&
-      (gens.isEmpty || gens.contains(pokemonGen(c.dex)));
+      (gens.isEmpty || gens.contains(pokemonGen(c.dex))) &&
+      (stars.isEmpty || stars.contains(c.grade));
 
   Map<String, Object?> toJson() => {
     if (rarities.isNotEmpty) 'rarities': [...rarities],
@@ -341,17 +475,20 @@ class TagFilter {
     if (mark != TagMarkFilter.any) 'mark': mark.name,
     if (sets.isNotEmpty) 'sets': [...sets],
     if (gens.isNotEmpty) 'gens': [...gens],
+    if (stars.isNotEmpty) 'stars': [...stars],
   };
 
   static TagFilter fromJson(Object? raw) {
     final m = raw is Map ? raw : const {};
     Set<String> strs(Object? v) => {if (v is List) ...v.whereType<String>()};
+    Set<int> ints(Object? v) => {if (v is List) ...v.whereType<int>()};
     return TagFilter(
       rarities: strs(m['rarities']),
       types: strs(m['types']),
       mark: TagMarkFilter.values.where((v) => v.name == m['mark']).firstOrNull ?? TagMarkFilter.any,
       sets: strs(m['sets']),
-      gens: {if (m['gens'] is List) ...(m['gens'] as List).whereType<int>()},
+      gens: ints(m['gens']),
+      stars: ints(m['stars']),
     );
   }
 }
@@ -414,6 +551,7 @@ class _TagFilterSheetState extends State<_TagFilterSheet> {
             for (final c in widget.cards)
               if (pokemonGen(c.dex) > 0) pokemonGen(c.dex),
           }.toList()..sort());
+    final stars = {for (final c in widget.cards) ?c.grade}.where((n) => n > 0).toList()..sort();
     final hits = _hits(_draft);
     Widget title(String s) => Padding(
       padding: const EdgeInsets.fromLTRB(2, 16, 0, 8),
@@ -433,6 +571,7 @@ class _TagFilterSheetState extends State<_TagFilterSheet> {
           ..types.clear()
           ..sets.clear()
           ..gens.clear()
+          ..stars.clear()
           ..mark = TagMarkFilter.any;
       }),
       children: [
@@ -462,6 +601,20 @@ class _TagFilterSheetState extends State<_TagFilterSheet> {
             onToggle: (g) => setState(() {
               final n = int.parse(g);
               _draft.gens.contains(n) ? _draft.gens.remove(n) : _draft.gens.add(n);
+            }),
+          ),
+        ],
+        if (stars.isNotEmpty) ...[
+          title(tr('별')),
+          _SquareChecks(
+            key: const Key('tag-filter-stars'),
+            values: [for (final n in stars) '$n'],
+            label: (n) => '★$n',
+            selected: {for (final n in _draft.stars) '$n'},
+            count: (n) => widget.cards.where((c) => '${c.grade}' == n).length,
+            onToggle: (v) => setState(() {
+              final n = int.parse(v);
+              _draft.stars.contains(n) ? _draft.stars.remove(n) : _draft.stars.add(n);
             }),
           ),
         ],
@@ -553,6 +706,7 @@ class TypeBadge extends StatelessWidget {
 
 class _SquareChecks extends StatelessWidget {
   const _SquareChecks({
+    super.key,
     required this.values,
     required this.label,
     required this.selected,
@@ -719,7 +873,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     final inSet = [for (final c in raw) images.apply(c)];
     final cards = [
       for (final c in inSet)
-        if (c.matches(_query) && _filter.hit(c, store.tagStatus(c.id))) c,
+        if (c.matches(_query) && _filter.hit(c, store.tagStatus(c.id)) && !store.tagHidden(c.id)) c,
     ];
     final s = setId == null ? null : book.set(setId);
     final bottom = MediaQuery.paddingOf(context).bottom + 32;
@@ -773,6 +927,15 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                   }
                 }),
               ),
+              // R-15 못 구하는 태그가 하나라도 있을 때만 — 숨길 것이 없으면 단추도 없다
+              if (store.tagGone.any((id) => id.startsWith('frienda:') == (book.game == TagGame.frienda)))
+                ToolIcon(
+                  key: const ValueKey('tag-gone-hide'),
+                  icon: store.tagGoneHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  color: store.tagGoneHidden ? Gp.accent : null,
+                  tip: store.tagGoneHidden ? tr('지금 못 구하는 태그 보기') : tr('지금 못 구하는 태그 숨기기'),
+                  onTap: () => store.setTagGoneHidden(!store.tagGoneHidden), // STATE: 못 구하는 태그 숨기기
+                ),
               ViewIconToggle(
                 mine: _list,
                 onChanged: (v) => setState(() => _list = v), // STATE: 보기 방식
@@ -816,9 +979,15 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
             ]),
             padding: const EdgeInsets.fromLTRB(16, 14, 4, 8),
             // 탄마다 따로 — 다른 탄으로 옮겨도 앞 탄을 받는 중인 잠금 · 토스트가 따라오지 않게
-            trailing: s != null && s.hasList
-                ? _TagListSaveButton(key: ValueKey('tag-list-save-${s.id}'), set: s)
-                : null, // R-4a
+            trailing: s == null
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _SetGoneButton(book: book, set: s), // R-15b
+                      if (s.hasList) _TagListSaveButton(key: ValueKey('tag-list-save-${s.id}'), set: s), // R-4a
+                    ],
+                  ),
           ),
         ),
         if (s != null && s.listImages.isNotEmpty)
@@ -992,6 +1161,8 @@ class TagCell extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       overlays: [
+        if (Marks.of(context).store.isTagGone(card.id) && !owned)
+          const Positioned(right: 4, bottom: 4, child: GoneIcon()), // R-15 지금 못 구함
         // 등급은 오른쪽 위 (왼쪽은 리본 · ♡ 자리 — GuideCell 과 같음)
         if (card.badge.isNotEmpty) Positioned(right: 4, top: 4, child: TagPill(tr(card.badge), filled: true)),
         if (onLike != null && onOwn != null)
@@ -1170,6 +1341,19 @@ class _TagSheet extends StatelessWidget {
                 ),
               ],
             ),
+            if (!card.isSupport && status != CollectStatus.owned) ...[
+              const SizedBox(height: 8),
+              TogglePill(
+                // R-15 (2026-12-13 주인)
+                key: const ValueKey('tag-gone'),
+                label: tr('지금 못 구함'),
+                icon: Icons.lock_clock_outlined,
+                activeIcon: Icons.lock_clock,
+                color: Gp.ink,
+                active: Marks.of(context).store.isTagGone(card.id),
+                onTap: () => pickTagGone(context, card, book),
+              ),
+            ],
             if (card.game == TagGame.mezastar && status == CollectStatus.owned) ...[
               const SizedBox(height: 8),
               TagCountStepper(card, height: 40),
@@ -1329,6 +1513,25 @@ class _TagListViewer extends StatelessWidget {
   );
 }
 
+/// R-15b 탄 머리의 자물쇠 시계 — 이 탄 전체를 지금 못 구함으로
+class _SetGoneButton extends StatelessWidget {
+  const _SetGoneButton({required this.book, required this.set});
+  final TagBook book;
+  final TagSet set;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = isSetGone(Marks.of(context).store, book, set.id);
+    return IconButton(
+      key: const ValueKey('tag-set-gone'),
+      tooltip: trf('{name} 전체', {'name': '${tr('지금 못 구함')} · ${set.name}'}),
+      visualDensity: VisualDensity.compact,
+      onPressed: () => toggleSetGone(context, book, set),
+      icon: Icon(on ? Icons.lock_clock : Icons.lock_clock_outlined, size: Gp.iM, color: on ? Gp.ink : Gp.muted),
+    );
+  }
+}
+
 /// R-4a 태그 리스트 저장 — 공식 파일을 받아 저장 창으로 (공유 카드 저장과 같은 길). 홍콩은 두 장을 차례로.
 /// 받는 동안은 도는 표시 · 다시 눌러도 무시
 class _TagListSaveButton extends StatefulWidget {
@@ -1444,7 +1647,14 @@ class TagRow extends StatelessWidget {
     size: size,
     padding: padding,
     onTap: onTap,
-    trailing: TagMarkButtons(card: card),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (Marks.of(context).store.isTagGone(card.id) && !Marks.of(context).store.tagOwned.contains(card.id))
+          const GoneIcon(),
+        TagMarkButtons(card: card),
+      ],
+    ),
   );
 }
 
@@ -1660,10 +1870,12 @@ List<HelpItem> tagHelp() => [
   HelpItem(Icons.bookmark_add_outlined, tr('칸 왼쪽 위 리본 = 구매함 켜고 끄기'), color: Gp.own),
   HelpItem(Icons.favorite_border, tr('칸 왼쪽 아래 ♡ = 좋아요 켜고 끄기'), color: Gp.accent),
   HelpItem(Icons.touch_app_outlined, tr('칸 누르기 = 태그 상세 (좋아요 · 구매함 버튼)')),
+  HelpItem(Icons.lock_clock, tr('자물쇠 시계 = 지금 못 구함 — 태그 상세에서 한 장씩, 탄 이름 옆에서 탄 전체')),
+  HelpItem(Icons.visibility_outlined, tr('눈 = 지금 못 구하는 태그 보기 · 숨기기')),
   HelpItem(Icons.zoom_out_map, tr('상세의 그림 누르기 = 크게 보기 (앞 · 뒤)')),
   HelpItem(Icons.open_in_new, tr('공식 페이지 (브라우저)')),
   HelpItem(Icons.download_outlined, tr('탄 이름 옆 ⬇ = 태그 리스트 저장 · 리스트 그림 누르기 = 크게 보기')),
-  HelpItem(Icons.tune, tr('필터 (상품 필터와 같은 상태 줄 · 등급 · 타입)')),
+  HelpItem(Icons.tune, tr('필터 (상품 필터와 같은 상태 줄 · 별 · 등급 · 타입)')),
   HelpItem(Icons.grid_view_outlined, tr('격자로 보기')),
   HelpItem(Icons.view_list_outlined, tr('목록으로 보기 (줄 오른쪽 ♡ · 리본)')),
 ];

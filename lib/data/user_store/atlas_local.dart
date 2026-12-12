@@ -25,6 +25,37 @@ mixin _AtlasLocal on ChangeNotifier {
   /// 같은 태그를 2장 이상 가졌을 때 장 수 (id → n). 1장이면 안 적는다 — 있고 없고는 [tagOwned] 가 정한다
   final Map<String, int> tagCounts = {};
 
+  /// 지금 못 구하는 태그 (끝난 이벤트 · 안 나오는 탄) — 주인이 손으로 켠다. 인쇄를 가리지 않게 @ 앞 id.
+  /// 구매함 · 좋아요와 따로 (좋아하지만 지금은 못 구할 수 있다). 2026-12-13
+  final Set<String> tagGone = {};
+
+  /// 위 태그를 도감 · 배틀 추천 · 순위에서 숨길까 (가진 태그는 늘 보인다). 기기에만
+  bool tagGoneHidden = false;
+
+  bool isTagGone(String id) => tagGone.contains(mzTagOf(id));
+
+  /// 숨긴 태그인가 — 켜 두었고, 못 구하고, 어느 지역 인쇄로도 안 가졌을 때
+  bool tagHidden(String id) => tagGoneHidden && isTagGone(id) && tagCountAll(mzTagOf(id)) == 0;
+
+  void setTagGone(String id, bool on) {
+    if (on ? tagGone.add(mzTagOf(id)) : tagGone.remove(mzTagOf(id))) _changed();
+  }
+
+  /// 한꺼번에 (탄 전체 · 되돌리기)
+  void setTagsGone(Iterable<String> ids, bool on) {
+    var changed = false;
+    for (final id in ids) {
+      if (on ? tagGone.add(mzTagOf(id)) : tagGone.remove(mzTagOf(id))) changed = true;
+    }
+    if (changed) _changed();
+  }
+
+  void setTagGoneHidden(bool on) {
+    if (on == tagGoneHidden) return;
+    tagGoneHidden = on;
+    _changed();
+  }
+
   /// 가진 장 수 (없으면 0)
   int tagCount(String id) => tagOwned.contains(id) ? (tagCounts[id] ?? 1) : 0;
 

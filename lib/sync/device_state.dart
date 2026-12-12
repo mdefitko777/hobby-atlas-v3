@@ -85,6 +85,7 @@ const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.set('tag_owned'),
   DeviceSection.set('tag_liked'),
   DeviceSection.map('tag_counts'),
+  DeviceSection.set('tag_gone'), // 지금 못 구하는 태그. 숨기기(tag_gone_hidden)는 화면 상태라 기기에만
   DeviceSection.set('special_friends'),
   DeviceSection.value('my_channels', empty: defaultMyChannels),
   DeviceSection.value('lego_scope', empty: 'recent'),
@@ -199,10 +200,7 @@ Object? rebuildSection(DeviceSection s, Map<String, Object?> section, Object? cu
       return sameJson(next, jMap(current)) ? null : next;
     case DeviceSectionKind.records:
       final cur = entriesOf(s, current);
-      final kept = [
-        for (final r in jList(current))
-          ?live[jStr(jMap(r)[s.idField])]?['v'],
-      ];
+      final kept = [for (final r in jList(current)) ?live[jStr(jMap(r)[s.idField])]?['v']];
       final fresh = [
         for (final e in live.entries)
           if (!cur.containsKey(e.key)) e,

@@ -20,7 +20,8 @@ import '../models.dart' show CollectStatus;
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_parts.dart' show BattlePic, RankNum, WinTag, turnsOf;
-import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, showTagSheet, typeIcon;
+import 'r_battle_rules.dart';
+import 'r_mezastar_screen.dart' show MissingTag, TagFilter, showTagFilter, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_tag_facts.dart';
 import 'r_rank_sheets.dart';
@@ -36,31 +37,39 @@ Future<R> _run<M, R>(R Function(M) f, M m) => rankInline ? Future.value(f(m)) : 
 typedef _Job = (List<MzFighter> foes, List<MzFighter> own, List<MzFighter> others, MzRules rules);
 
 List<MzGoalPlan> _walls(_Job j) => wallRank(j.$1, j.$2, rules: j.$4);
-List<MzGoalPlan> _ownWalls(_Job j) => wallRank(j.$1, j.$2, rules: j.$4, self: true);
+List<MzGoalPlan> _selfWalls(_Job j) => wallRank(j.$1, j.$2, rules: j.$4, self: true);
 List<MzGoalPlan> _goals(_Job j) => goalPlans(j.$1, j.$2, j.$3, rules: j.$4);
 List<MzPull> _pulls(_Job j) => pullRank(j.$1, j.$2, j.$3, rules: j.$4);
 List<MzPlan> _plans(_Job j) => soloPlans(j.$2, j.$1.first, rules: j.$4);
 
 /// 순위 화면과 상세가 같이 보는 것 — 켠 탄의 태그, 내 태그, 배틀 추천에 남긴 조건
 class RankPool {
-  RankPool(this.data, this.cards, UserStore store) : mine = data.mine(store.tagOwned) {
+  RankPool(this.data, this.sets, UserStore store)
+    : mine = data.mine(store.tagOwned),
+      cards = [
+        for (final c in sets)
+          if (!store.tagHidden(c.tagId)) c,
+      ] {
     final m = store.mzBattle;
+    shared = MzShared.of(m);
     filter = TagFilter.fromJson(m['pool']);
-    team = [
-      for (final c in mine)
-        if (filter.hit(c, store.tagStatus(c.id))) c,
-    ];
-    final same = m['same'];
-    rules = MzRules(
-      first: MzFirst.values.where((f) => f.name == m['first']).firstOrNull ?? MzFirst.speed,
-      limit: MzLimit(maxSame: (same is int ? same : 1).clamp(1, 3), copies: mzCopiesOf(store), strict: true),
+    team = mzTeamPool(data, store, shared, filter, onlyMine: true);
+    any = mzTeamPool(data, store, shared, filter, onlyMine: false);
+    MzRules of({required bool strict}) => MzRules(
+      first: shared.first,
+      limit: MzLimit(maxSame: shared.maxSame, copies: mzCopiesOf(store), strict: strict),
       scale: calibOf(m['calib']),
     );
-    sig = _sigOf(cards, store);
+    rules = of(strict: true);
+    anyRules = of(strict: false);
+    sig = _sigOf(sets, store);
   }
   final MzData data;
 
   /// 켠 탄의 태그 (배틀 수치가 있는 것만)
+  final List<TagCard> sets;
+
+  /// 그중 화면에 보일 것 — 숨긴 「지금 못 구함」 을 뺀 것
   final List<TagCard> cards;
 
   /// 내 태그 (어느 탄이든)
@@ -68,12 +77,21 @@ class RankPool {
 
   /// 싸움에 낼 내 태그 — 배틀 추천의 거르기([filter])를 같이 쓴다. 두 화면의 추천이 같아야 한다 (주인 2026-12-13)
   late final List<TagCard> team;
+
+  /// 모든 태그로 볼 때 싸움에 낼 태그 — 배틀 추천에서 리본을 껐을 때와 같은 것. 켠 탄과 상관없다
+  late final List<TagCard> any;
   late final TagFilter filter;
-  late final MzRules rules;
+
+  /// 배틀 추천과 같이 쓰는 조건 (r_battle_rules.dart)
+  late final MzShared shared;
+
+  /// 내 태그로 / 모든 태그로 싸울 때
+  late final MzRules rules, anyRules;
   double get scale => rules.scale;
 
   late final List<MzFighter> fighters = [for (final c in cards) fighterOf(c)!];
   late final List<MzFighter> own = [for (final c in team) fighterOf(c)!];
+  late final List<MzFighter> anyFighters = [for (final c in any) fighterOf(c)!];
   late final Set<String> ownIds = {for (final c in mine) c.tagId};
   late final List<MzFighter> others = [
     for (final f in fighters)
@@ -83,7 +101,7 @@ class RankPool {
   TagCard cardOf(MzFighter f) => data.byTag[f.id]!;
 
   /// 구매함 · 장 수 · 거르기가 바뀌었으면 새로 — 상세를 열어 둔 채 도감 시트에서 구매함을 눌러도 추천이 따라오게
-  RankPool fresh(UserStore store) => _sigOf(cards, store) == sig ? this : RankPool(data, cards, store);
+  RankPool fresh(UserStore store) => _sigOf(sets, store) == sig ? this : RankPool(data, sets, store);
 
   /// 이 값이 같으면 다시 계산하지 않는다
   late final String sig;
@@ -94,16 +112,20 @@ class RankPool {
     return [
       [for (final c in cards) c.tagId].join(',').hashCode,
       copies.join(','),
-      m['first'],
-      m['same'],
+      MzShared.of(m).toJson(),
       m['pool'],
+      store.tagGoneHidden ? (store.tagGone.toList()..sort()).join(',') : '',
       calibOf(m['calib']).toStringAsFixed(3),
     ].join('|');
   }
 
   /// 방어 순위 — 모든 태그로, 또는 [mine] = 내 태그로 3턴 싸워서
-  Future<List<MzGoalPlan>> walls({required bool mine}) =>
-      _run(mine ? _ownWalls : _walls, (fighters, mine ? own : fighters, const <MzFighter>[], rules));
+  Future<List<MzGoalPlan>> walls({required bool mine}) => _run(shared.self ? _selfWalls : _walls, (
+    fighters,
+    mine ? own : anyFighters,
+    const <MzFighter>[],
+    mine ? rules : anyRules,
+  ));
 
   /// [foes] 마다 내 태그로 싸운 계획. [extra] = 없는 태그도 하나씩 더해 본다
   Future<List<MzGoalPlan>> goals(List<MzFighter> foes, {bool extra = true}) =>
@@ -119,17 +141,15 @@ class RankPool {
     rules,
   ));
 
-  /// 내 태그로(또는 [all] = 켠 탄의 모든 태그로) [foe] 하나와 싸우는 조합들 — 배틀 추천의 목록과 같다
+  /// 내 태그로(또는 [all] = 모든 태그로) [foe] 하나와 싸우는 조합들 — 배틀 추천의 목록과 같다
   Future<List<MzPlan>> plans(MzFighter foe, {bool all = false}) => _run(_plans, (
     [foe],
-    all
-        ? [
-            for (final f in fighters)
-              if (f.id != foe.id) f,
-          ]
-        : own,
+    [
+      for (final f in all ? anyFighters : own)
+        if (shared.self || f.id != foe.id) f,
+    ],
     const <MzFighter>[],
-    rules,
+    all ? anyRules : rules,
   ));
 
   bool lacks(MzFighter f) => !ownIds.contains(f.id);
@@ -216,20 +236,7 @@ class RankPic extends StatelessWidget {
           ),
           if (number case final n?) Positioned(left: 0, top: 0, child: _RankNo(n)),
           if (corner != null) Positioned(right: 2, top: 2, child: corner!),
-          if (missing)
-            Positioned(
-              left: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(color: Gp.danger, borderRadius: BorderRadius.circular(Gp.rSmall)),
-                child: Text(
-                  tr('없음'),
-                  textScaler: TextScaler.noScaling,
-                  style: const TextStyle(fontSize: Gp.t11 - 1, fontWeight: FontWeight.w700, color: Colors.white),
-                ),
-              ),
-            ),
+          if (missing) Positioned(left: 0, bottom: 0, child: MissingTag(card)),
         ],
       ),
     );
@@ -307,6 +314,33 @@ class RankLeft extends StatelessWidget {
           semanticsLabel: '${tr('남은 HP')} ${rankHp(left)}',
           style: TextStyle(fontSize: size, height: 1.1, fontWeight: FontWeight.w800, color: Gp.muted),
         );
+}
+
+/// 못 이기지만 남는 HP 가 줄어든다 — 57 → 29
+class RankCut extends StatelessWidget {
+  const RankCut(this.from, this.to, {super.key, this.size = Gp.t14});
+  final double from;
+  final double to;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: '${rankHp(from)} → ',
+          style: TextStyle(fontWeight: FontWeight.w500, color: Gp.muted),
+        ),
+        TextSpan(
+          text: '${rankHp(to)}',
+          style: TextStyle(fontWeight: FontWeight.w800, color: Gp.ink),
+        ),
+      ],
+    ),
+    maxLines: 1,
+    semanticsLabel: '${tr('남은 HP')} ${rankHp(from)} → ${rankHp(to)}',
+    style: TextStyle(fontSize: size, height: 1.1, fontFeatures: const [FontFeature.tabularFigures()]),
+  );
 }
 
 /// 빨간 피해 숫자 — 누르면 한 방 풀이
@@ -645,8 +679,8 @@ class _FoeDetailState extends State<FoeDetail> {
         slivers: [
           SliverToBoxAdapter(
             child: _mine
-                ? SectionHeader(tr('내 태그'), padding: rankHeadPad, trailing: _teamFilter(context))
-                : SectionHeader(tr('추천'), padding: rankHeadPad),
+                ? SectionHeader(tr('내 태그'), padding: rankHeadPad, trailing: _teamFilter())
+                : SectionHeader(tr('추천'), padding: rankHeadPad, trailing: _teamFilter()),
           ),
           if (plans.isEmpty)
             SliverToBoxAdapter(
@@ -684,25 +718,8 @@ class _FoeDetailState extends State<FoeDetail> {
   );
 
   /// 배틀 추천과 같이 쓰는 태그 거르기 — 여기서 바꾸면 거기서도 바뀐다
-  Widget _teamFilter(BuildContext context) {
-    final store = Marks.read(context).store;
-    return FilterButton(
-      key: const Key('rank-team-filter'),
-      count: pool.filter.count,
-      onTap: () async {
-        final f = await showTagFilter(
-          context,
-          cards: pool.mine,
-          status: store.tagStatus,
-          initial: pool.filter,
-          sets: pool.data.kr.sets,
-          gens: true,
-        );
-        if (f == null) return;
-        store.setMzBattle({...store.mzBattle}..['pool'] = f.count > 0 ? f.toJson() : null);
-      },
-    );
-  }
+  Widget _teamFilter() =>
+      SharedPoolFilter(key: const Key('rank-team-filter'), data: pool.data, filter: pool.filter, onlyMine: _mine);
 }
 
 /// 총피해 + 턴마다 나눈 것
@@ -811,9 +828,13 @@ class RankExtraRow extends StatelessWidget {
     required this.left,
     required this.onTap,
     required this.below,
+    this.from,
   });
   final RankPool pool;
   final TagCard card;
+
+  /// 더하기 전에 남던 HP — 있으면 57 → 29 로
+  final double? from;
 
   /// 이름 아래 — 총피해 계산 또는 타입
   final Widget below;
@@ -856,10 +877,10 @@ class RankExtraRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             SizedBox(
-              width: 62,
+              width: from == null ? 62 : 78,
               child: Align(
                 alignment: Alignment.centerRight,
-                child: RankLeft(left, size: Gp.t16),
+                child: from == null ? RankLeft(left, size: Gp.t16) : RankCut(from!, left, size: Gp.t16),
               ),
             ),
           ],
@@ -878,28 +899,32 @@ class PullDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = pool.cardOf(pull.tag);
+    final card = pool.cardOf(pull.tag), beats = pull.beats.length, cuts = pull.cuts.length;
     return ListView.builder(
       key: const Key('rank-pull-detail'),
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 28),
-      itemCount: pull.beats.length + 2,
+      itemCount: 1 + (beats > 0 ? beats + 1 : 0) + (cuts > 0 ? cuts + 1 : 0),
       itemBuilder: (context, i) {
         if (i == 0) return _DetailHead(pool: pool, card: card, corner: pull.ready ? const RankDot.ready() : null);
-        if (i == 1) {
+        if (beats > 0 && i == 1) {
           return SectionHeader(
             tr('상대'),
             padding: rankHeadPad.copyWith(right: Gp.gutter),
-            trailing: rankNum('+${pull.beats.length}', color: Gp.own, size: 22),
+            trailing: rankNum('+$beats', color: Gp.own, size: 22),
           );
         }
-        final foe = pull.beats[i - 2], c = pool.cardOf(foe);
+        final k = i - 1 - (beats > 0 ? beats + 1 : 0); // 깎는 상대 쪽 줄 번호 (0 = 머리)
+        if (k == 0) return SectionHeader(tr('남은 HP'), padding: rankHeadPad);
+        final cut = k > 0 ? pull.cuts[k - 1] : null;
+        final foe = cut?.foe ?? pull.beats[i - 2], c = pool.cardOf(foe);
         return RankExtraRow(
           key: ValueKey('rank-beat-${c.tagId}'),
           pool: pool,
           card: c,
           ready: false,
           below: Row(children: rankTypes(c)),
-          left: 0,
+          left: cut?.to ?? 0,
+          from: cut?.from,
           onTap: () {
             final p = plusPlan(pool.own, foe, pull.tag, rules: pool.rules);
             if (p != null) showOrderSheet(context, pool, foe: c, plan: p, plus: card);

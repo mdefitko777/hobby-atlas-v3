@@ -244,7 +244,7 @@ List<MzGoalPlan> goalPlans(
 }
 
 /// 방어 순위 — [own] 으로 가장 잘 싸워도 HP 가 많이 남는 상대부터. 이기는 상대는 늦게 이기는 쪽 · HP 에 견준 총피해가 작은 쪽이 위.
-/// [self] = 상대와 같은 태그도 낸다 (내 태그로 볼 때 — 정말 가지고 있으니)
+/// [self] = 상대와 같은 태그도 낸다 (배틀 추천과 같이 쓰는 설정, r_battle_rules.dart)
 List<MzGoalPlan> wallRank(
   List<MzFighter> foes,
   List<MzFighter> own, {
@@ -255,7 +255,7 @@ List<MzGoalPlan> wallRank(
       for (final d in foes)
         MzGoalPlan(
           d,
-          // 6장이면 된다 — 실제 태그 213장에서 20장을 다 해 본 것과 1위가 같았다
+          // 후보 수는 배틀 추천과 같은 처음 값 — 6장만 보면 1~2 다른 상대가 있었다 (2026-12-13)
           bestPlans(
             self
                 ? own
@@ -264,7 +264,6 @@ List<MzGoalPlan> wallRank(
                       if (a.id != d.id) a,
                   ],
             rules.against(d),
-            candidates: 6,
             limit: 1,
             same: rules.limit,
           ).firstOrNull,
@@ -277,40 +276,74 @@ List<MzGoalPlan> wallRank(
       return w != 0 ? w : ((a.now?.total ?? 0) / a.foe.hp).compareTo((b.now?.total ?? 0) / b.foe.hp);
     });
 
-/// 뽑기 추천 한 줄 — [beats] = 이 태그가 있으면 새로 이기는 상대
-class MzPull {
-  const MzPull(this.tag, this.beats, {required this.ready});
-  final MzFighter tag;
-  final List<MzFighter> beats;
-  final bool ready;
+/// 아직 못 이기지만 남는 HP 가 [from] → [to] 로 크게 줄어드는 상대
+class MzCut {
+  const MzCut(this.foe, this.from, this.to);
+  final MzFighter foe;
+  final double from;
+  final double to;
+  double get cut => from - to;
 }
 
-/// 뽑기 추천 — [foes] 가운데 지금 못 이기는 상대를 많이 이기게 해 주는 태그부터 (같으면 낮은 등급부터)
+/// 뽑기 추천 한 줄 — [beats] = 이 태그가 있으면 새로 이기는 상대, [cuts] = 못 이겨도 많이 깎는 상대 (많이 깎는 것부터)
+class MzPull {
+  const MzPull(this.tag, this.beats, {required this.ready, this.cuts = const []});
+  final MzFighter tag;
+  final List<MzFighter> beats;
+  final List<MzCut> cuts;
+  final bool ready;
+
+  double get cutSum => cuts.fold(0, (n, c) => n + c.cut);
+}
+
+/// 남는 HP 가 이만큼(비율) 넘게 줄어야 「많이 깎는다」 — 57 → 33 이 42%
+const mzBigCut = 1 / 3;
+
+/// 뽑기 추천 — [foes] 가운데 지금 못 이기는 상대를 많이 이기게 해 주는 태그부터 (같으면 낮은 등급부터).
+/// 그 뒤에 혼자서는 못 이기게 해도 남는 HP 를 크게 깎는 태그 — 깎는 양을 다 더한 순서 (2026-12-13 주인: 57 → 29 도 뽑을 만하다)
 List<MzPull> pullRank(
   List<MzFighter> foes,
   List<MzFighter> own,
   List<MzFighter> others, {
   MzRules rules = const MzRules(),
 }) {
-  final hard = <(MzFighter, List<MzFighter>)>[];
+  final hard = <(MzFighter, List<MzFighter>, double)>[];
   final ready = <String, bool>{};
   for (final d in foes) {
-    final wins = (soloPlan(own, d, rules: rules)?.winTurn ?? 0) > 0;
+    final now = soloPlan(own, d, rules: rules);
+    final wins = (now?.winTurn ?? 0) > 0;
     ready[d.id] = wins;
-    if (!wins) hard.add((d, _bestOwn(own, d)));
+    if (!wins) hard.add((d, _bestOwn(own, d), now?.topHp ?? d.hp.toDouble()));
   }
   final out = <MzPull>[];
   for (final c in others) {
-    final beats = [
-      for (final (d, best) in hard)
-        if (d.id != c.id && (_plus(best, d, c, rules)?.winTurn ?? 0) > 0) d,
-    ];
-    if (beats.isEmpty) continue;
-    out.add(MzPull(c, beats, ready: ready[c.id] ??= (soloPlan(own, c, rules: rules)?.winTurn ?? 0) > 0));
+    final beats = <MzFighter>[], cuts = <MzCut>[];
+    for (final (d, best, left) in hard) {
+      if (d.id == c.id) continue;
+      final p = _plus(best, d, c, rules);
+      if (p == null) continue;
+      if (p.winTurn > 0) {
+        beats.add(d);
+      } else if (left - p.topHp >= left * mzBigCut) {
+        cuts.add(MzCut(d, left, p.topHp));
+      }
+    }
+    if (beats.isEmpty && cuts.isEmpty) continue;
+    cuts.sort((a, b) => b.cut.compareTo(a.cut));
+    out.add(
+      MzPull(
+        c,
+        beats,
+        cuts: cuts,
+        ready: ready[c.id] ??= (soloPlan(own, c, rules: rules)?.winTurn ?? 0) > 0,
+      ),
+    );
   }
   return out..sort((a, b) {
     final n = b.beats.length.compareTo(a.beats.length);
-    return n != 0 ? n : _star(a.tag).compareTo(_star(b.tag));
+    if (n != 0) return n;
+    final m = a.beats.isEmpty ? b.cutSum.compareTo(a.cutSum) : 0;
+    return m != 0 ? m : _star(a.tag).compareTo(_star(b.tag));
   });
 }
 
