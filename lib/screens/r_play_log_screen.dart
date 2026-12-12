@@ -2,6 +2,7 @@
 // 가게는 공식 설치 장소에서 고르거나(r_shop_sheet) 지금 있는 곳에서 가장 가까운 곳으로. 산 태그는 구매함에 한 장씩 더한다 (끌 수 있음).
 // 그림만 두고 이름 글자는 빼 둔다 (2026-12-12 주인 — 배틀 추천과 같은 칸 TagTile).
 // 기록은 내 기기들끼리 맞춘다 (UserStore mz_plays). 통계는 r_play_stats_screen.
+// 넓은 화면(폴드 펼침)은 왼쪽 = 지난 판, 오른쪽 = 고른 판 적기 (SplitView).
 //
 // ┌──────── 디자인 가이드 대응표: R-L 배틀 기록 ──────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명                        │ 비즈니스 명칭(한글)                    │ 원칙(P번호) │
@@ -44,10 +45,38 @@ class PlayLogScreen extends StatefulWidget {
 class _PlayLogScreenState extends State<PlayLogScreen> {
   late final Future<MzData> _data = loadMzData();
 
+  /// 넓은 화면에서 오른쪽에 연 판 ('' = 새 판, null = 아직 안 고름 → 가장 새 판)
+  String? _open;
+
+  /// 저장 · 지우기 뒤 오른쪽을 새로 채우려고 +1
+  int _rev = 0;
+
+  void _show(String id) => setState(() => _open = id); // STATE: 오른쪽에 연 판
+
   @override
   Widget build(BuildContext context) {
     final plays = Marks.of(context).store.mzPlays;
+    if (!isSplitWidth(context)) return _list(plays, null);
+    final open = _open == '' ? null : plays.where((p) => p.id == _open).firstOrNull ?? plays.firstOrNull;
+    return Scaffold(
+      body: SplitView(
+        left: _list(plays, _open == '' ? '' : open?.id),
+        right: PlayEditScreen(
+          key: ValueKey('play-pane-${open?.id ?? ''}-$_rev'),
+          play: open,
+          onClose: (id) => setState(() {
+            _open = id; // STATE: 저장한 판을 그대로 보여 준다 (지웠으면 가장 새 판)
+            _rev++;
+          }),
+        ),
+      ),
+    );
+  }
+
+  /// 지난 판 목록. [open] = 오른쪽에 연 판 (폰이면 null — 눌러서 새 화면으로)
+  Widget _list(List<MzPlay> plays, String? open) {
     final days = mzByDay(plays);
+    final split = isSplitWidth(context);
     return Scaffold(
       appBar: AppBar(
         title: BarTitle(tr('배틀 기록')),
@@ -64,7 +93,7 @@ class _PlayLogScreenState extends State<PlayLogScreen> {
       floatingActionButton: FloatingActionButton(
         key: const Key('play-add'),
         tooltip: tr('새 판 적기'),
-        onPressed: () => openPage(context, const PlayEditScreen()),
+        onPressed: () => split ? _show('') : openPage(context, const PlayEditScreen()),
         child: const Icon(Icons.add),
       ),
       body: plays.isEmpty
@@ -95,7 +124,13 @@ class _PlayLogScreenState extends State<PlayLogScreen> {
                         ),
                       ),
                       for (final p in plays)
-                        if (p.day == day) _PlayRow(play: p, data: data),
+                        if (p.day == day)
+                          _PlayRow(
+                            play: p,
+                            data: data,
+                            selected: split && p.id == open,
+                            onTap: () => split ? _show(p.id) : openPage(context, PlayEditScreen(play: p)),
+                          ),
                     ],
                   ],
                 );
@@ -106,7 +141,9 @@ class _PlayLogScreenState extends State<PlayLogScreen> {
 }
 
 class _PlayRow extends StatelessWidget {
-  const _PlayRow({required this.play, required this.data});
+  const _PlayRow({required this.play, required this.data, required this.onTap, this.selected = false});
+  final VoidCallback onTap;
+  final bool selected;
   final MzPlay play;
   final MzData? data;
 
@@ -126,69 +163,72 @@ class _PlayRow extends StatelessWidget {
     ];
     return InkWell(
       key: ValueKey('play-row-${play.id}'),
-      onTap: () => openPage(context, PlayEditScreen(play: play)),
+      onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: Gp.gutter),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        constraints: const BoxConstraints(minHeight: 64),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: Gp.line, width: 0.5)),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 34,
-              child: Center(
-                child: ball == null
-                    ? Icon(Icons.sports_esports_outlined, size: Gp.iM, color: Gp.faint)
-                    : SizedBox.square(dimension: 26, child: AppImage(ball.icon, fit: BoxFit.contain)),
+        color: selected ? Gp.accent.withValues(alpha: 0.08) : null,
+        padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          constraints: const BoxConstraints(minHeight: 64),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: Gp.line, width: 0.5)),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 34,
+                child: Center(
+                  child: ball == null
+                      ? Icon(Icons.sports_esports_outlined, size: Gp.iM, color: Gp.faint)
+                      : SizedBox.square(dimension: 26, child: AppImage(ball.icon, fit: BoxFit.contain)),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (id, bought) in got)
-                    if (data?.byTag[mzTagOf(id)] case final card?)
-                      SizedBox.square(
-                        dimension: 56,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(Gp.rSmall),
-                          child: ColoredBox(
-                            color: Gp.soft,
-                            child: Opacity(
-                              opacity: bought ? 1 : 0.35,
-                              child: AppImage(card.image, fit: BoxFit.contain),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (id, bought) in got)
+                      if (data?.byTag[mzTagOf(id)] case final card?)
+                        SizedBox.square(
+                          dimension: 56,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(Gp.rSmall),
+                            child: ColoredBox(
+                              color: Gp.soft,
+                              child: Opacity(
+                                opacity: bought ? 1 : 0.35,
+                                child: AppImage(card.image, fit: BoxFit.contain),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 110),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    won(play.spend),
-                    style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
-                  ),
-                  if (play.store.isNotEmpty)
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
                     Text(
-                      mzStoreShort(play.store),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                      won(play.spend),
+                      style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
                     ),
-                ],
+                    if (play.store.isNotEmpty)
+                      Text(
+                        mzStoreShort(play.store),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -225,7 +265,10 @@ class _CapDraft {
 }
 
 class PlayEditScreen extends StatefulWidget {
-  const PlayEditScreen({super.key, this.play, this.foes = const []});
+  const PlayEditScreen({super.key, this.play, this.foes = const [], this.onClose});
+
+  /// 오른쪽 칸에 붙어 있을 때 — 저장하면 그 판 id, 지우면 null (없으면 화면을 닫는다)
+  final ValueChanged<String?>? onClose;
 
   /// 고칠 판 (null = 새 판)
   final MzPlay? play;
@@ -339,7 +382,8 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: BarTitle(tr('배틀 기록')),
+      automaticallyImplyLeading: widget.onClose == null,
+      title: BarTitle(widget.onClose == null ? tr('배틀 기록') : widget.play?.day.replaceAll('-', '.') ?? tr('새 판')),
       actions: [
         if (widget.play != null)
           IconButton(
@@ -889,6 +933,11 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
     return out;
   }
 
+  void _close(String? id) {
+    final close = widget.onClose;
+    close == null ? Navigator.pop(context) : close(id);
+  }
+
   void _save(MzData data) {
     final ok = _form.currentState?.validate() ?? false;
     if (!ok) return;
@@ -922,7 +971,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
         added++;
       }
     }
-    Navigator.pop(context);
+    _close(play.id);
     showToast(
       context,
       added == 0 ? tr('저장했어요') : trf('저장했어요 · 구매함에 {n}장', {'n': '$added'}),
@@ -943,7 +992,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
   void _delete() {
     final store = Marks.read(context).store;
     final old = store.deleteMzPlay(widget.play!.id);
-    Navigator.pop(context);
+    _close(null);
     if (old != null) showToast(context, tr('판을 지웠어요'), onUndo: () => store.saveMzPlay(old));
   }
 }

@@ -5,7 +5,7 @@
 // │ 번호   │ Flutter 위젯명          │ 비즈니스 명칭(한글)                                 │ 원칙(P번호) │
 // │ RB-10 │ DamageBar               │ 피해 막대: 진함 = 룰렛 가장 작게 · 옅음 = 가장 크게 · 파란 금 = 1위  │ P01 │
 // │ RB-11 │ RankRow · WinTag        │ 출력 순위 한 줄: 순위 · 그림 3장 · 「n턴」 · 비교 칸(A · B) · 덱 저장 │ P06 · P07 │
-// │ RB-12 │ BattleCompareScreen     │ 두 팀 비교: A | B — 이긴 턴 · 막대 · 기절 · 굉장함 · 턴마다 상대 HP 원 · 차이 │ P01 · P10 │
+// │ RB-12 │ BattleCompareScreen     │ 두 팀 비교: 맨 위 크게 ✓ n턴 · ✕ n% 남음, 줄마다 나은 쪽만 짙게, 턴마다 상대 HP 막대 · 켠 기믹 │ P01 · P10 │
 // │ RB-13 │ showRecordSheet         │ 실제 결과 적기: 예상 HP 원 ↔ 실제(밀기) · 쓰러짐 · 기록 n번       │ P07 │
 // │ RB-14 │ showDeckSheet           │ 내 덱: 내 3장 + 그때 상대 3마리 · 날짜 · 그때 상대로 불러오기 · 이름 · 지우기 │ P07 │
 // │ RB-15 │ PhotoFoeSheet           │ 화면 찍어 상대 채우기: 칸마다 맞힌 포켓몬 · 등급 고르기 · 다른 후보 · 넣기 │ P06 │
@@ -25,6 +25,7 @@ import '../ml/mz_tag_vectors.dart';
 import '../ml/visual_search.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'r_battle_arena.dart' show ArenaTurn, HpBarPainter, arenaTurns;
 import 'r_mezastar_screen.dart' show TagCountStepper, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
 
@@ -615,26 +616,19 @@ class RankNum extends StatelessWidget {
   );
 }
 
-/// 턴마다 상대가 남은 HP (우리 · 같이 하는 사람이 친 뒤)
-List<List<double>> foeLeftByTurn(MzPlan p, int foeCount) {
-  var left = List<double>.filled(foeCount, 1);
-  return [
-    for (final t in p.turns) ...[
-      () {
-        for (final h in [t.ours, t.mate]) {
-          if (h != null) left = h.left;
-        }
-        return left;
-      }(),
-    ],
-  ];
-}
-
 /// 상대에게 굉장한(×1.6 이상) 기술을 가진 태그 수
 int superCount(MzPlan p, List<MzFighter> foes) =>
     p.team.where((f) => foes.any((foe) => typeMult(f.main.type, foe.types) > 1.5)).length;
 
-/// RB-12 두 팀 비교
+/// 두 계획이 사실상 같은가 — 피해 차이가 어림 계산의 오차(5%p) 안이고, 이긴 턴도 다르지 않을 때
+/// (한쪽만 이겼어도 다른 쪽이 5% 안으로 남겼으면 같은 편으로 본다)
+bool plansClose(MzPlan a, MzPlan b) {
+  const slack = 0.05;
+  if ((a.dealt - b.dealt).abs() > slack) return false;
+  return a.winTurn == b.winTurn || a.winTurn == 0 || b.winTurn == 0;
+}
+
+/// RB-12 두 팀 비교 — 맨 위에 이겼나(✓ n턴) · 못 이겼으면 남은 HP, 아래 줄마다 나은 쪽을 짙게
 class BattleCompareScreen extends StatelessWidget {
   const BattleCompareScreen({
     super.key,
@@ -652,145 +646,236 @@ class BattleCompareScreen extends StatelessWidget {
   final List<TagCard> foeCards;
   final List<MzFighter> foes;
 
+  /// 쓰러뜨려야 끝나는 상대 (가장 높은 등급 — 보스면 그 하나)
+  int get _top {
+    var top = 0;
+    for (var i = 1; i < foes.length; i++) {
+      if (foes[i].grade > foes[top].grade) top = i;
+    }
+    return top;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final byTurn = [for (final p in plans) foeLeftByTurn(p, foeCards.length)];
-    final turns = math.max(byTurn[0].length, byTurn[1].length);
-    Widget pair(Widget Function(int i) f, {IconData? icon}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 26,
-            child: icon == null ? null : Icon(icon, size: Gp.iS, color: Gp.muted),
-          ),
-          for (var i = 0; i < 2; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: f(i))],
-        ],
-      ),
-    );
-    Text num(String s, int i) => Text(
-      s,
-      style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: cmpColor(i)),
-    );
-    final gap = planGap(plans[0], plans[1]);
+    final a = plans[0], b = plans[1];
+    final best = a.score >= b.score ? 0 : 1;
+    final arenas = [for (final p in plans) arenaTurns(p, foeCards.length)];
+    final turns = math.max(arenas[0].length, arenas[1].length);
+    final same = a.foughtKey == b.foughtKey;
     return Scaffold(
       appBar: AppBar(title: BarTitle(tr('두 팀 비교'))),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, MediaQuery.paddingOf(context).bottom + 24),
+        padding: EdgeInsets.only(top: 8, bottom: MediaQuery.paddingOf(context).bottom + 24),
         children: [
-          pair(
-            (i) => Container(
-              key: ValueKey('battle-compare-team-$i'),
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Gp.radius),
-                border: Border.all(color: cmpColor(i), width: 1.5),
-              ),
-              child: Column(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    i == 0 ? 'A' : 'B',
-                    style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w800, color: cmpColor(i)),
-                  ),
-                  const SizedBox(height: 4),
-                  for (final (k, c) in teams[i].indexed)
-                    InkWell(
-                      key: ValueKey('battle-compare-$i-$k'),
-                      onTap: () => onCard(c),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            BattlePic(c, size: 64, turns: turnsOf(plans[i])[k]),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    c.name,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w600, color: Gp.ink),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Wrap(spacing: 2, children: [for (final t in c.types) typeIcon(t, size: 16)]),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  for (var i = 0; i < 2; i++) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    Expanded(child: _team(i, win: i == best)),
+                  ],
                 ],
               ),
             ),
           ),
-          pair(
-            (i) => Align(alignment: Alignment.centerLeft, child: WinTag(plans[i])),
-            icon: Icons.flag_outlined,
-          ),
-          pair(
-            (i) => Row(
-              children: [
-                Expanded(
-                  child: DamageBar(low: plans[i].low, high: plans[i].high, color: cmpColor(i)),
-                ),
-                const SizedBox(width: 6),
-                num('${(plans[i].dealt * 100).round()}%', i),
-              ],
-            ),
-            icon: Icons.local_fire_department_outlined,
-          ),
-          pair((i) => num('${plans[i].oursDown}', i), icon: Icons.heart_broken_outlined),
-          pair((i) => num('×1.6 · ${superCount(plans[i], foes)}', i), icon: Icons.bolt_outlined),
-          const Divider(height: 20),
-          for (var t = 0; t < turns; t++)
-            pair(
-              (i) => t >= byTurn[i].length
-                  ? const SizedBox(height: 34)
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        for (final (k, c) in foeCards.indexed)
-                          HpRing(
-                            image: c.image,
-                            before: t == 0 ? 1 : byTurn[i][t - 1][k],
-                            after: byTurn[i][t][k],
-                            size: foeCards.length > 1 ? 34 : 44,
-                            label: false,
-                          ),
-                      ],
-                    ),
-              icon: switch (t) {
-                0 => Icons.looks_one_outlined,
-                1 => Icons.looks_two_outlined,
-                _ => Icons.looks_3_outlined,
-              },
-            ),
-          if (plans[0].foughtKey == plans[1].foughtKey)
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
+          if (same || plansClose(a, b))
+            Container(
+              key: Key(same ? 'battle-compare-same' : 'battle-compare-close'),
+              margin: const EdgeInsets.fromLTRB(Gp.gutter, 12, Gp.gutter, 0),
+              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+              decoration: BoxDecoration(color: Gp.soft, borderRadius: BorderRadius.circular(Gp.radius)),
               child: Text(
-                key: const Key('battle-compare-same'),
-                tr('치는 태그가 같아서 피해도 같아요'),
+                same ? tr('치는 태그가 같아서 피해도 같아요') : tr('거의 비슷해요'),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: Gp.t14, color: Gp.muted),
+                style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.muted),
               ),
             ),
-          if (gap.isNotEmpty) ...[
-            const Divider(height: 20),
-            Text(
-              key: const Key('battle-compare-gap'),
-              'A ${joinDot(gap)}',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
-            ),
-          ],
+          const SizedBox(height: 12),
+          _line(
+            Icons.local_fire_department_outlined,
+            (a.dealt - b.dealt).sign.round(),
+            (i) => '${(plans[i].dealt * 100).round()}%',
+            under: (i) => DamageBar(low: plans[i].low, high: plans[i].high, color: cmpColor(i)),
+          ),
+          _line(
+            Icons.heart_broken_outlined,
+            (b.oursDown - a.oursDown).sign,
+            (i) => trf('기절 {n}', {'n': '${plans[i].oursDown}'}),
+          ),
+          _line(
+            Icons.bolt_outlined,
+            (superCount(a, foes) - superCount(b, foes)).sign,
+            (i) => '×1.6 · ${superCount(plans[i], foes)}',
+          ),
+          for (var t = 0; t < turns; t++) _turnLine(arenas, t),
         ],
       ),
     );
   }
+
+  Widget _team(int i, {required bool win}) {
+    final p = plans[i];
+    final won = p.winTurn > 0;
+    final left = p.foeLeft.isEmpty ? 1.0 : p.foeLeft[_top];
+    final color = won ? Gp.own : Gp.muted;
+    final turns = turnsOf(p);
+    return Container(
+      key: ValueKey('battle-compare-team-$i'),
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: win ? Color.alphaBlend(Gp.own.withValues(alpha: 0.06), Gp.bg) : Gp.bg,
+        borderRadius: BorderRadius.circular(Gp.radius),
+        border: Border.all(color: win ? Gp.own : Gp.line, width: win ? 2 : 1),
+      ),
+      child: Column(
+        children: [
+          Text(
+            i == 0 ? 'A' : 'B',
+            style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w800, color: cmpColor(i)),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(won ? Icons.check : Icons.close, size: Gp.iL, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  won
+                      ? trf('{n}턴', {'n': '${p.winTurn}'})
+                      // 반올림해 0% 가 되면 이긴 것처럼 보이니 1% 부터
+                      : trf('{p}% 남음', {'p': '${math.max(1, (left * 100).round())}'}),
+                  style: TextStyle(fontSize: Gp.t24, fontWeight: FontWeight.w800, color: color),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final (k, c) in teams[i].indexed)
+                Expanded(
+                  child: InkWell(
+                    key: ValueKey('battle-compare-$i-$k'),
+                    borderRadius: BorderRadius.circular(Gp.rSmall),
+                    onTap: () => onCard(c),
+                    child: Semantics(
+                      label: c.name,
+                      child: Column(
+                        children: [
+                          SizedBox(height: 46, child: AppImage(c.image, fit: BoxFit.contain)),
+                          const SizedBox(height: 5),
+                          TurnBadge(turns[k], height: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 값 한 줄 — [better] 1 = A 가 나음, -1 = B, 0 = 같음
+  Widget _line(IconData icon, int better, String Function(int i) text, {Widget Function(int i)? under}) {
+    Widget side(int i) {
+      final on = better == 0 || (better > 0) == (i == 0);
+      return Column(
+        children: [
+          Text(
+            text(i),
+            style: TextStyle(
+              fontSize: Gp.t16,
+              fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+              color: on ? Gp.ink : Gp.faint,
+            ),
+          ),
+          if (under != null) ...[const SizedBox(height: 4), under(i)],
+        ],
+      );
+    }
+
+    return _row(side(0), Icon(icon, size: Gp.iM, color: Gp.muted), side(1));
+  }
+
+  /// 한 턴 — 친 태그(켠 기믹) + 상대마다 남은 HP
+  Widget _turnLine(List<List<ArenaTurn>> arenas, int t) {
+    Widget side(int i) {
+      if (t >= arenas[i].length) return const SizedBox(height: 34);
+      final d = arenas[i][t];
+      final h = d.turn.ours;
+      final who = h == null ? null : teams[i][h.attacker];
+      final icon = h?.gimmick == null ? null : gimmickIcon(who!.battle?.gimmick ?? '', size: 20);
+      final pic = SizedBox(
+        width: 46,
+        height: 34,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (who != null) Positioned.fill(child: AppImage(who.image, fit: BoxFit.contain)),
+            if (icon != null) Positioned(left: -4, bottom: -4, child: icon),
+          ],
+        ),
+      );
+      final bars = Expanded(
+        child: Column(
+          children: [
+            for (var k = 0; k < foeCards.length; k++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    if (foeCards.length > 1) ...[
+                      SizedBox(width: 24, height: 18, child: AppImage(foeCards[k].image, fit: BoxFit.contain)),
+                      const SizedBox(width: 4),
+                    ],
+                    Expanded(
+                      child: SizedBox(
+                        height: 12,
+                        child: CustomPaint(
+                          painter: HpBarPainter(before: d.foeBefore[k], after: d.foeAfter[k]),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+      return Row(children: i == 0 ? [pic, const SizedBox(width: 8), bars] : [bars, const SizedBox(width: 8), pic]);
+    }
+
+    return _row(
+      side(0),
+      Text(
+        trf('{n}턴', {'n': '${t + 1}'}),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: Gp.muted),
+      ),
+      side(1),
+    );
+  }
+
+  Widget _row(Widget a, Widget mid, Widget b) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 10),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: Gp.line, width: 0.5)),
+    ),
+    child: Row(
+      children: [
+        Expanded(child: a),
+        SizedBox(width: 52, child: Center(child: mid)),
+        Expanded(child: b),
+      ],
+    ),
+  );
 }
 
 /// RB-13 실제 결과 적기 → 이 공격으로 실제로 깎인 HP 비율 (0–1). [before] = 맞기 전 남은 비율, [predicted] = 계산이 본 깎임

@@ -11,6 +11,7 @@
 //   toolbar       GpSearchBar · ToolRow · ToolIcon · FilterButton · ViewIconToggle · FindBar · CarryNote(작품을 바꿀 때 이어 쓴 조건 「이어 씀 n ×」)
 //   header_collapse  HeaderCollapse · CollapsingHeader (살짝 내려 읽으면 채널 바, 또 살짝 밀면 탭 줄 — 앱 셸 하나가 정한다)
 //   sheets        showPickSheet · SquareSegments · CheckGrid · ExpandRow
+//   split_view    SplitView (넓은 화면 왼쪽 · 오른쪽, 폴드 접힘선) · isSplitWidth · halfFoldOf (반쯤 접어 세움)
 //   side_directory  SideDirectory · SideGrid · SideDirItem · SideDirHead (왼쪽 묶음 목록 + 오른쪽 칸 격자 — 검색 종류 · 세대 · 도감 한 벌)
 //   kit_filter_sheet · guide_filter_sheet  상품 · 도감 필터 시트 (같은 틀 · 같은 상태 줄 MineStateLabel, 규칙은 lib/logic/)
 //   tier_cell     CellTier · tierFrame · cellImage · tierMarks · TierCell (도감 칸 한 벌, 늘 컬러)
@@ -38,6 +39,7 @@ export 'widgets/stats.dart';
 export 'widgets/share_card.dart';
 export 'widgets/sheets.dart';
 export 'widgets/side_directory.dart';
+export 'widgets/split_view.dart';
 export 'widgets/states.dart';
 export 'widgets/tags.dart';
 export 'widgets/tier_cell.dart';

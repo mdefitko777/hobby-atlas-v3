@@ -269,6 +269,21 @@ abstract final class Gp {
   /// 구매함(리본 ✓ · 구매함 테두리 · 인증 배지) — 민트를 흰 글자/아이콘이 보이게 조금 짙게
   static Color get own => p.own;
 
+  /// 메자스타 대전 색 — 기계 화면을 따랐다 (낮 · 밤 같은 색): HP 막대 · 우리(파랑) ↔ 상대(빨강)
+  static const hpHigh = Color(0xFF3CCFBE);
+  static const hpMid = Color(0xFFF5CE2E);
+  static const hpLow = Color(0xFFF0424E);
+  static const hpTrack = Color(0xFF262626);
+  static const sideUs = Color(0xFF55A7F7);
+  static const sideFoe = Color(0xFFF4637A);
+
+  /// 공격 룰렛 (공식 그림의 색): 작은 칸 · 사이 · 큰 칸 · 멈춘 칸 테두리 · 서포트 룰렛의 걸리는 자리
+  static const wheelLow = Color(0xFF17B8CC);
+  static const wheelMid = Color(0xFFF28C22);
+  static const wheelHigh = Color(0xFFEE4458);
+  static const wheelFrame = Color(0xFFF6D860);
+  static const wheelSupport = Color(0xFFFFE65C);
+
   /// 떠 있는 흰 버튼(아바타 · + · 채널 타일): 흰→옅은 회색 그라데이션 + 부드러운 그림자
   /// 브랜드 그라데이션 (Lv 알약 · 인증 배지)
   static LinearGradient get accentGradient => LinearGradient(colors: [accent, accent2]);

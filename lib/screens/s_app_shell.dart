@@ -27,7 +27,7 @@
 //       살짝 내려 읽으면 채널 바를, 또 살짝 밀면 탭 줄을 200ms 에 한 겹씩 접는다 (2026-11-22 주인).
 // 왜 이렇게: 위 IP 줄 + 아래 화면 줄 + 도감 안 탭처럼 길을 여럿 두지 않고, 아래 탭 하나 + 화면 안 채널 바 하나.
 import 'dart:async' show Timer;
-import 'dart:ui' show DisplayFeatureType, ImageFilter;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -70,10 +70,6 @@ import 'n_notifications_screen.dart';
 import 'r_tag_edge.dart';
 import 's_top_notice.dart';
 import 'u_social.dart' show MyAvatar;
-
-/// 넓은 화면 기준 (Material 3 window size class: expanded ≥ 840dp)
-/// 이만큼 넓으면(폴드 펼침 · 태블릿 · 넓은 창) 반반 화면: 왼쪽 = 폰 화면 그대로, 오른쪽 = 자세히 칸
-const twoPaneBreakpoint = 700.0;
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.loaders = const Loaders(), this.notify});
@@ -670,44 +666,10 @@ class _AppShellState extends State<AppShell> {
                   ],
                 )
               : twoPane
-              ? _TwoPane(left: narrow)
+              ? SplitView(left: narrow, right: const DetailPaneView()) // S-12 반반 화면
               : narrow,
         ),
       ),
-    );
-  }
-}
-
-/// S-12 반반 화면 — 폴드 접힘선(힌지)이 있으면 거기서, 없으면 왼쪽 45% (320–460)
-class _TwoPane extends StatelessWidget {
-  const _TwoPane({required this.left});
-  final Widget left;
-
-  @override
-  Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        // 세로로 긴 접힘선 · 힌지 (화면을 좌우로 나누는 것)
-        final fold = mq.displayFeatures
-            .where((f) => f.type != DisplayFeatureType.cutout && f.bounds.height > box.maxHeight / 2)
-            .firstOrNull;
-        final leftW = fold != null ? fold.bounds.left : (box.maxWidth * 0.45).clamp(320.0, 460.0);
-        final gap = fold != null ? fold.bounds.width : 1.0;
-        final rightW = box.maxWidth - leftW - gap;
-        // 각 칸 안의 화면이 자기 칸 너비를 화면 너비로 알게 (폰 화면 · 상세 화면 배치가 그대로 동작)
-        MediaQuery sized(double w, Widget child) => MediaQuery(
-          data: mq.copyWith(size: Size(w, mq.size.height)),
-          child: child,
-        );
-        return Row(
-          children: [
-            SizedBox(width: leftW, child: sized(leftW, left)),
-            if (fold != null) SizedBox(width: gap) else const VerticalDivider(width: 1),
-            SizedBox(width: rightW, child: sized(rightW, const DetailPaneView())),
-          ],
-        );
-      },
     );
   }
 }
