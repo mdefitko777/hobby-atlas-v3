@@ -210,7 +210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('설정'))),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 40),
+        padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom),
         children: [
           _accountPanel(account),
           SectionPanel(
@@ -364,7 +364,7 @@ class HelpScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('도움말'))),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 40),
+        padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom),
         children: [
           SectionPanel(
             padding: const EdgeInsets.only(bottom: 16),

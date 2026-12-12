@@ -373,7 +373,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
           // 글자를 읽는 동안은 위 상태 줄이 돌고, 다 읽었는데 찾기 표가 아직이면 아래에서 돈다
           final preparing = _read == _Read.reading || (kits.isNotEmpty && index == null && _tokens.isNotEmpty);
           return ListView(
-            padding: const EdgeInsets.only(bottom: 32),
+            padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
             children: [
               if (widget.photo case final photo?)
                 Padding(

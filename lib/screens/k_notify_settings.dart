@@ -150,7 +150,7 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
         if (!myChannels.contains(ch.id)) ch,
     ];
     return ListView(
-      padding: const EdgeInsets.only(bottom: 40),
+      padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom),
       children: [
         SectionPanel(
           padding: const EdgeInsets.only(bottom: 6),

@@ -185,6 +185,12 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
     tagLiked
       ..clear()
       ..addAll(jList(local['tag_liked']).whereType<String>());
+    tagCounts
+      ..clear()
+      ..addAll({
+        for (final e in jMap(local['tag_counts']).entries)
+          if (jInt(e.value) > 1) e.key: jInt(e.value),
+      });
     // 키가 없으면(옛 파일) 처음 값. 빈 목록은 "채널 없음"으로 그대로 둔다.
     myChannels
       ..clear()
@@ -243,6 +249,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
       'bbx_decks': [for (final d in bbxDecks) d.toJson()],
       'tag_owned': tagOwned.toList(),
       'tag_liked': tagLiked.toList(),
+      if (tagCounts.isNotEmpty) 'tag_counts': {...tagCounts},
       'my_channels': myChannels,
       'special_friends': specialFriends.toList(),
       // 처음 값(recent)도 늘 적는다 — 빠지면 동기화가 '지움'으로 보고 다른 기기의 '전부'가 되살아난다

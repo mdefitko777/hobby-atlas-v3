@@ -175,7 +175,7 @@ class HelpPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('사용법'))),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           for (final (title, items) in sections)
             SectionPanel(

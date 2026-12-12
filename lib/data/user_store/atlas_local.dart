@@ -22,6 +22,26 @@ mixin _AtlasLocal on ChangeNotifier {
   /// 좋아요 태그 · 픽 (같은 id). 상품처럼 한 태그에 상태 하나 — 둘 다 들어 있으면(두 기기에서 따로) 구매함이 이긴다
   final Set<String> tagLiked = {};
 
+  /// 같은 태그를 2장 이상 가졌을 때 장 수 (id → n). 1장이면 안 적는다 — 있고 없고는 [tagOwned] 가 정한다
+  final Map<String, int> tagCounts = {};
+
+  /// 가진 장 수 (없으면 0)
+  int tagCount(String id) => tagOwned.contains(id) ? (tagCounts[id] ?? 1) : 0;
+
+  /// 같은 태그의 인쇄(한국 · 홍콩 …)를 모두 더한 장 수 — [tagId] = 인쇄 id 의 @ 앞
+  int tagCountAll(String tagId) => tagOwned.fold(0, (n, id) => mzTagOf(id) == tagId ? n + tagCount(id) : n);
+
+  /// 장 수 정하기 (0 = 구매함에서 뺌 · 최대 99)
+  void setTagCount(String id, int n) {
+    final v = n.clamp(0, 99);
+    if (v == tagCount(id)) return;
+    if (v == 0) return setTagMark(id, owned: false);
+    tagOwned.add(id);
+    tagLiked.remove(id);
+    v > 1 ? tagCounts[id] = v : tagCounts.remove(id);
+    _changed();
+  }
+
   void setBbxPart(String partId, bool have) {
     if (have ? bbxOwnedParts.add(partId) : bbxOwnedParts.remove(partId)) _changed();
   }
@@ -37,7 +57,8 @@ mixin _AtlasLocal on ChangeNotifier {
   void setTagStatus(String id, CollectStatus s) {
     final a = s == CollectStatus.owned ? tagOwned.add(id) : tagOwned.remove(id);
     final b = s == CollectStatus.wanted ? tagLiked.add(id) : tagLiked.remove(id);
-    if (a || b) _changed();
+    final c = s != CollectStatus.owned && tagCounts.remove(id) != null;
+    if (a || b || c) _changed();
   }
 
   /// 상품 Marks.set 과 같은 규칙: owned 가 liked 보다 우선, 끄는 쪽은 그 상태일 때만 지운다

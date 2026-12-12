@@ -15,7 +15,7 @@
 //   · 기믹은 한 판에 종류마다 한 번: 메가 = 그 뒤로 능력치 +15, 다이맥스 = 다음 두 번 공격 +100 · 다이 기술,
 //     Z기술 = 그 한 번 ×1.2 (주인이 준 일본 플레이어 실측표).
 // 피해 = K × 위력/100 × (공격 + 룰렛) ÷ 방어 × 타입 배율 × 같은 타입 1.2 × 기믹 — 타입 배율은 일본 실측 1.6 · 0.65 · 0.4,
-// K 는 한국 실측 5건 맞춤 ([mzDamageScale]). 판 기록(실제로 깎인 HP)이 쌓이면 [calibScale] 로 맞춘다.
+// K 는 한국 실측과 견준 어림 ([mzDamageScale]). 판 기록(실제로 깎인 HP)이 쌓이면 [calibScale] 로 맞춘다.
 library;
 
 import 'dart:math' as math;
@@ -166,11 +166,12 @@ class MzFighter {
 }
 
 /// 피해 크기 — 피해 = K × 위력/100 × (공격 + 룰렛) ÷ 방어 × 타입 × 같은 타입, HP 에서 뺀다.
-/// K = 20: 한국 플레이어 실측 5건(shootdoy.github.io, 급소 · Z 뺀 것)을 이 앱 능력치로 맞춘 중앙값 19.6 (2026-12-12).
-/// 전에는 40 이라 피해가 실측의 두 배였다 (주인: 상대 피해가 너무 컸다)
+/// K = 20: 한국 플레이어 실측(shootdoy.github.io)과 견줌. 룰렛 값이 적힌 3건은 18.8 · 20.4 · 25.4 → 20 과 맞는다.
+/// 룰렛이 안 적힌 2건은 룰렛을 10–35 로 놓으면 10–16 → 우리 피해를 크게 보는 쪽일 수 있다 (2026-12-12 다시 계산).
+/// 치는 태그가 무엇인지 글에 없어 비슷한 태그로 본 값이라 어림이다. 전에는 40 이라 피해가 실측의 두 배였다 (주인: 상대 피해가 너무 컸다)
 const mzDamageScale = 20.0;
 
-/// 상대 공격도 같은 식 (실측 5건 중 2건이 상대 공격)
+/// 상대 공격도 같은 식으로 본다 (상대 공격만 따로 맞춘 근거는 아직 없다)
 const mzFoeScale = 1.0;
 
 /// 한 판 턴 수
@@ -237,6 +238,16 @@ double _defStat(MzFighter f, MzMove m) {
   };
   return math.max(v, 20);
 }
+
+/// 카드 상세에 보이는 피해 — 기믹 기술이면 그 기믹을 켠 값으로 (메가 +15 · 다이맥스 +100 · Z기술 ×1.2, 계획을 짤 때와 같게)
+MzStrike gimmickStrike(MzFighter att, MzMove move, MzFighter def) => !move.gimmick
+    ? strike(att, move, def)
+    : switch (att.gimmick) {
+        MzGimmick.mega => strike(att, move, def, statBoost: 15),
+        MzGimmick.dynamax => strike(att, move, def, offBoost: 100),
+        MzGimmick.zMove => strike(att, move, def, boost: 1.2),
+        MzGimmick.none || MzGimmick.other => strike(att, move, def),
+      };
 
 /// [att] 가 [move] 로 [def] 를 칠 때. [statBoost] = 메가 뒤 +15, [offBoost] = 다이맥스 +100, [boost] = Z기술 1.2,
 /// [roulette] = 룰렛 칸 (없으면 가운데 칸으로 어림)
@@ -393,6 +404,17 @@ class MzPlan {
 
   /// 룰렛이 가장 작게 · 크게 나올 때 상대에게 준 피해 (상대 평균, 0–1)
   final double low, high;
+
+  /// 실제로 친 팀 칸 (친 순서, 되풀이 포함) · 한 번도 안 치는 칸 — 셋째 태그는 거의 안 친다 (친 태그는 한 턴 쉬어 A → B → A)
+  List<int> get attackers => [for (final t in turns) ?t.ours?.attacker];
+  Set<int> get bench => {for (var i = 0; i < team.length; i++) i}.difference(attackers.toSet());
+
+  /// 싸움 내용이 같은 팀끼리 같은 글자 (쉬는 태그는 보지 않는다)
+  String get foughtKey => [
+    for (final i in attackers) team[i].id,
+    for (final e in gimmickTurn.entries) '${team[e.key].id}@${e.value}',
+    ...mateOrder,
+  ].join('|');
 
   int get foesDown => foeLeft.where((l) => l <= 0).length;
   int get oursDown => teamLeft.where((l) => l <= 0).length;
@@ -649,17 +671,40 @@ double soloScore(MzFighter f, List<MzFighter> foes) {
 }
 
 /// 같은 포켓몬이 [maxSame] 마리를 넘지 않나
-bool fitsSame(List<MzFighter> team, int maxSame) {
-  final counts = <String, int>{};
+bool fitsSame(List<MzFighter> team, MzLimit limit) {
+  final kinds = <String, int>{}, ids = <String, int>{}, allow = <String, int>{};
   for (final f in team) {
-    if ((counts[f.kind] = (counts[f.kind] ?? 0) + 1) > maxSame) return false;
+    kinds[f.kind] = (kinds[f.kind] ?? 0) + 1;
+    ids[f.id] = (ids[f.id] ?? 0) + 1;
+    allow[f.kind] = math.max(allow[f.kind] ?? limit.maxSame, limit.ofTag(f.id));
   }
-  return true;
+  return ids.entries.every((e) => e.value <= limit.ofTag(e.key)) &&
+      kinds.entries.every((e) => e.value <= allow[e.key]!);
+}
+
+/// 같은 포켓몬을 몇 마리까지 — [maxSame] = 설정(이름이 같은 태그), [copies] = 가진 장 수(2장이면 같은 태그 두 번).
+/// [strict] = 내 태그만: 가진 장 수보다 많이는 못 쓴다
+class MzLimit {
+  const MzLimit({this.maxSame = 1, this.copies = const {}, this.strict = false});
+  final int maxSame;
+  final Map<String, int> copies;
+  final bool strict;
+
+  int ofTag(String id) {
+    final have = copies[id] ?? 1;
+    return strict ? have : math.max(maxSame, have);
+  }
 }
 
 /// 가장 좋은 계획 [limit] 개 (팀이 서로 다른 것). [mine] = 고를 수 있는 태그 (배틀 수치가 있는 것).
-/// [maxSame] = 한 팀에 같은 포켓몬(이름이 같은 태그 · 같은 태그 여러 장) 최대 몇 마리 — 1 이면 셋 다 다른 포켓몬
-List<MzPlan> bestPlans(List<MzFighter> mine, MzSetup s, {int? candidates, int limit = 5, int maxSame = 1}) {
+/// 나오지 않는 태그(한 번도 안 치는 칸)만 다른 팀은 결과가 같다 → 가장 좋은 하나만 남긴다 (2026-12-12 주인)
+List<MzPlan> bestPlans(
+  List<MzFighter> mine,
+  MzSetup s, {
+  int? candidates,
+  int limit = 5,
+  MzLimit same = const MzLimit(),
+}) {
   if (mine.isEmpty || s.foes.isEmpty) return const [];
   final n = candidates ?? (s.mode == MzMode.duo ? 9 : 14);
   final ranked = [...mine]..sort((a, b) => soloScore(b, s.foes).compareTo(soloScore(a, s.foes)));
@@ -672,7 +717,7 @@ List<MzPlan> bestPlans(List<MzFighter> mine, MzSetup s, {int? candidates, int li
     if (bestForTeam(team, s) case final p?) plans.add(p);
   }
 
-  if (pool.length < 3 && maxSame <= 1) {
+  if (pool.length < 3 && pool.every((f) => same.ofTag(f.id) <= 1)) {
     tryTeam(pool);
   } else {
     // 같은 칸을 여러 번 고를 수 있게 (a ≤ b ≤ c) — 같은 포켓몬 수는 [fitsSame] 이 막는다
@@ -680,14 +725,15 @@ List<MzPlan> bestPlans(List<MzFighter> mine, MzSetup s, {int? candidates, int li
       for (var b = a; b < pool.length; b++) {
         for (var c = b; c < pool.length; c++) {
           final team = [pool[a], pool[b], pool[c]];
-          if (fitsSame(team, maxSame)) tryTeam(team);
+          if (fitsSame(team, same)) tryTeam(team);
         }
       }
     }
     if (plans.isEmpty) tryTeam(pool.take(3).toList());
   }
   plans.sort((a, b) => b.score.compareTo(a.score));
-  return plans.take(limit).toList();
+  final fought = <String>{};
+  return plans.where((p) => fought.add(p.foughtKey)).take(limit).toList();
 }
 
 /// 팀 하나로 가장 좋은 계획 — 순서(피로 규칙) · 기믹 켤 턴(· 둘이서면 같이 하는 사람 순서)을 다 해 본다.
@@ -775,10 +821,10 @@ List<MzUpgrade> upgrades(
   List<MzFighter> others,
   MzSetup s, {
   int limit = 3,
-  int maxSame = 1,
+  MzLimit same = const MzLimit(),
   int candidates = 10,
 }) {
-  final base = bestPlans(owned, s, maxSame: maxSame, limit: 1).firstOrNull;
+  final base = bestPlans(owned, s, same: same, limit: 1).firstOrNull;
   if (base == null) return const [];
   final have = {for (final f in owned) f.id};
   final pool = [
@@ -790,7 +836,7 @@ List<MzUpgrade> upgrades(
     MzPlan? best;
     for (var j = 0; j < base.team.length; j++) {
       final team = [...base.team]..[j] = c;
-      if (!fitsSame(team, maxSame)) continue;
+      if (!fitsSame(team, same)) continue;
       final p = bestForTeam(team, s);
       if (p != null && (best == null || p.score > best.score)) best = p;
     }
