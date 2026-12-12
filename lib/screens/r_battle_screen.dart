@@ -12,7 +12,7 @@
 // │ RB-1  │ UnderlineTab ×3 · ★ 아이콘          │ 판 종류 3 대 3 · 보스 · 둘이서 / ★ 켜면 높은 등급 상대만 (그 칸 금색 테두리) │ P04 │
 // │ RB-2  │ _FoeSlots (TagTile) · 머리 아이콘    │ 상대 그림 칸 · 숫자 = 상대가 치는 순서 · 📷 화면 찍어 채우기 │ P06 · P07 │
 // │ RB-3  │ TileRow · TagTile                   │ 둘이서: 같이 하는 사람 3장 (같이 쓰는 도감 · 전체에서) │ P06 │
-// │ RB-4  │ RankRow ×5 · 머리 아이콘           │ 추천: 빨리 이기는 순 → 피해 순 · 🏳 이긴 턴 · 막대(룰렛 최소~최대) · 리본(내 태그만, 3장부터 처음에 켜짐) · 설정(없는 태그 등급) · 필터 │ P01 · P04 │
+// │ RB-4  │ RankRow ×5 · 머리 아이콘           │ 추천: 빨리 이기는 순 → 피해 순 · 🏳 이긴 턴 · 막대(룰렛 최소~최대) · 리본(내 태그만, 3장부터 처음에 켜짐) · 설정(순위와 같이 씀) · 필터 │ P01 · P04 │
 // │ RB-5  │ _MyRow                             │ 내 3장: 1–2장만 고르면 빈 칸을 채워 준다(흐림 + 점선) · 1위와 차이 · 파란 금 = 1위 │ P06 │
 // │ RB-6  │ FilledButton 「A · B」             │ A · B 두 줄 비교 → BattleCompareScreen │ P07 │
 // │ RB-7  │ _UpgradeRow                        │ 한 장만 더 (비슷하면 낮은 등급부터): 🏳 3 → 2 · 피해 +n% · ♡ 좋아요 │ P07 │
@@ -25,7 +25,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show compute, listEquals, mapEquals, visibleForTesting;
+import 'package:flutter/foundation.dart' show compute, listEquals, mapEquals, setEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 
@@ -47,6 +47,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_arena.dart';
 import 'r_battle_parts.dart';
+import 'r_battle_rules.dart';
 import 'r_battle_why.dart';
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, typeIcon;
 import 'r_mezastar_tools.dart';
@@ -109,16 +110,14 @@ class _BattleScreenState extends State<BattleScreen> {
   /// 둘이서: 같이 하는 사람 3장 · 내 3장 (직접 골라 1위와 비교)
   final List<TagCard?> _mate = [null, null, null];
   final List<TagCard?> _my = [null, null, null];
-  MzFirst _first = MzFirst.speed;
+
+  /// 선공 · 없는 태그 등급 · 같은 포켓몬 · 상대와 같은 태그 — 순위 화면과 같이 쓴다 (r_battle_rules.dart)
+  MzShared _rules = const MzShared();
 
   /// 내 태그만 — 고른 적이 없으면(null) 가진 태그가 3장 이상일 때 켠다 (처음 열 때 [_mineDefault] 로 정한다)
   bool? _mineSet;
   bool _mineDefault = false;
   bool get _onlyMine => _mineSet ?? _mineDefault;
-  int _maxSame = 1;
-
-  /// 없는 태그는 이 등급까지만 추천 (0 = 전부). 가진 태그는 등급과 상관없이 나온다
-  int _maxStar = 0;
 
   /// 추천에 쓸 태그 거르기 (탄 · 세대 · 등급 · 타입) — 아직 안 나온 세대를 빼려고
   TagFilter _poolFilter = TagFilter();
@@ -159,6 +158,10 @@ class _BattleScreenState extends State<BattleScreen> {
 
   /// 지난 계산 때 가진 장 수 — 여기서 장 수를 바꾸면(± · 구매함) 다시 계산
   Map<String, int> _had = const {};
+
+  /// 지난 계산 때 숨긴 「지금 못 구하는 태그」 — 바뀌면 다시 계산
+  Set<String> _hid = const {};
+  static Set<String> _hiddenOf(UserStore s) => s.tagGoneHidden ? {...s.tagGone} : const {};
   int _ask = 0;
 
   /// 보고 있는 턴 (0부터)
@@ -247,14 +250,10 @@ class _BattleScreenState extends State<BattleScreen> {
             if (v is int && v >= 0 && v < 3) v,
       ]);
     _normOrder();
-    _first = MzFirst.values.where((f) => f.name == m['first']).firstOrNull ?? MzFirst.speed;
+    _rules = MzShared.of(m);
     final mine = m['mine'];
     _mineSet = mine is bool ? mine : null;
     _mineDefault = data.mine(Marks.read(context).store.tagOwned).length >= 3;
-    final star = m['star'];
-    _maxStar = star is int && star >= 3 && star <= 5 ? star : 0;
-    final same = m['same'];
-    _maxSame = (same is int ? same : 1).clamp(1, 3);
     _poolFilter = TagFilter.fromJson(m['pool']);
     final support = m['support'];
     _supportId = support is String ? support : null;
@@ -288,10 +287,8 @@ class _BattleScreenState extends State<BattleScreen> {
     if (_mode != MzMode.wild) 'mode': _mode.name,
     if (_goal != MzGoal.all) 'goal': _goal.name,
     if (_order.isNotEmpty) 'order': [..._order],
-    if (_first != MzFirst.speed) 'first': _first.name,
+    ..._rules.toJson(),
     'mine': ?_mineSet,
-    if (_maxStar > 0) 'star': _maxStar,
-    if (_maxSame != 1) 'same': _maxSame,
     if (_poolFilter.count > 0) 'pool': _poolFilter.toJson(),
     'support': ?_supportId,
     if (_playId.isNotEmpty) 'play': _playId,
@@ -336,8 +333,9 @@ class _BattleScreenState extends State<BattleScreen> {
           final data = snap.data!;
           if (!_restored) {
             _restore(data);
-          } else if (!mapEquals(mzCopiesOf(store), _had)) {
+          } else if (!mapEquals(mzCopiesOf(store), _had) || !setEquals(_hiddenOf(store), _hid)) {
             _had = mzCopiesOf(store);
+            _hid = _hiddenOf(store);
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) _recalc(data);
             });
@@ -643,28 +641,12 @@ class _BattleScreenState extends State<BattleScreen> {
     return [for (final i in _order) ?idx[i]];
   }
 
-  /// 한국 도감 (배틀 수치가 있는 것, 한 태그 한 번)
-  List<TagCard> _krCards(MzData data) {
-    final seen = <String>{};
+  /// 고를 수 있는 태그 — 내 태그만이면 구매함, 아니면 한국 도감. 설정 · 필터까지 거른 것
+  List<TagCard> _pool(MzData data, UserStore store, {bool? onlyMine}) {
+    final foes = _rules.self ? const <String>{} : {for (final c in _foeCards()) c.tagId};
     return [
-      for (final c in data.kr.cards)
-        if (!c.isSupport && c.battle != null && seen.add(c.tagId)) c,
-    ];
-  }
-
-  /// 고를 수 있는 태그 — 내 태그만이면 구매함, 아니면 한국 도감 · 필터
-  List<TagCard> _pool(MzData data, Set<String> owned, CollectStatus Function(String) status, {bool? onlyMine}) {
-    final mine = data.mine(owned);
-    final has = {for (final c in mine) c.tagId};
-    final base = (onlyMine ?? _onlyMine)
-        ? mine
-        : [
-            for (final c in _krCards(data))
-              if (_maxStar == 0 || has.contains(c.tagId) || (c.grade ?? 6) <= _maxStar) c,
-          ];
-    return [
-      for (final c in base)
-        if (_poolFilter.hit(c, status(c.id))) c,
+      for (final c in mzTeamPool(data, store, _rules, _poolFilter, onlyMine: onlyMine ?? _onlyMine))
+        if (!foes.contains(c.tagId)) c,
     ];
   }
 
@@ -686,7 +668,7 @@ class _BattleScreenState extends State<BattleScreen> {
     return MzSetup(
       foes: _foeFighters(),
       foeOrder: _foeOrder(),
-      first: _first,
+      first: _rules.first,
       mode: _mode,
       goal: _goal,
       partner: _mode == MzMode.duo ? [for (final m in _mate) ?(m == null ? null : fighterOf(m))] : const [],
@@ -698,8 +680,9 @@ class _BattleScreenState extends State<BattleScreen> {
   Future<void> _recalc(MzData data) async {
     final store = Marks.read(context).store;
     final copies = _had = mzCopiesOf(store);
+    _hid = _hiddenOf(store);
     final foes = _foeFighters();
-    final pool = [for (final c in _pool(data, store.tagOwned, store.tagStatus)) ?fighterOf(c)];
+    final pool = [for (final c in _pool(data, store)) ?fighterOf(c)];
     if (foes.isEmpty || pool.isEmpty) {
       setState(() {
         _plans = null; // STATE: 계산 지움
@@ -712,7 +695,7 @@ class _BattleScreenState extends State<BattleScreen> {
     final ask = ++_ask;
     setState(() => _busy = true); // STATE: 계산 중
     final setup = _makeSetup();
-    final limit = MzLimit(maxSame: _maxSame, copies: copies, strict: _onlyMine);
+    final limit = MzLimit(maxSame: _rules.maxSame, copies: copies, strict: _onlyMine);
     final my = _myFighters();
     final (plans, myPlan) = await (
       battlePlanner(pool, setup, limit),
@@ -733,11 +716,11 @@ class _BattleScreenState extends State<BattleScreen> {
       _turn = 0;
     });
     // 한 장만 더 있으면 — 내 태그가 있을 때만
-    final owned = [for (final c in _pool(data, store.tagOwned, store.tagStatus, onlyMine: true)) ?fighterOf(c)];
-    final all = [for (final c in _pool(data, store.tagOwned, store.tagStatus, onlyMine: false)) ?fighterOf(c)];
+    final owned = [for (final c in _pool(data, store, onlyMine: true)) ?fighterOf(c)];
+    final all = [for (final c in _pool(data, store, onlyMine: false)) ?fighterOf(c)];
     final ups = owned.isEmpty
         ? const <MzUpgrade>[]
-        : await battleUpgrader(owned, all, setup, MzLimit(maxSame: _maxSame, copies: copies, strict: true));
+        : await battleUpgrader(owned, all, setup, MzLimit(maxSame: _rules.maxSame, copies: copies, strict: true));
     if (!mounted || ask != _ask) return;
     setState(() {
       _ups = ups; // STATE: 한 장만 더 있으면
@@ -889,7 +872,7 @@ class _BattleScreenState extends State<BattleScreen> {
   }
 
   Future<void> _pickMate(MzData data, int i) async {
-    final kr = _krCards(data);
+    final kr = data.krFighters;
     List<TagCard> shared = const [];
     try {
       final book = AccountScope.read(context).books.activeOf(bookKindMezastar);
@@ -920,7 +903,7 @@ class _BattleScreenState extends State<BattleScreen> {
   }
 
   Future<void> _pickMy(MzData data, int i) async {
-    final c = await pickMzTag(context, _krCards(data), title: tr('내 3장'), sets: data.kr.sets);
+    final c = await pickMzTag(context, data.krFighters, title: tr('내 3장'), sets: data.kr.sets);
     if (c == null || !mounted) return;
     _change(data, () {
       _my[i] = c; // STATE: 내 3장 칸
@@ -1085,53 +1068,21 @@ class _BattleScreenState extends State<BattleScreen> {
   Future<void> _openSettings(MzData data) => showGpSheet<void>(
     context,
     builder: (sheet) => StatefulBuilder(
-      builder: (context, setSheet) => Padding(
+      builder: (context, setSheet) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _label(tr('먼저 치는 쪽')),
-            SquareSegments<MzFirst>(
-              key: const Key('battle-first-side'),
-              values: MzFirst.values,
-              current: _first,
-              child: (f) => Text(
-                tr(switch (f) {
-                  MzFirst.speed => '스피드로',
-                  MzFirst.us => '우리 먼저',
-                  MzFirst.them => '상대 먼저',
-                }),
-              ),
-              onPick: (f) {
-                _change(data, () => _first = f); // STATE: 선공
-                setSheet(() {});
-              },
-            ),
-            _label(tr('없는 태그는 이 등급까지')),
-            SquareSegments<int>(
-              key: const Key('battle-max-star'),
-              values: const [0, 5, 4, 3],
-              current: _maxStar,
-              child: (n) => Text(n == 0 ? tr('전부') : '★$n'),
-              onPick: (n) {
-                _change(data, () => _maxStar = n); // STATE: 없는 태그 등급 (가진 태그는 그대로)
-                setSheet(() {});
-              },
-            ),
-            _label(tr('같은 포켓몬 최대')),
-            SquareSegments<int>(
-              key: const Key('battle-max-same'),
-              values: const [1, 2, 3],
-              current: _maxSame,
-              child: (n) => Text(trf('{n}마리', {'n': '$n'})),
-              onPick: (n) {
-                _change(data, () => _maxSame = n); // STATE: 같은 포켓몬 최대
+            MzRuleRows(
+              rules: _rules,
+              onChange: (r) {
+                _change(data, () => _rules = r); // STATE: 싸움 조건
                 setSheet(() {});
               },
             ),
             if (_records.isNotEmpty) ...[
-              _label(trf('기록 {n}번', {'n': '${_records.length}'})),
+              ruleLabel(trf('기록 {n}번', {'n': '${_records.length}'})),
               TextButton.icon(
                 key: const Key('battle-calib-clear'),
                 icon: const Icon(Icons.delete_outline),
@@ -1145,14 +1096,6 @@ class _BattleScreenState extends State<BattleScreen> {
           ],
         ),
       ),
-    ),
-  );
-
-  Widget _label(String s) => Padding(
-    padding: const EdgeInsets.fromLTRB(0, 12, 0, 6),
-    child: Text(
-      s,
-      style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
     ),
   );
 
@@ -1220,7 +1163,7 @@ class _BattleScreenState extends State<BattleScreen> {
             key: const Key('battle-settings'),
             tip: tr('설정'),
             icon: Icons.settings_outlined,
-            color: _maxStar > 0 ? Gp.accent : null,
+            color: _rules.isDefault && !store.tagGoneHidden ? null : Gp.accent,
             onTap: () => _openSettings(data),
           ),
           FilterButton(
@@ -1229,7 +1172,7 @@ class _BattleScreenState extends State<BattleScreen> {
             onTap: () async {
               final f = await showTagFilter(
                 context,
-                cards: _onlyMine ? data.mine(owned) : _krCards(data),
+                cards: _onlyMine ? data.mine(owned) : data.krFighters,
                 status: status,
                 initial: _poolFilter,
                 sets: data.kr.sets,
@@ -1241,7 +1184,7 @@ class _BattleScreenState extends State<BattleScreen> {
         ],
       ),
     );
-    if (_pool(data, owned, status).isEmpty) {
+    if (_pool(data, store).isEmpty) {
       return [
         header,
         EmptyView(message: _onlyMine && data.mine(owned).isEmpty ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('맞는 태그 없음')),

@@ -622,6 +622,121 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('지금 못 구함: 시트에서 켜고 · 칸 자물쇠 · 숨기기 · 가진 태그는 늘 보인다', (tester) async {
+      final store = UserStore.memory();
+      await _pump(tester, const TagAtlasScreen(game: TagGame.frienda), store);
+      expect(find.byKey(const ValueKey('tag-gone-hide')), findsNothing); // 숨길 것이 없으면 단추도 없다
+      await tester.tap(find.text('디아루가'));
+      await _settle(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('tag-gone')));
+      await tester.tap(find.byKey(const ValueKey('tag-gone')));
+      await _settle(tester);
+      await tester.tap(find.text('이 태그만'));
+      await _settle(tester);
+      expect(store.tagGone, {'frienda:3-2-002'});
+      Navigator.of(tester.element(find.byKey(const ValueKey('tag-gone')))).pop();
+      await _settle(tester);
+      expect(find.byType(GoneIcon), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('tag-gone-hide')));
+      await _settle(tester);
+      expect(find.text('디아루가'), findsNothing);
+      store.setTagOwned('frienda:3-2-002', true);
+      await _settle(tester);
+      expect(find.text('디아루가'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('지금 못 구함: 탄 전체 — 다른 탄에서도 나오는 태그는 남기고, 다시 누르면 푼다', (tester) async {
+      TagCard c(String tag, String set) => TagCard(
+        id: 'mz-intl:$tag@KR-$set',
+        tagId: 'mz-intl:$tag',
+        game: TagGame.mezastar,
+        region: 'KR',
+        number: tag,
+        name: tag,
+        setIds: [set],
+      );
+      final book = TagBook(
+        game: TagGame.mezastar,
+        region: _region('KR'),
+        sets: const [
+          TagSet(id: 's1', name: '스타더스트 1탄'),
+          TagSet(id: 's2', name: '스타더스트 2탄'),
+        ],
+        cards: [c('a', 's1'), c('b', 's1'), c('r', 's1'), c('r', 's2'), c('d', 's2')],
+      );
+      final store = UserStore.memory();
+      await _pump(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                TextButton(onPressed: () => pickTagGone(context, book.cards.first, book), child: const Text('A')),
+                TextButton(onPressed: () => toggleSetGone(context, book, book.sets.last), child: const Text('S2')),
+              ],
+            ),
+          ),
+        ),
+        store,
+      );
+      Future<void> tap(String s) async {
+        await tester.tap(find.text(s));
+        await _settle(tester);
+      }
+
+      await tap('A');
+      await tap('스타더스트 1탄 전체');
+      expect(store.tagGone, {'mz-intl:a', 'mz-intl:b'});
+      expect((isSetGone(store, book, 's1'), isSetGone(store, book, 's2')), (true, false));
+      await tap('S2'); // 두 탄이 다 꺼지면 겹치는 태그도
+      expect(store.tagGone, {'mz-intl:a', 'mz-intl:b', 'mz-intl:r', 'mz-intl:d'});
+      await tap('A');
+      await tap('이 태그만'); // 탄 전체가 켜져 있어도 한 장만 풀 수 있다
+      expect(store.isTagGone('mz-intl:a'), isFalse);
+      expect(isSetGone(store, book, 's1'), isFalse);
+      await tap('S2');
+      expect(store.tagGone, {'mz-intl:b'});
+      expect(tester.takeException(), isNull);
+    });
+
+    test('지금 못 구함: 저장 왕복 · 좋아요와 같이 켤 수 있다 · 안 쓰면 파일 모양 그대로', () {
+      final s = UserStore.memory();
+      expect((s.toJson()['local_state']! as Map).keys, isNot(contains('tag_gone')));
+      s
+        ..setTagStatus('mz-intl:1-1-001@KR', CollectStatus.wanted)
+        ..setTagGone('mz-intl:1-1-001@KR', true)
+        ..setTagGoneHidden(true);
+      final t = UserStore.memory()..debugLoadJson(jsonDecode(jsonEncode(s.toJson())));
+      expect(t.tagStatus('mz-intl:1-1-001@KR'), CollectStatus.wanted);
+      expect(t.isTagGone('mz-intl:1-1-001@HK'), isTrue); // 다른 지역 인쇄도 같은 태그
+      expect(t.tagHidden('mz-intl:1-1-001'), isTrue);
+      t.setTagOwned('mz-intl:1-1-001@HK', true);
+      expect(t.tagHidden('mz-intl:1-1-001'), isFalse);
+    });
+
+    test('필터: 별 수', () {
+      TagCard c(int? g) => TagCard(
+        id: 'x',
+        tagId: 'x',
+        game: TagGame.mezastar,
+        region: '',
+        number: '1',
+        name: 'x',
+        setIds: const [],
+        grade: g,
+      );
+      final f = TagFilter(stars: {5, 6});
+      expect(
+        [
+          for (final g in [4, 5, 6, null]) f.hit(c(g), CollectStatus.none),
+        ],
+        [false, true, true, false],
+      );
+      expect(f.count, 2);
+      expect(TagFilter.fromJson(f.toJson()).stars, {5, 6});
+    });
+
     test('필터: 전체 · 좋아요 · 구매함 · 아직', () {
       const c = TagCard(id: 'x', tagId: 'x', game: TagGame.frienda, region: '', number: '1', name: 'x', setIds: []);
       bool hit(TagMarkFilter m, CollectStatus s) => TagFilter(mark: m).hit(c, s);

@@ -14,6 +14,7 @@ import 'package:hobby_atlas/models.dart' show CollectStatus;
 import 'package:hobby_atlas/screens/r_rank_parts.dart';
 import 'package:hobby_atlas/screens/r_rank_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter;
+import 'package:hobby_atlas/screens/r_mezastar_tools.dart' show MzData, fighterOf, loadMzData;
 import 'package:hobby_atlas/screens/r_tag_facts.dart';
 import 'package:hobby_atlas/theme.dart';
 import 'package:hobby_atlas/widgets.dart' show SplitView;
@@ -115,6 +116,8 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 }
 
 Finder _k(String key) => find.byKey(ValueKey(key));
+
+MzData? _lastData;
 
 void main() {
   group('순위 계산', () {
@@ -234,12 +237,33 @@ void main() {
       expect(g.left, greaterThan(0));
       expect(g.more.first.tag.id, 'strong');
       expect(g.more.first.wins, isTrue);
-      final pulls = pullRank([foe], own, [meh, strong]);
+      final pulls = pullRank([foe], own, [meh, strong]).where((p) => p.beats.isNotEmpty);
       expect(pulls.single.tag.id, 'strong');
       expect(pulls.single.beats.single.id, 'foe');
       // 그 태그를 가지면 이긴다 → 더 권하지 않고, 뽑기 추천에서도 빠진다
       expect(goalPlans([foe], [...own, strong], [meh]).single.more, isEmpty);
       expect(pullRank([foe], [...own, strong], [meh]), isEmpty);
+    });
+
+    test('뽑기 추천: 혼자서는 못 이겨도 남는 HP 를 크게 깎는 태그는 이기는 것 뒤에', () {
+      final own = [
+        _f('weak', ['Normal'], atk: 70),
+      ];
+      final foe = _f('foe', ['Grass'], hp: 420, def: 130), easy = _f('easy', ['Grass'], hp: 190, def: 130);
+      final big = _f('big', ['Fire'], move: 'Fire', atk: 230);
+      final win = _f('win', ['Fire'], move: 'Fire', atk: 400, hp: 900);
+      final same = _f('same', ['Normal'], atk: 70);
+      final rows = pullRank([foe, easy], own, [same, big, win]);
+      expect(rows.first.tag.id, 'win');
+      expect(rows.map((p) => p.tag.id), isNot(contains('same'))); // 조금만 낫거나 그대로면 안 나온다
+      final cut = rows.firstWhere((p) => p.tag.id == 'big').cuts.firstWhere((c) => c.foe.id == 'foe');
+      expect(cut.from, soloPlan(own, foe)!.topHp);
+      expect(cut.to, plusPlan(own, foe, big)!.topHp);
+      expect(cut.to, greaterThan(0));
+      expect(cut.cut / cut.from, greaterThanOrEqualTo(mzBigCut));
+      for (final (i, p) in rows.indexed) {
+        if (i > 0 && p.beats.isNotEmpty) expect(rows[i - 1].beats, isNotEmpty);
+      }
     });
 
     test('추천: 지금 잡을 수 있는 태그(✓)가 못 잡는 ★6 보다 먼저', () {
@@ -451,6 +475,38 @@ void main() {
       await _tap(tester, find.descendant(of: beat.first, matching: find.byType(RankLeft)));
       expect(find.byKey(const Key('rank-order')), findsOneWidget);
       expect(find.byType(RankDot), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('설정은 배틀 추천과 같은 것: 상대와 같은 태그 · 지금 못 구하는 태그', (tester) async {
+      final store = UserStore.memory()
+        ..setMzBattle({'mine': true, 'star': 5})
+        ..setMzRank({'tab': 'defense'});
+      await _pump(tester, store);
+      RankPool pool() => tester.widgetList<RankPic>(find.byType(RankPic)).isEmpty
+          ? throw StateError('줄 없음')
+          : RankPool(_lastData!, _lastData!.krFighters, store);
+      _lastData = await loadMzData();
+      const lugia = 'mz-intl:1-3-001';
+      Future<Set<String>> team() async => {
+        for (final p in await pool().plans(fighterOf(_lastData!.byTag[lugia]!)!, all: true)) ...p.team.map((f) => f.id),
+      };
+      store.setMzBattle({'mine': true});
+      expect(await team(), contains(lugia));
+
+      await _tap(tester, find.byKey(const Key('rank-settings')));
+      await _tap(tester, find.descendant(of: find.byKey(const Key('battle-self')), matching: find.text('숨기기')));
+      expect(store.mzBattle, {'mine': true, 'self': false}); // 배틀 추천의 다른 값은 그대로
+      expect(await team(), isNot(contains(lugia)));
+
+      store.setTagGone('mz-intl:1-3-002@KR', true);
+      await _tap(tester, find.descendant(of: find.byKey(const Key('battle-gone')), matching: find.text('숨기기')));
+      expect(store.tagGoneHidden, isTrue);
+      expect(await team(), isNot(contains('mz-intl:1-3-002')));
+      expect(_k('rank-wall-mz-intl:1-3-002'), findsNothing);
+      store.setTagOwned('mz-intl:1-3-002@KR', true); // 가진 태그는 늘 보인다
+      await _settle(tester);
+      expect(_k('rank-wall-mz-intl:1-3-002'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

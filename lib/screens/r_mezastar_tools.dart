@@ -55,6 +55,15 @@ class MzData {
     return m;
   }();
 
+  /// 한국 도감에서 싸울 수 있는 태그 (배틀 수치가 있는 것, 한 태그 한 번)
+  late final List<TagCard> krFighters = () {
+    final seen = <String>{};
+    return [
+      for (final c in kr.cards)
+        if (!c.isSupport && c.battle != null && seen.add(c.tagId)) c,
+    ];
+  }();
+
   /// 한국 지금 서포트 포켓몬 티켓 (공식 사이트 목록 순서)
   List<TagCard> get supports => [
     for (final c in kr.cards)

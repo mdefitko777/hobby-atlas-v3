@@ -11,7 +11,8 @@
 // │ RK-3  │ _AttackOptions    │ 상대(포켓몬 · 타입 · 상성 없음) · 룰렛(최소–최대) · 기믹 켜고 끄기  │ P04 · P01 │
 // │ RK-4  │ _Podium · _BlowRow │ 공격 순위: 1–3위 크게, 그 아래 끝까지. 내려 읽으면 고른 것이 한 줄로 │ P06 · P10 │
 // │ RK-5  │ _WallRow          │ 방어 순위: 3턴을 가장 잘 싸워도 많이 남는 상대부터 — 치는 순서 · 총피해 · 남은 HP / 리본 = 내 태그로 │ P06 · P10 │
-// │ RK-6  │ _PullRow · _GoalRow │ +n = 새로 이기는 상대 수 · 그 상대들 / 목표마다 지금 남는 HP ＋ 한 장 → │ P06 · P10 │
+// │ RK-11 │ IconButton ⚙      │ 배틀 추천과 같이 쓰는 싸움 조건 (r_battle_rules.dart)          │ P04 │
+// │ RK-6  │ _PullRow · _GoalRow │ +n = 새로 이기는 상대 수 · 그 상대들, 그 아래 57 → 29 = 못 이겨도 크게 깎는 태그 / 목표마다 지금 남는 HP ＋ 한 장 → │ P06 · P10 │
 // └────────────────────────────────────────────────────────────────────────────┘
 import 'dart:math' as math;
 
@@ -29,6 +30,7 @@ import '../widgets.dart';
 import 'r_battle_arena.dart' show RouletteCoin;
 import 'r_battle_parts.dart' show WinTag, showWhySheet;
 import 'r_battle_why.dart' show moveLabel;
+import 'r_battle_rules.dart';
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_tag_facts.dart';
@@ -73,6 +75,10 @@ class _RankScreenState extends State<RankScreen> {
   String _q = '';
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
+
+  /// 뽑기 추천에서 새로 이기는 태그를 다 펼쳤나 (처음엔 [_fewWins] 줄)
+  bool _moreWins = false;
+  static const _fewWins = 8;
 
   /// 넓은 화면에서 고른 줄 (탭마다)
   final Map<RankTab, String> _sel = {};
@@ -192,10 +198,23 @@ class _RankScreenState extends State<RankScreen> {
   @override
   Widget build(BuildContext context) {
     final d = _data;
+    final store = Marks.of(context).store;
+    final plain =
+        MzShared.of(store.mzBattle).isDefault &&
+        !store.tagGoneHidden &&
+        TagFilter.fromJson(store.mzBattle['pool']).count == 0;
     return Scaffold(
       appBar: AppBar(
         title: BarTitle(tr('순위')),
         actions: [
+          // RK-11 배틀 추천과 같이 쓰는 조건 — 처음 값이 아니면 파랑
+          if (d != null)
+            IconButton(
+              key: const Key('rank-settings'),
+              tooltip: tr('설정'),
+              icon: Icon(Icons.settings_outlined, color: plain ? Gp.muted : Gp.accent),
+              onPressed: () => openSharedRules(context, d),
+            ),
           IconButton(
             key: const Key('rank-help'),
             tooltip: tr('도움말'),
@@ -249,7 +268,12 @@ class _RankScreenState extends State<RankScreen> {
   List<String> _help() => switch (_tab) {
     RankTab.attack => [tr('고른 룰렛 칸이 없는 태그는 그보다 작은 칸으로 계산해요'), tr('포켓몬을 안 고르면 ★5 · ★6 보통 방어로 계산해요'), tr('비공식 추정이에요')],
     RankTab.defense => [tr('위에 있는 상대는 3턴을 가장 잘 싸워도 HP 가 많이 남아요'), tr('리본을 켜면 내 태그로 3턴 싸운 결과예요'), tr('비공식 추정이에요')],
-    RankTab.pull => [tr('+n = 이 태그가 있으면 새로 이기는 ★5 · ★6 상대 수'), tr('초록 깃발 = 지금 내 태그로 이길 수 있는 태그'), tr('비공식 추정이에요')],
+    RankTab.pull => [
+      tr('+n = 이 태그가 있으면 새로 이기는 ★5 · ★6 상대 수'),
+      tr('57 → 29 = 아직 못 이기지만 남는 HP 가 이만큼 줄어요'),
+      tr('초록 깃발 = 지금 내 태그로 이길 수 있는 태그'),
+      tr('비공식 추정이에요'),
+    ],
     RankTab.goal => [
       tr('좋아요를 누른 태그가 여기에 모여요'),
       tr('♥ n = 지금 내 태그로 싸우면 남는 HP'),
@@ -535,6 +559,12 @@ class _RankScreenState extends State<RankScreen> {
         return p == null ? null : PullDetail(key: ValueKey('rank-pull-$id'), pool: pool, pull: p);
       }
 
+      // 새로 이기는 태그들 → 못 이겨도 HP 를 크게 깎는 태그들
+      final wins = rows.takeWhile((p) => p.beats.isNotEmpty).length;
+      // 뒤에 깎는 태그가 있으면 앞을 조금만 — 실제 태그로는 28줄 뒤에야 나와서 못 보고 지나친다
+      final shown = _moreWins || rows.length == wins || wins <= _fewWins + 2 ? wins : _fewWins;
+      Widget row(int i) => _PullRow(pool: pool, pull: rows[i], onTap: () => _open(wide, rows[i].tag.id, detail));
+
       return _withDetail(
         wide,
         [
@@ -544,11 +574,17 @@ class _RankScreenState extends State<RankScreen> {
             _box(rankBusy())
           else if (rows.isEmpty)
             _box(EmptyView(message: v.isEmpty ? tr('더 뽑지 않아도 이겨요') : tr('맞는 태그 없음'), icon: Icons.flag_outlined)),
-          SliverList.builder(
-            itemCount: rows.length,
-            itemBuilder: (context, i) =>
-                _PullRow(pool: pool, pull: rows[i], onTap: () => _open(wide, rows[i].tag.id, detail)),
-          ),
+          SliverList.builder(itemCount: shown, itemBuilder: (context, i) => row(i)),
+          if (shown < wins)
+            _box(
+              TextButton(
+                key: const Key('rank-pull-more'),
+                onPressed: () => setState(() => _moreWins = true), // STATE: 새로 이기는 태그 더 보기
+                child: Text(trf('{n}개 더 보기', {'n': wins - shown})),
+              ),
+            ),
+          if (rows.length > wins) _box(SectionHeader(tr('남은 HP'), padding: rankHeadPad)),
+          SliverList.builder(itemCount: rows.length - wins, itemBuilder: (context, i) => row(wins + i)),
         ],
         first: rows.firstOrNull?.tag.id,
         detail: detail,
@@ -561,7 +597,8 @@ class _RankScreenState extends State<RankScreen> {
     final targets = [
       for (final id in store.tagLiked)
         if (store.tagStatus(id) == CollectStatus.wanted)
-          if (d.byId[id] case final c? when !c.isSupport && c.battle != null && seen.add(c.tagId)) d.byTag[c.tagId]!,
+          if (d.byId[id] case final c? when !c.isSupport && c.battle != null && seen.add(c.tagId))
+            if (!store.tagHidden(c.tagId)) d.byTag[c.tagId]!,
     ];
     if (targets.isEmpty) return EmptyView(message: tr('좋아요를 누른 태그가 여기에 모여요'), icon: Icons.favorite_border);
     Widget detail(String id) => FoeDetail(key: ValueKey('rank-goal-$id'), pool: pool, card: d.byTag[id]!, mine: true);
@@ -1169,31 +1206,51 @@ class _PullRow extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        rankNum('+${pull.beats.length}', color: Gp.own, size: 24),
-                        const SizedBox(width: 10),
+                        if (pull.beats.isNotEmpty) ...[
+                          rankNum('+${pull.beats.length}', color: Gp.own, size: 24),
+                          const SizedBox(width: 10),
+                        ],
                         rankStar(c),
                         const SizedBox(width: 5),
                         Expanded(child: rankName(c)),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    LayoutBuilder(
-                      builder: (context, box) {
-                        const w = 46.0, gap = 5.0;
-                        final fit = math.max(1, ((box.maxWidth + gap) / (w + gap)).floor());
-                        final n = pull.beats.length <= fit ? pull.beats.length : fit - 1;
-                        return Row(
-                          children: [
-                            for (final f in pull.beats.take(n))
-                              Padding(
-                                padding: const EdgeInsets.only(right: gap),
-                                child: RankPic(pool.cardOf(f), width: w, height: 34),
-                              ),
-                            if (pull.beats.length > n) Text('+${pull.beats.length - n}', style: rankSmall),
-                          ],
-                        );
-                      },
-                    ),
+                    if (pull.beats.isEmpty)
+                      // 가장 많이 깎는 상대 둘까지
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        children: [
+                          for (final x in pull.cuts.take(2))
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                RankPic(pool.cardOf(x.foe), width: 46, height: 34),
+                                const SizedBox(width: 5),
+                                RankCut(x.from, x.to),
+                              ],
+                            ),
+                        ],
+                      )
+                    else
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          const w = 46.0, gap = 5.0;
+                          final fit = math.max(1, ((box.maxWidth + gap) / (w + gap)).floor());
+                          final n = pull.beats.length <= fit ? pull.beats.length : fit - 1;
+                          return Row(
+                            children: [
+                              for (final f in pull.beats.take(n))
+                                Padding(
+                                  padding: const EdgeInsets.only(right: gap),
+                                  child: RankPic(pool.cardOf(f), width: w, height: 34),
+                                ),
+                              if (pull.beats.length > n) Text('+${pull.beats.length - n}', style: rankSmall),
+                            ],
+                          );
+                        },
+                      ),
                   ],
                 ),
               ),

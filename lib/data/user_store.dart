@@ -185,6 +185,10 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
     tagLiked
       ..clear()
       ..addAll(jList(local['tag_liked']).whereType<String>());
+    tagGone
+      ..clear()
+      ..addAll(jList(local['tag_gone']).whereType<String>());
+    tagGoneHidden = local['tag_gone_hidden'] == true;
     tagCounts
       ..clear()
       ..addAll({
@@ -250,6 +254,8 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
       'tag_owned': tagOwned.toList(),
       'tag_liked': tagLiked.toList(),
       if (tagCounts.isNotEmpty) 'tag_counts': {...tagCounts},
+      if (tagGone.isNotEmpty) 'tag_gone': tagGone.toList(),
+      if (tagGoneHidden) 'tag_gone_hidden': true,
       'my_channels': myChannels,
       'special_friends': specialFriends.toList(),
       // 처음 값(recent)도 늘 적는다 — 빠지면 동기화가 '지움'으로 보고 다른 기기의 '전부'가 되살아난다

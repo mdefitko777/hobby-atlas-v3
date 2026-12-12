@@ -27,7 +27,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_arena.dart' show ArenaSide, ArenaTurn, HpBarPainter, arenaHit, arenaTurns;
 import 'r_battle_why.dart';
-import 'r_mezastar_screen.dart' show TagCountStepper, showTagSheet, typeIcon;
+import 'r_mezastar_screen.dart' show MissingTag, TagCountStepper, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_tag_facts.dart';
 
@@ -254,19 +254,7 @@ class BattlePic extends StatelessWidget {
             ),
           ),
           if (turns case final t?) Positioned(right: 0, top: 0, child: TurnBadge(t)),
-          if (missing)
-            Positioned(
-              left: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                decoration: BoxDecoration(color: Gp.danger, borderRadius: BorderRadius.circular(Gp.rSmall)),
-                child: Text(
-                  tr('없음'),
-                  style: TextStyle(fontSize: Gp.t11 - 1, fontWeight: FontWeight.w700, color: Colors.white),
-                ),
-              ),
-            ),
+          if (missing) Positioned(left: 0, bottom: 0, child: MissingTag(card)),
         ],
       ),
     );
