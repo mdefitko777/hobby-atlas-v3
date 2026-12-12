@@ -80,6 +80,9 @@ String moveLabel(TagCard c, MzMove m) =>
 /// 위력 글자 — 데이터에 없어 바탕 기술 값으로 보는 기술(다이맥스 · Z기술)은 「약 80」
 String powerLabel(MzMove m) => m.guess ? trf('약 {n}', {'n': _num(m.ar)}) : _num(m.ar);
 
+/// 태그 기술의 두 기술 · 두 위력 (「폭풍 + 사이코키네시스」)
+String joinPlus(List<String> parts) => parts.join(' + ');
+
 String _num(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
 /// 피해: 크게 = 깎인 HP, 아래 작게 = 가득 찬 HP 의 몇 % (주인 2026-12-12: 실제로 얼마 깎였는지 숫자로)
@@ -147,19 +150,25 @@ class MoveBar extends StatelessWidget {
                   child: Row(
                     children: [
                       typeIcon(h.hit.move.type, size: 26),
+                      if (h.hit.second case final m?) ...[const SizedBox(width: 4), typeIcon(m.type, size: 26)],
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              moveLabel(h.card, h.hit.move),
+                              joinPlus([
+                                moveLabel(h.card, h.hit.move),
+                                if (h.hit.second case final m?) moveLabel(h.card, m),
+                              ]),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink),
                             ),
                             Text(
-                              trf('위력 {n}', {'n': powerLabel(h.hit.move)}),
+                              trf('위력 {n}', {
+                                'n': joinPlus([powerLabel(h.hit.move), if (h.hit.second case final m?) powerLabel(m)]),
+                              }),
                               maxLines: 1,
                               style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
                             ),
@@ -210,6 +219,20 @@ class _HitWhy extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = hit.targets.firstOrNull?.strike;
     if (s == null) return const SizedBox.shrink();
+    final mate = s.second;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _head(s),
+        // 태그 기술: 짝의 기술을 한 줄 더 — 맞은 카드의 계산식도 두 줄이 된다
+        if (mate != null) ...[const SizedBox(height: 14), _head(mate, mate: true)],
+        for (final t in hit.targets) _target(context, t),
+      ],
+    );
+  }
+
+  /// 기술 이름 + 위력 · 공격 · 룰렛 · 배율 칸. [mate] = 짝의 기술 (카드 그림은 한 번만)
+  Widget _head(MzStrike s, {bool mate = false}) {
     final b = hit.card.battle;
     final base = s.off - s.extra;
     final special = s.move.category == 'Special' || (s.move.category.isEmpty && base != b?.atk && base == b?.spa);
@@ -218,7 +241,7 @@ class _HitWhy extends StatelessWidget {
       (_label(tr('위력')), powerLabel(s.move)),
       (_label(special ? tr('특공') : tr('공격')), _num(base)),
       if (s.extra > 0) (gimmick ?? _label(tr('공격')), '+${s.extra}'),
-      if (s.roulette > hit.bonus) (_label(tr('룰렛')), '+${s.roulette - hit.bonus}'), // Z기술은 룰렛이 없다
+      if (s.roulette > hit.bonus) (_label(tr('룰렛')), '+${s.roulette - hit.bonus}'), // Z기술 · 태그 기술은 룰렛이 없다
       if (hit.bonus > 0) (_label(tr('서포트')), '+${hit.bonus}'),
       if (s.stab != 1) (_label(tr('같은 타입')), '×${_num(s.stab)}'),
       if ((hit.scale - 1).abs() > 0.005) (_label(tr('실제 기록')), '×${hit.scale.toStringAsFixed(2)}'),
@@ -235,8 +258,10 @@ class _HitWhy extends StatelessWidget {
               ),
               const SizedBox(width: 10),
             ],
-            SizedBox(width: 84, height: 58, child: AppImage(hit.card.image, fit: BoxFit.contain)),
-            const SizedBox(width: 12),
+            if (!mate) ...[
+              SizedBox(width: 84, height: 58, child: AppImage(hit.card.image, fit: BoxFit.contain)),
+              const SizedBox(width: 12),
+            ],
             typeIcon(s.move.type, size: 24),
             const SizedBox(width: 6),
             Expanded(
@@ -276,7 +301,6 @@ class _HitWhy extends StatelessWidget {
             },
           ),
         ),
-        for (final t in hit.targets) _target(context, t),
       ],
     );
   }
@@ -290,11 +314,10 @@ class _HitWhy extends StatelessWidget {
   /// 맞은 카드: 그림 · 방어 · 타입 배율 · 피해/HP · -n%, 아래 계산식
   Widget _target(BuildContext context, HitTarget t) {
     final s = t.strike;
-    final special = s.move.category == 'Special', raw = s.damage * hit.scale;
     final muted = TextStyle(fontSize: Gp.t12, color: Gp.muted);
     final strong = TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink);
     final left = t.before * t.hp;
-    final formula = [
+    String formula(MzStrike s) => [
       '${mzDamageScale.round()} × ${_num(s.off + s.roulette)} ÷ ${_num(s.defStat)}',
       if (s.ar != 100) multLabel(s.ar / 100),
       if (s.stab != 1) _num(s.stab),
@@ -311,27 +334,31 @@ class _HitWhy extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: '${special ? tr('특방') : tr('방어')} ', style: muted),
-                      TextSpan(text: _num(s.defStat), style: strong),
-                      TextSpan(text: '   ${tr('타입')} ', style: muted),
-                      TextSpan(
-                        text: '×${multLabel(s.type)}',
-                        style: strong.copyWith(color: multColor(s.type)),
-                      ),
-                      TextSpan(text: '   HP ', style: muted),
-                      // -n% 는 가득 찬 HP 기준이라, 이미 깎였으면 남은 HP/가득 찬 HP
-                      TextSpan(
-                        text: t.before < 0.999 ? '${left.round()}/${t.hp.round()}' : '${t.hp.round()}',
-                        style: strong,
-                      ),
-                    ],
+                for (final x in [s, ?s.second]) ...[
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '${x.move.category == 'Special' ? tr('특방') : tr('방어')} ', style: muted),
+                        TextSpan(text: _num(x.defStat), style: strong),
+                        TextSpan(text: '   ${tr('타입')} ', style: muted),
+                        TextSpan(
+                          text: '×${multLabel(x.type)}',
+                          style: strong.copyWith(color: multColor(x.type)),
+                        ),
+                        if (identical(x, s)) ...[
+                          TextSpan(text: '   HP ', style: muted),
+                          // -n% 는 가득 찬 HP 기준이라, 이미 깎였으면 남은 HP/가득 찬 HP
+                          TextSpan(
+                            text: t.before < 0.999 ? '${left.round()}/${t.hp.round()}' : '${t.hp.round()}',
+                            style: strong,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text('$formula = ${raw.round()}', style: muted),
+                  const SizedBox(height: 2),
+                  Text('${formula(x)} = ${(x.own * hit.scale).round()}', style: muted),
+                ],
               ],
             ),
           ),

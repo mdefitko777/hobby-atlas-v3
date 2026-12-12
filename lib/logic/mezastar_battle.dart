@@ -17,6 +17,9 @@
 //     Z기술 = 그 한 번 공격 +60 (Z파워, 최대 +70) 대신 공격 룰렛 · 서포트 없음.
 //     주인이 준 표의 「다이맥스 공격 약 +100」 은 능력치 +20 쯤에 룰렛 70 을 더한 최대값이고(eda333.com 2022-02-23 · 134 → 230),
 //     「Z기술 약 ×1.2」 는 (161 + 60) ÷ (161 + 20) 과 맞는다 → 전에는 +100 에 룰렛을 또 더해 두 번 셌다 (2026-12-12 고침).
+//     태그 기술 = 한 카드에 두 마리. 처음 치는 한 번만 둘이 이어서 친다 — 그때는 공격 룰렛 · 서포트가 없다
+//     (ameblo.jp/mutant-turtles entry-12776261145 · leo8blog.com/mezastar-playing). 그 뒤로는 주인공 기술만, 룰렛도 다시 돈다.
+//     짝의 능력치는 카드에 없다 → 카드에 적힌 능력치로 친다고 본다. 버튼을 잘 맞춘 만큼 세지는 값도 몰라 넣지 않는다 (2026-12-13).
 //     다이 · Z 기술의 위력은 어디에도 없다 → 바탕 기술(move)의 위력을 쓴다. 본편도 바탕 기술로 정한다 ([fighterOf]).
 // 피해 = K × 위력/100 × (공격 + 룰렛) ÷ 방어 × 타입 배율 × 같은 타입 1.2 — 타입 배율은 일본 실측 1.6 · 0.65 · 0.4,
 // K 는 한국 실측과 견준 어림 ([mzDamageScale]). 판 기록(실제로 깎인 HP)이 쌓이면 [calibScale] 로 맞춘다.
@@ -119,12 +122,13 @@ class MzMove {
 }
 
 /// 기믹 종류 (데이터의 gimmick 글자 → 엔진이 다루는 것)
-enum MzGimmick { none, mega, dynamax, zMove, other }
+enum MzGimmick { none, mega, dynamax, zMove, tag, other }
 
 MzGimmick gimmickOf(String s) => switch (s) {
   'Mega Evolution' => MzGimmick.mega,
   'Dynamax' || 'Gigantamax' => MzGimmick.dynamax,
   'Z-Move' || 'Z-Move Signature' => MzGimmick.zMove,
+  'Tag Move' => MzGimmick.tag,
   '' => MzGimmick.none,
   _ => MzGimmick.other,
 };
@@ -224,6 +228,7 @@ class MzStrike {
     required this.ar,
     required this.damage,
     this.extra = 0,
+    this.second,
   });
   final MzMove move;
 
@@ -236,7 +241,15 @@ class MzStrike {
 
   /// 타입 배율 · 같은 타입 · 기술 위력
   final double type, stab, ar;
+
+  /// 이 공격의 피해 — 태그 기술이면 둘의 합
   final double damage;
+
+  /// 태그 기술: 이어서 치는 짝의 공격
+  final MzStrike? second;
+
+  /// 짝을 뺀 이 기술만의 피해
+  double get own => damage - (second?.damage ?? 0);
 
   /// [off] 에 든 기믹 몫 (메가 +15 · 다이맥스 +20 · Z파워 +60)
   final int extra;
@@ -269,8 +282,28 @@ MzStrike gimmickStrike(MzFighter att, MzMove move, MzFighter def) => !move.gimmi
         MzGimmick.mega => strike(att, move, def, statBoost: 15),
         MzGimmick.dynamax => strike(att, move, def, offBoost: mzDynaStat, roulette: math.max(att.roulette, 35)),
         MzGimmick.zMove => strike(att, move, def, offBoost: mzZPower, roulette: 0),
+        MzGimmick.tag => strike(att, move, def, roulette: 0),
         MzGimmick.none || MzGimmick.other => strike(att, move, def),
       };
+
+/// 태그 기술 — 주인공의 기술에 이어 짝의 기술까지 (룰렛 · 서포트 없음)
+MzStrike tagStrike(MzFighter att, MzFighter def) {
+  final a = strike(att, att.main, def, roulette: 0);
+  final mate = att.special;
+  if (mate == null) return a;
+  final b = strike(att, mate, def, roulette: 0);
+  return MzStrike(
+    move: a.move,
+    off: a.off,
+    roulette: 0,
+    defStat: a.defStat,
+    type: a.type,
+    stab: a.stab,
+    ar: a.ar,
+    damage: a.damage + b.damage,
+    second: b,
+  );
+}
 
 /// [att] 가 [move] 로 [def] 를 칠 때. [statBoost] = 메가 뒤 +15, [offBoost] = 다이맥스 +20 · Z파워 +60,
 /// [roulette] = 룰렛 칸 (없으면 가운데 칸으로 어림)
@@ -392,6 +425,12 @@ class MzHit {
 
   /// 이 공격 때 서포트 성공 확률 (서포트가 없으면 0)
   final double chance;
+
+  /// 공격 룰렛을 안 돌린 공격 (Z기술 · 태그 기술)
+  bool get noWheel => gimmick == MzGimmick.zMove || gimmick == MzGimmick.tag;
+
+  /// 태그 기술: 이어서 친 짝의 기술
+  MzMove? get second => strikes.nonNulls.firstOrNull?.second?.move;
 }
 
 /// 한 턴
@@ -544,8 +583,11 @@ MzPlan simulate(
         roulette[t] ??
         [
           wheel(f),
-          // Z기술을 쓰는 사람은 룰렛을 안 돌린다
-          if (duo && mine >= 0 && ourHp[mine] > 0 && !(team[mine].gimmick == MzGimmick.zMove && gimmickTurn[mine] == t))
+          // Z기술 · 태그 기술을 쓰는 사람은 룰렛을 안 돌린다
+          if (duo &&
+              mine >= 0 &&
+              ourHp[mine] > 0 &&
+              !(const {MzGimmick.zMove, MzGimmick.tag}.contains(team[mine].gimmick) && gimmickTurn[mine] == t))
             wheel(team[mine]),
           if (mateNow >= 0 && mateNow < s.partner.length && mateHp[mateNow] > 0) wheel(s.partner[mateNow]),
         ].reduce(math.max);
@@ -555,7 +597,8 @@ MzPlan simulate(
       MzGimmick? used;
       var move = f.main;
       var offBoost = 0;
-      var z = false; // Z기술 — 공격 룰렛 · 서포트 룰렛이 없다
+      var z = false; // Z기술 · 태그 기술 — 공격 룰렛 · 서포트 룰렛이 없다
+      var pair = false; // 태그 기술 — 둘이 이어서 친다
       final stats = ours ? statBoost : mateStat, dyna = ours ? dynaLeft : mateDyna;
       if (ours ? gimmickTurn[idx] == t : mateUsed.add(f.gimmick)) {
         used = f.gimmick;
@@ -568,6 +611,8 @@ MzPlan simulate(
             move = f.special ?? f.main;
             z = true;
             offBoost = wheel == _min ? mzZPowerLow : (wheel == _max ? mzZPowerHigh : mzZPower);
+          case MzGimmick.tag:
+            z = pair = true;
           case MzGimmick.none || MzGimmick.other:
             used = null;
         }
@@ -594,7 +639,9 @@ MzPlan simulate(
           strikes.add(null);
           continue;
         }
-        final x = strike(f, move, foes[i], statBoost: stat, offBoost: offBoost, roulette: r + bonus);
+        final x = pair
+            ? tagStrike(f, foes[i])
+            : strike(f, move, foes[i], statBoost: stat, offBoost: offBoost, roulette: r + bonus);
         strikes.add(x);
         final real = math.min(x.damage * s.scale, foeHp[i]);
         foeHp[i] -= real;
