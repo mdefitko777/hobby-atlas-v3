@@ -7,7 +7,7 @@
 // │ R-6d │ TagWheels       │ 룰렛: 보통 · 기믹마다 나오는 칸과 더하는 공격 (쓴 칸은 파란 테)     │ P01 · P10 │
 // │ R-6e │ MoveMatch       │ 기술 타입이 잘 통하는 · 안 통하는 타입 (배율마다)               │ P01 · P10 │
 // │ R-6f │ TypeMatch       │ 이 태그가 약한 · 버티는 타입 (배율마다)                       │ P01 · P10 │
-// │ R-6g │ CalcText        │ 피해 계산식 한 줄 — 20 × (공격 + 룰렛) ÷ 방어 × 배율           │ P10       │
+// │ R-6g │ CalcText · CritText │ 피해 계산식 한 줄 — 20 × (공격 + 룰렛) ÷ 방어 × 배율 · 급소면 얼마 │ P10     │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 import 'package:flutter/material.dart';
 
@@ -27,6 +27,7 @@ String calcNum(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toString
 
 /// 「20 × (143 + 20) ÷ 95 × 1.2 × 1.2」 — 크기 × (공격 + 기믹 + 룰렛 + 서포트) ÷ 방어 × 위력 × 같은 타입 × 타입 배율 × 실제 기록
 String calcOf(MzStrike s, {double scale = 1, int bonus = 0}) {
+  if (s.missed) return tr('빗나감');
   final add = [
     calcNum(s.off - s.extra),
     if (s.extra > 0) '${s.extra}',
@@ -39,7 +40,33 @@ String calcOf(MzStrike s, {double scale = 1, int bonus = 0}) {
     if (s.stab != 1) multLabel(s.stab),
     if (s.type != 1) multLabel(s.type),
     if ((scale - 1).abs() > 0.005) scale.toStringAsFixed(2),
+    if (s.crit) calcNum(s.luck),
   ].join(' × ');
+}
+
+/// 못 끝냈을 때 치는 턴의 색 — 파란 턴(계획)과 다르게 (주인 2026-12-13)
+const spareColor = Gp.wheelMid;
+
+/// 「급소 ×2 = 240」 — 같은 공격이 급소에 맞으면
+class CritText extends StatelessWidget {
+  const CritText(this.strike, {super.key, this.scale = 1});
+  final MzStrike strike;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+      children: [
+        TextSpan(text: '${tr('급소')} ×${calcNum(mzCrit)} = '),
+        TextSpan(
+          text: '${(strike.lucky(mzCrit).damage * scale).round()}',
+          style: TextStyle(fontWeight: FontWeight.w700, color: Gp.danger),
+        ),
+      ],
+    ),
+    maxLines: 1,
+  );
 }
 
 /// 피해 숫자 아래에 놓는 계산식. 태그 기술이면 두 줄 (각각의 피해까지)

@@ -119,7 +119,7 @@ class WinTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final win = plan.winTurn > 0;
-    final left = win ? 0 : plan.topHp.ceil();
+    final left = win ? 0 : plan.topHp.round();
     final down = winLabel(plan);
     final s = [
       ?down,
@@ -158,21 +158,36 @@ class WinTag extends StatelessWidget {
   }
 }
 
-/// 치는 턴 표시 — 「1·3」, 한 번도 안 치면 달(쉬는 태그)
+/// 태그 하나가 치는 턴 (1부터) — [on] = 계획대로, [spare] = 못 끝냈을 때
+typedef TagTurns = ({List<int> on, List<int> spare});
+
+/// 치는 턴 표시 — 「1·3」, 못 끝냈을 때 치는 턴은 주황 칸, 한 번도 안 치면 달(쉬는 태그)
 class TurnBadge extends StatelessWidget {
   const TurnBadge(this.turns, {super.key, this.height = 15});
-  final List<int> turns;
+  final TagTurns turns;
   final double height;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (turns.on.isNotEmpty) _box(turns.on, Gp.accent),
+      if (turns.on.isNotEmpty && turns.spare.isNotEmpty) const SizedBox(width: 2),
+      if (turns.spare.isNotEmpty)
+        Semantics(
+          label: trf('못 끝내면 {n}턴', {'n': turns.spare.join('·')}),
+          excludeSemantics: true,
+          child: _box(turns.spare, spareColor),
+        ),
+      if (turns.on.isEmpty && turns.spare.isEmpty) _box(const [], Gp.muted),
+    ],
+  );
+
+  Widget _box(List<int> turns, Color color) => Container(
     height: height,
     padding: const EdgeInsets.symmetric(horizontal: 3),
     constraints: BoxConstraints(minWidth: height),
-    decoration: BoxDecoration(
-      color: turns.isEmpty ? Gp.muted : Gp.accent,
-      borderRadius: BorderRadius.circular(Gp.rSmall),
-    ),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Gp.rSmall)),
     child: Center(
       widthFactor: 1,
       child: turns.isEmpty
@@ -185,16 +200,22 @@ class TurnBadge extends StatelessWidget {
   );
 }
 
-/// 팀 칸마다 치는 턴 (1부터)
-List<List<int>> turnsOf(MzPlan p) => [
+/// 팀 칸마다 치는 턴
+List<TagTurns> turnsOf(MzPlan p) => [
   for (var i = 0; i < p.team.length; i++)
-    [
-      for (final t in p.turns)
-        if (t.ours?.attacker == i) t.turn,
-    ],
+    (
+      on: [
+        for (final t in p.turns)
+          if (t.ours?.attacker == i) t.turn,
+      ],
+      spare: [
+        for (final (b, k) in p.spareTurns)
+          if (b.turns[k].ours?.attacker == i) b.turns[k].turn,
+      ],
+    ),
 ];
 
-/// 태그 그림 (없는 태그면 흐리게 + 「없음」). [turns] = 치는 턴 (빈 목록 = 안 친다, null = 안 보임)
+/// 태그 그림 (없는 태그면 흐리게 + 「없음」). [turns] = 치는 턴 (null = 안 보임)
 class BattlePic extends StatelessWidget {
   const BattlePic(
     this.card, {
@@ -211,7 +232,7 @@ class BattlePic extends StatelessWidget {
 
   /// 앱이 채운 태그 (내 3장의 빈 칸) — 흐리게만
   final bool faint;
-  final List<int>? turns;
+  final TagTurns? turns;
   final VoidCallback? onTap;
 
   @override
@@ -294,7 +315,7 @@ class BattleTeamCards extends StatelessWidget {
     );
   }
 
-  Widget _card(int i, TagCard c, List<int> turns) {
+  Widget _card(int i, TagCard c, TagTurns turns) {
     final f = plan.team[i];
     final move = f.main;
     final gimmick = gimmickIcon(c.battle!.gimmick, size: 16);
@@ -903,7 +924,7 @@ class BattleCompareScreen extends StatelessWidget {
                       SizedBox(
                         width: 34,
                         child: Text(
-                          '-${h.raw(k).round()}',
+                          h.missed ? '0' : '-${h.raw(k).round()}',
                           maxLines: 1,
                           textAlign: TextAlign.right,
                           textScaler: TextScaler.noScaling,

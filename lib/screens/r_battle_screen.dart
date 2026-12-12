@@ -17,7 +17,7 @@
 // │ RB-6  │ FilledButton 「A · B」             │ A · B 두 줄 비교 → BattleCompareScreen │ P07 │
 // │ RB-7  │ _UpgradeRow                        │ 한 장만 더 (비슷하면 낮은 등급부터): 🏳 3 → 2 · 피해 +n% · ♡ 좋아요 │ P07 │
 // │ RB-8  │ BattleTeamCards (고른 줄을 펼침)    │ 3장 크게: 타입 · 배율 · 끝난 뒤 HP · 치는 턴 · 가진 장 수 ±, 누르면 도감 상세 │ P06 · P10 │
-// │ RB-9  │ TurnTabs · ArenaPager · RouletteBar │ 턴: 기계 화면 같은 대전 (r_battle_arena) / 머리: 룰렛 지우기 · 왜? │ P01 · P10 │
+// │ RB-9  │ TurnTabs · ArenaPager · RouletteBar │ 턴: 기계 화면 같은 대전 (r_battle_arena) / 머리: 처음 계획으로 · 왜? │ P01 · P10 │
 // │ RB-20 │ PinBar · _openRanks                │ 내려 읽는 동안 맨 위: 상대 · 고른 조합 → 눌러서 고르기 시트 │ P04 · P07 │
 // │ RB-21 │ RecordBar                          │ 화면 아래 붙박이: 이 판 기록하기 → 볼 적기 │ P01 · P07 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
@@ -138,6 +138,20 @@ class _BattleScreenState extends State<BattleScreen> {
 
   /// 판 중에 넣은 룰렛 (턴 0부터 → 나온 칸) · 그걸로 남은 턴을 다시 짠 계획
   final Map<int, int> _roulette = {};
+
+  /// 판 중에 넣은 빗나감(0) · 급소([mzCrit]) (턴 0부터) · 못 끝낸 것으로 치고 다음 턴을 고른 턴
+  final Map<int, double> _luck = {};
+  final Set<int> _blank = {};
+  bool get _touched => _roulette.isNotEmpty || _luck.isNotEmpty || _blank.isNotEmpty;
+
+  /// 판 중에 넣은 것 지움
+  void _forget() {
+    _roulette.clear();
+    _luck.clear();
+    _blank.clear();
+    _live = null;
+  }
+
   MzPlan? _live;
   final List<MzRecord> _records = [];
   final List<MzDeck> _decks = [];
@@ -478,6 +492,7 @@ class _BattleScreenState extends State<BattleScreen> {
                   _moveBar(data, plan),
                   const SizedBox(height: 12),
                   ?_rouletteBar(data, plan, big: true),
+                  ?_luckBar(data, plan),
                 ],
               ),
             ),
@@ -690,8 +705,7 @@ class _BattleScreenState extends State<BattleScreen> {
         _plans = null; // STATE: 계산 지움
         _myPlan = null;
         _ups = const [];
-        _live = null;
-        _roulette.clear();
+        _forget();
       });
       return;
     }
@@ -715,8 +729,7 @@ class _BattleScreenState extends State<BattleScreen> {
       _myPlan = myPlan;
       if (_sel == 'my' ? _myPlan == null : (int.tryParse(_sel.substring(1)) ?? 99) >= plans.length) _sel = 'r0';
       _cmp.removeWhere((k) => k == 'my' ? _myPlan == null : (int.tryParse(k.substring(1)) ?? 99) >= plans.length);
-      _roulette.clear();
-      _live = null;
+      _forget();
       _turn = 0;
     });
     // 한 장만 더 있으면 — 내 태그가 있을 때만
@@ -781,7 +794,7 @@ class _BattleScreenState extends State<BattleScreen> {
       final k = left.where((k) => plan!.team[k].id == c.tagId).firstOrNull;
       k == null ? stale = true : left.remove(at[i] = k);
     }
-    final turns = plan == null ? const <List<int>>[] : turnsOf(plan);
+    final turns = plan == null ? const <TagTurns>[] : turnsOf(plan);
     return [
       for (final (i, c) in _my.indexed)
         if (stale)
@@ -802,18 +815,32 @@ class _BattleScreenState extends State<BattleScreen> {
     return plans == null || i >= plans.length ? null : plans[i];
   }
 
-  /// 판 중에 나온 룰렛 → 그 턴까지는 그대로, 남은 턴만 다시 짠다. 같은 칸을 다시 누르면 뺀다
-  void _setRoulette(int turn, int value) {
+  /// 판 중에 나온 룰렛 · 빗나감 · 급소 → 그 턴까지는 그대로, 남은 턴만 다시 짠다. 같은 칸을 다시 누르면 뺀다
+  void _setRoulette(int turn, int value) =>
+      _happen(turn, () => _roulette[turn] == value ? _roulette.remove(turn) : _roulette[turn] = value);
+
+  void _setLuck(int turn, double value) => _happen(turn, () {
+    final same = _luck[turn] == value || (value == 0 && _blank.contains(turn));
+    _blank.remove(turn);
+    same ? _luck.remove(turn) : _luck[turn] = value;
+  });
+
+  void _happen(int turn, VoidCallback set) {
     final base = _planOf(_sel), setup = _setup;
     if (base == null || setup == null) return;
     setState(() {
-      final cur = _live ?? base;
-      _roulette[turn] == value ? _roulette.remove(turn) : _roulette[turn] = value; // STATE: 룰렛 칸
-      if (_roulette.isEmpty) {
+      var cur = _live ?? base;
+      // 못 끝냈을 때의 턴에 넣었다 = 앞 턴에 정말 못 끝냈다
+      while (turn >= cur.turns.length && cur.spare != null) {
+        _blank.add(cur.winTurn - 1);
+        cur = cur.spare!;
+      }
+      set(); // STATE: 이 턴에 일어난 것
+      if (!_touched) {
         _live = null;
         return;
       }
-      final last = _roulette.keys.reduce(math.max);
+      final last = [..._roulette.keys, ..._luck.keys, ..._blank].reduce(math.max);
       _live = bestForTeam(
         cur.team,
         setup,
@@ -826,6 +853,8 @@ class _BattleScreenState extends State<BattleScreen> {
         // 내 3장의 빈 칸을 채운 계획이면 고른 태그는 다시 짜도 꼭 친다
         use: _sel == 'my' ? _useSlots() : const [],
         roulette: {..._roulette},
+        luck: {..._luck},
+        blank: {..._blank},
       );
     });
   }
@@ -1136,8 +1165,7 @@ class _BattleScreenState extends State<BattleScreen> {
 
   void _select(String key) => setState(() {
     _sel = key; // STATE: 고른 줄 · 룰렛은 그 조합에 맞지 않아 비움
-    _roulette.clear();
-    _live = null;
+    _forget();
     _turn = 0;
   });
 
@@ -1353,15 +1381,12 @@ class _BattleScreenState extends State<BattleScreen> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (_roulette.isNotEmpty)
+            if (_touched)
               _HeadIcon(
                 key: const Key('battle-roulette-clear'),
-                tip: tr('룰렛 지우기'),
+                tip: tr('처음 계획으로'),
                 icon: Icons.restart_alt,
-                onTap: () => setState(() {
-                  _roulette.clear(); // STATE: 룰렛 지움 → 처음 계획
-                  _live = null;
-                }),
+                onTap: () => setState(_forget), // STATE: 판 중에 넣은 것 지움 → 처음 계획
               ),
             _HeadIcon(
               key: const Key('battle-why'),
@@ -1380,18 +1405,26 @@ class _BattleScreenState extends State<BattleScreen> {
         child: _arena(data, plan),
       ),
       const SizedBox(height: 10),
-      TurnDots(count: plan.turns.length, at: _turnOf(plan)),
+      TurnDots(count: _turnCount(plan), at: _turnOf(plan)),
       const SizedBox(height: 12),
       _moveBar(data, plan),
       const SizedBox(height: 8),
       ?_rouletteBar(data, plan),
+      ?_luckBar(data, plan),
       SectionHeader(tr('계산'), padding: _headPad),
       _turnCalc(data, plan),
     ];
   }
 
   /// 보고 있는 턴 — 룰렛을 넣어 판이 짧아졌으면 마지막 턴
-  int _turnOf(MzPlan plan) => _turn.clamp(0, plan.turns.length - 1);
+  int _turnOf(MzPlan plan) => _turn.clamp(0, _turnCount(plan) - 1);
+
+  /// 계획의 턴 + 못 끝냈을 때의 턴
+  int _turnCount(MzPlan plan) => plan.turns.length + plan.spareTurns.length;
+
+  /// 보고 있는 턴의 값
+  ArenaTurn _at(MzPlan plan) =>
+      arenaTurns(plan, _slotCards().length, mates: (_setup?.partner ?? const []).length, spare: true)[_turnOf(plan)];
 
   void _showTurn(int i) => setState(() => _turn = i); // STATE: 보고 있는 턴
 
@@ -1420,7 +1453,7 @@ class _BattleScreenState extends State<BattleScreen> {
   /// 이 턴의 공격들 (우리 · 같이 하는 사람 · 상대)
   List<({HitView view, MzHit hit, Color color})> _hitsOf(MzData data, MzPlan plan) {
     final team = [for (final f in plan.team) data.byTag[f.id]!], mates = _mateCards(data), foes = _slotCards();
-    final t = arenaTurns(plan, foes.length, mates: mates.length)[_turnOf(plan)];
+    final t = _at(plan);
     return [
       for (final (who, hit, color) in [
         (ArenaSide.ours, t.turn.ours, Gp.sideUs),
@@ -1456,7 +1489,7 @@ class _BattleScreenState extends State<BattleScreen> {
 
   /// 이 턴의 룰렛 (우리가 못 치는 턴이면 없음)
   Widget? _rouletteBar(MzData data, MzPlan plan, {bool big = false}) {
-    final t = plan.turns[_turnOf(plan)];
+    final t = _at(plan).turn;
     final h = t.ours ?? t.mate;
     if (h == null) return null;
     final mates = _setup?.partner ?? const <MzFighter>[];
@@ -1477,6 +1510,18 @@ class _BattleScreenState extends State<BattleScreen> {
       chance: h.chance,
       onPick: (v) => _setRoulette(t.turn - 1, v),
       big: big,
+    );
+  }
+
+  /// 이 턴 우리 공격의 빗나감 · 급소 (우리가 못 치는 턴이면 없음)
+  Widget? _luckBar(MzData data, MzPlan plan) {
+    final t = _at(plan).turn, i = t.turn - 1;
+    if (t.ours == null) return null;
+    return LuckBar(
+      turn: t.turn,
+      missed: _luck[i] == 0 || _blank.contains(i),
+      crit: _luck[i] == mzCrit,
+      onPick: (v) => _setLuck(i, v),
     );
   }
 
@@ -1515,6 +1560,8 @@ class _BattleScreenState extends State<BattleScreen> {
     HelpItem(Icons.people_outline, tr('둘이서: 왼쪽 = 나, 오른쪽 = 같이 하는 사람 · 룰렛은 둘 중 높은 쪽 · 서포트 없음 · 보스 HP 는 추정')),
     HelpItem(Icons.swap_vert, tr('가운데 꺾은줄: 파랑 = 우리가 먼저, 빨강 = 상대가 먼저')),
     HelpItem(Icons.format_list_numbered, tr('순위: 빨리 이기는 팀 → 많이 쓰러뜨리는 팀 → 총피해가 큰 팀')),
+    HelpItem(Icons.looks_3_outlined, tr('주황 숫자 = 앞 턴에 못 끝냈을 때 치는 태그')),
+    HelpItem(Icons.gps_off, tr('빗나감 · 급소를 누르면 남은 턴을 다시 짜요 — 급소 ×2 는 플레이어가 잰 어림값')),
     HelpItem(Icons.casino_outlined, tr('판 중에 나온 룰렛 칸을 누르면 그 턴까지는 그대로 두고 남은 턴을 다시 짜요')),
     HelpItem(Icons.calculate_outlined, tr('깎인 숫자나 기술을 누르면 위력 · 공격 · 방어 · 타입으로 왜 이만큼인지 보여요')),
     HelpItem(Icons.track_changes, tr('상대 HP 막대를 누르고 실제로 깎인 만큼 적으면 계산이 맞춰져요')),
@@ -1855,7 +1902,7 @@ class _DashPainter extends CustomPainter {
 }
 
 /// 내 3장 칸 하나 — [auto] = 빈 칸을 채운 태그, [turns] = 치는 턴
-typedef _MySlot = ({TagCard? card, bool auto, List<int>? turns});
+typedef _MySlot = ({TagCard? card, bool auto, TagTurns? turns});
 
 /// RB-5 내 3장 — 비었으면 점선 칸, 고르면 순위 줄과 같은 모양 + 1위와 차이 (길게 누르면 칸 비우기).
 /// 1–2장만 고르면 나머지는 채운 태그 (흐린 그림 + 점선 테)

@@ -699,6 +699,17 @@ void main() {
       await _settle(tester);
       expect(find.byKey(const Key('battle-roulette-clear')), findsNothing);
 
+      // 빗나감 → 남은 턴 다시 짜기, 다시 누르면 처음 계획
+      await tester.scrollUntilVisible(find.byType(LuckBar), 200, scrollable: _mainList());
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-miss-1')));
+      await _settle(tester);
+      expect(find.byKey(const Key('battle-roulette-clear'), skipOffstage: false), findsOneWidget);
+      expect(tester.widget<LuckBar>(find.byType(LuckBar)).missed, isTrue);
+      await tester.tap(find.byKey(const ValueKey('battle-miss-1')));
+      await _settle(tester);
+      expect(tester.widget<LuckBar>(find.byType(LuckBar)).missed, isFalse);
+
       // 상대 HP 막대 → 실제 결과 적기
       final hit = find.byKey(const ValueKey('battle-turn-1-ours-hit-0'));
       await tester.scrollUntilVisible(hit, 200, scrollable: _mainList());
@@ -983,7 +994,9 @@ void main() {
               expect(h.damage[i], 0);
               continue;
             }
-            final raw = mzDamageScale * (s.off + s.roulette) / s.defStat * s.type * s.stab * (s.ar / 100) * h.scale;
+            // HP 는 정수로 깎인다
+            final raw = (mzDamageScale * (s.off + s.roulette) / s.defStat * s.type * s.stab * (s.ar / 100) * h.scale)
+                .roundToDouble();
             expect(h.damage[i], closeTo(h.left[i] <= 0 ? h.damage[i] : raw, 1e-6));
             expect(raw, greaterThanOrEqualTo(h.damage[i] - 1e-6));
             checked++;
@@ -1438,6 +1451,64 @@ void main() {
       expect({for (final p in plans) p.foughtKey}, hasLength(plans.length));
       expect(plans.first.bench, hasLength(1)); // A → B → A 라 셋째는 쉰다
       expect(plans.first.attackers, hasLength(3));
+    });
+
+    test('빗나감 · 급소: 그 턴 피해가 0 · 2배, 남은 턴은 다시 고른다', () {
+      final foes = [
+        _f('foe', ['Grass'], hp: 400),
+      ];
+      final team = [
+        _f('a', ['Fire'], move: 'Fire'),
+        _f('b', ['Fire'], move: 'Fire', gimmick: MzGimmick.zMove),
+        _f('c', ['Normal']),
+      ];
+      final s = MzSetup(foes: foes);
+      final p = bestForTeam(team, s)!;
+      final fixed = p.order.take(1).toList();
+      final g = {
+        for (final e in p.gimmickTurn.entries)
+          if (e.value == 0) 0: e.key,
+      };
+      MzPlan at(double v) => bestForTeam(team, s, fixed: fixed, fixedGimmick: g, luck: {0: v})!;
+      final plain = p.turns.first.ours!, miss = at(0).turns.first.ours!, crit = at(mzCrit).turns.first.ours!;
+      expect(miss.missed, isTrue);
+      expect((miss.raw(0), miss.left.first), (0.0, 1.0));
+      expect(crit.raw(0), closeTo(plain.raw(0) * 2, 1));
+      expect(crit.strikes.first!.crit, isTrue);
+      // 빗나간 공격도 쓴 기믹 · 피로는 그대로
+      expect(at(0).order.first, isNot(at(0).order[1]));
+    });
+
+    test('못 끝냈을 때: 남은 턴에 칠 태그를 정해 두고, 쉬는 칸에는 그때 가장 세게 칠 태그를 데려간다', () {
+      final foe = _f('foe', ['Grass'], hp: 70);
+      final mine = [
+        _f('a', ['Fire'], move: 'Fire'),
+        _f('b', ['Fire'], move: 'Fire', gimmick: MzGimmick.zMove),
+        _f('weak', ['Water'], move: 'Water'),
+        _f('z', ['Ghost'], move: 'Fire'),
+      ];
+      final p = bestPlans(mine, MzSetup(foes: [foe])).first;
+      expect(p.winTurn, inInclusiveRange(1, 2));
+      final spare = p.spareTurns;
+      expect([for (final (b, i) in spare) b.turns[i].turn], [for (var t = p.winTurn + 1; t <= 3; t++) t]);
+      // 바로 앞 턴에 친 태그는 쉰다 · 앞 턴까지는 같은 순서
+      for (final (b, i) in spare) {
+        expect(b.turns[i].ours!.attacker, isNot(b.turns[i - 1].ours!.attacker));
+        expect(b.turns[i - 1].ours!.missed, isTrue);
+      }
+      expect(p.team.map((f) => f.id), isNot(contains('weak')));
+      // 3턴에 이기거나 못 이기는 계획에는 남는 턴이 없다
+      expect(
+        bestPlans(
+          mine,
+          MzSetup(
+            foes: [
+              _f('wall', ['Water'], hp: 900),
+            ],
+          ),
+        ).first.spareTurns,
+        isEmpty,
+      );
     });
 
     testWidgets('배틀 기록: 가게 · 금액 검사 → 볼 → 잡은 두 마리 중 하나만 사기 → 교환 · 구매함 · 되돌리기', (tester) async {
