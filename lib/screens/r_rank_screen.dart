@@ -720,6 +720,7 @@ class _AttackOptions extends StatelessWidget {
     MzGimmick.mega: 'Mega Evolution',
     MzGimmick.dynamax: 'Dynamax',
     MzGimmick.zMove: 'Z-Move',
+    MzGimmick.tag: 'Tag Move',
   };
 
   @override
@@ -960,7 +961,7 @@ class _PinnedChoice extends StatelessWidget {
 
 // ── RK-4 공격 순위 ─────────────────────────────────────────────────────────────────
 
-/// 켠 기믹 · 나온 룰렛 칸 (Z기술은 룰렛이 없다)
+/// 켠 기믹 · 나온 룰렛 칸 (Z기술 · 태그 기술은 룰렛이 없다)
 List<Widget> _blowMarks(MzBlow b, TagCard c) => [
   if (b.gimmick != MzGimmick.none) ?gimmickIcon(c.battle!.gimmick, size: 24),
   if (b.strike.roulette > 0) RouletteCoin(b.strike.roulette, size: 24),
@@ -1015,7 +1016,11 @@ class _Podium extends StatelessWidget {
         Wrap(
           spacing: 5,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: [typeIcon(b.strike.move.type, size: 22), ..._blowMarks(b, c)],
+          children: [
+            typeIcon(b.strike.move.type, size: 22),
+            if (b.strike.second case final s?) typeIcon(s.move.type, size: 22),
+            ..._blowMarks(b, c),
+          ],
         ),
       ],
     ),
@@ -1067,6 +1072,10 @@ class _BlowRow extends StatelessWidget {
                     Row(
                       children: [
                         typeIcon(blow.strike.move.type, size: 20),
+                        if (blow.strike.second case final s?) ...[
+                          const SizedBox(width: 4),
+                          typeIcon(s.move.type, size: 20),
+                        ],
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(

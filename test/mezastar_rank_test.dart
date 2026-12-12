@@ -137,6 +137,65 @@ void main() {
       expect(on.damage, greaterThan(off.damage));
     });
 
+    test('태그 기술: 처음 한 번만 둘이 이어서 치고 룰렛이 없다, 그 뒤로는 주인공 기술만', () {
+      const tag = MzFighter(
+        id: 'tag',
+        types: ['Electric'],
+        hp: 125,
+        atk: 79,
+        def: 59,
+        spa: 73,
+        spd: 73,
+        spe: 127,
+        energy: 108,
+        grade: 5,
+        gimmick: MzGimmick.tag,
+        wheel: [10, 20, 35],
+        moves: [
+          MzMove(name: 'Thunderbolt', type: 'Electric', category: 'Special', ar: 90),
+          MzMove(name: 'Fusion Bolt', type: 'Electric', category: 'Physical', gimmick: true),
+        ],
+      );
+      final d = _f('d', ['Water'], hp: 2000);
+      final b = bestBlow(tag, d, roll: mzRollMax), off = bestBlow(tag, d, roll: mzRollMax, on: const {});
+      expect(b.gimmick, MzGimmick.tag);
+      expect(b.strike.roulette, 0);
+      expect(b.strike.own, closeTo(20 * 73 / 100 * 0.9 * 1.2 * 1.6, 0.01));
+      expect(b.strike.second!.damage, closeTo(20 * 79 / 100 * 1.2 * 1.6, 0.01));
+      expect(b.damage, closeTo(b.strike.own + b.strike.second!.damage, 0.01));
+      expect(off.strike.second, isNull);
+      expect(b.damage, greaterThan(off.damage));
+
+      // 판 계획: 1턴 태그 기술(서포트 +10 없음) → 쉬고 → 3턴은 보통 기술
+      final p = simulate(
+        [
+          tag,
+          _f('x', ['Normal']),
+        ],
+        MzSetup(foes: [d]),
+        const [0, 1, 0],
+        const {0: 0},
+      );
+      final first = p.turns[0].ours!, again = p.turns[2].ours!;
+      expect((first.noWheel, first.bonus, first.second?.name), (true, 0, 'Fusion Bolt'));
+      expect(first.damage.single, closeTo(b.damage, 0.01));
+      expect((again.noWheel, again.bonus, again.second), (false, mzSupportBonus, null));
+      // 계획을 짜면 태그 기술을 꼭 쓴다
+      expect(bestForTeam([tag], MzSetup(foes: [d]))!.gimmickTurn, isNotEmpty);
+    });
+
+    test('태그 기술 데이터: 둘째 기술의 물리 · 특수와 위력을 채운다', () {
+      final b = TagBattle.fromJson(const {
+        'stats': {'hp': 1, 'atk': 1, 'def': 1, 'spa': 1, 'spd': 1, 'spe': 1, 'energy': 1},
+        'gimmick': 'Tag Move',
+        'move': {'name': 'Psychic', 'type': 'Psychic', 'category': 'Special', 'ar': 90},
+        'move2': {'name': 'Psycho Cut', 'type': 'Psychic'},
+      })!;
+      expect(gimmickOf(b.gimmick), MzGimmick.tag);
+      final m = b.moves.last;
+      expect((m.gimmick, m.category, m.ar, m.arGuess), (true, 'Physical', 70, false));
+    });
+
     test('방어: 가장 아프게 때리는 3장의 평균으로 몇 번 — 자기 자신은 빼고, 오래 버티는 것부터', () {
       final pool = [
         _f('a', ['Fire'], move: 'Fire', atk: 180),

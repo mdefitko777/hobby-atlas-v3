@@ -1458,10 +1458,10 @@ class _BattleScreenState extends State<BattleScreen> {
     final mates = _setup?.partner ?? const <MzFighter>[];
     // 이번에 치는 태그 (둘이서면 두 사람). 다이맥스한 공격은 칸이 더 높은 룰렛이 나온다
     final hitters = [
-      if (t.ours case final o? when o.gimmick != MzGimmick.zMove) (plan.team[o.attacker], o),
-      if (t.mate case final m? when m.gimmick != MzGimmick.zMove && m.attacker < mates.length) (mates[m.attacker], m),
+      if (t.ours case final o? when !o.noWheel) (plan.team[o.attacker], o),
+      if (t.mate case final m? when !m.noWheel && m.attacker < mates.length) (mates[m.attacker], m),
     ];
-    if (hitters.isEmpty) return null; // Z기술은 공격 룰렛이 없다
+    if (hitters.isEmpty) return null; // Z기술 · 태그 기술은 공격 룰렛이 없다
     final dyna = hitters.any((x) => x.$1.gimmick == MzGimmick.dynamax && x.$2.move.gimmick);
     return RouletteBar(
       turn: t.turn,

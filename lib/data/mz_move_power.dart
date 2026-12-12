@@ -66,3 +66,18 @@ const mzMovePower = <String, double>{
   'Wing Attack': 60,
   'X-Scissor': 80,
 };
+
+/// 태그 기술의 둘째 기술은 데이터에 물리 · 특수가 없다 → 본편 값 (PokeAPI moves.csv, 2026-12-13)
+const mzMoveKind = <String, String>{
+  'Blizzard': 'Special',
+  'Crunch': 'Physical',
+  'Dark Pulse': 'Special',
+  'Fusion Bolt': 'Physical',
+  'Ice Beam': 'Special',
+  'Meteor Assault': 'Physical',
+  'Moonblast': 'Special',
+  'Psychic': 'Special',
+  'Psycho Cut': 'Physical',
+  'Rock Blast': 'Physical',
+  'Waterfall': 'Physical',
+};

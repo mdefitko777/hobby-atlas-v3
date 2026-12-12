@@ -150,6 +150,7 @@ String? gimmickIconUrl(String g) {
     'Dynamax' || 'Gigantamax' => 'dynamax-band',
     'Z-Move' || 'Z-Move Signature' => 'z-ring',
     'Terastal' || 'Terastallize' => 'tera-orb',
+    'Tag Move' => 'destiny-knot', // 본편에 같은 도구가 없다 — 둘을 잇는 「빨간실」 (연결의 끈은 밤 모드에서 안 보인다)
     _ => null,
   };
   return item == null ? null : 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/$item.png';

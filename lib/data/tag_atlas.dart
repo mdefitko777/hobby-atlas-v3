@@ -269,7 +269,7 @@ class TagMove {
       nameKo: jStr(m['ko']),
       nameZh: jStr(m['zh']),
       type: jStr(m['type']),
-      category: jStr(m['category']),
+      category: jStr(m['category']).isNotEmpty ? jStr(m['category']) : mzMoveKind[name] ?? '',
       ar: ar is num && ar > 0 ? ar.toDouble() : mzMovePower[name] ?? 100,
       arGuess: !(ar is num && ar > 0) && !mzMovePower.containsKey(name),
       gimmick: gimmick,

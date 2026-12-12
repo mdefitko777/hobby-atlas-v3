@@ -160,8 +160,9 @@ class _Step extends StatelessWidget {
                   Row(
                     children: [
                       typeIcon(hit.move.type, size: 24),
+                      if (hit.second case final m?) ...[const SizedBox(width: 4), typeIcon(m.type, size: 24)],
                       // 다이맥스는 켠 다음 공격에도 이어진다 → 켠 턴이 아니라 이 공격에 든 기믹 몫으로 본다
-                      if ((s?.extra ?? 0) > 0) ...[
+                      if ((s?.extra ?? 0) > 0 || hit.gimmick == MzGimmick.tag) ...[
                         const SizedBox(width: 6),
                         ?gimmickIcon(card.battle!.gimmick, size: 26),
                       ],
@@ -224,23 +225,10 @@ Future<void> showStrikeSheet(
   double hp = 0,
   double before = 1,
 }) => _sheet(context, const Key('rank-strike'), (sheet) {
-  final b = by.battle;
-  final move = strike.move;
-  final base = strike.off - strike.extra;
-  final special = move.category == 'Special' || (move.category.isEmpty && base != b?.atk && base == b?.spa);
   final damage = strike.damage * scale;
-  final roll = strike.roulette - bonus;
   final defTypes = foe?.types ?? types;
   final after = hp <= 0 ? 0.0 : math.max(0.0, before - damage / hp);
-  final scaled = (scale - 1).abs() > 0.005;
   Widget text(String s) => Text(s, maxLines: 1, style: rankSmall);
-  final formula = [
-    '${mzDamageScale.round()} × ${_n(strike.off + strike.roulette)} ÷ ${_n(strike.defStat)}',
-    if (strike.ar != 100) multLabel(strike.ar / 100),
-    if (strike.stab != 1) _n(strike.stab),
-    if (strike.type != 1) multLabel(strike.type),
-    if (scaled) scale.toStringAsFixed(2),
-  ].join(' × ');
   return [
     Padding(
       padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 10),
@@ -289,6 +277,39 @@ Future<void> showStrikeSheet(
         child: Align(alignment: Alignment.centerRight, child: _hpText(hp, before, after)),
       ),
     ],
+    // 태그 기술이면 짝의 공격까지 두 번
+    for (final x in [strike, ?strike.second]) ...[
+      if (!identical(x, strike))
+        Divider(height: 24, thickness: 0.5, indent: Gp.gutter, endIndent: Gp.gutter, color: Gp.line),
+      ..._strikeRows(by, x, defTypes: defTypes, scale: scale, bonus: bonus),
+    ],
+  ];
+});
+
+/// 기술 하나의 계산 — 공격 · 방어 · 기술 칸과 계산식
+List<Widget> _strikeRows(
+  TagCard by,
+  MzStrike strike, {
+  required List<String> defTypes,
+  required double scale,
+  required int bonus,
+}) {
+  final b = by.battle;
+  final move = strike.move;
+  final base = strike.off - strike.extra;
+  final special = move.category == 'Special' || (move.category.isEmpty && base != b?.atk && base == b?.spa);
+  final damage = strike.own * scale;
+  final roll = strike.roulette - bonus;
+  final scaled = (scale - 1).abs() > 0.005;
+  Widget text(String s) => Text(s, maxLines: 1, style: rankSmall);
+  final formula = [
+    '${mzDamageScale.round()} × ${_n(strike.off + strike.roulette)} ÷ ${_n(strike.defStat)}',
+    if (strike.ar != 100) multLabel(strike.ar / 100),
+    if (strike.stab != 1) _n(strike.stab),
+    if (strike.type != 1) multLabel(strike.type),
+    if (scaled) scale.toStringAsFixed(2),
+  ].join(' × ');
+  return [
     SectionHeader(tr('공격'), padding: rankHeadPad),
     _panel('+', [
       rankCell(text(special ? tr('특공') : tr('공격')), rankNum(_n(base))),
@@ -356,7 +377,7 @@ Future<void> showStrikeSheet(
       ),
     ),
   ];
-});
+}
 
 Widget _side(BuildContext context, RankPool pool, TagCard c) => Column(
   children: [

@@ -17,7 +17,7 @@ const mzRollMid = 0, mzRollMin = -1, mzRollMax = 999;
 /// 화면에서 고를 수 있는 칸 (25 · 60 · 70 은 다이맥스만 나온다)
 const mzRolls = [mzRollMin, ...mzDynaWheel, mzRollMax];
 
-const mzGimmicks = {MzGimmick.mega, MzGimmick.dynamax, MzGimmick.zMove};
+const mzGimmicks = {MzGimmick.mega, MzGimmick.dynamax, MzGimmick.zMove, MzGimmick.tag};
 
 /// [wheel](작은 → 큰)에서 [roll] 에 맞는 칸 — 없는 칸을 고르면 그보다 작은 칸 중 가장 큰 것, 그것도 없으면 가장 작은 칸
 int rollOn(List<int> wheel, int roll, {required int mid}) => switch (roll) {
@@ -77,6 +77,7 @@ MzBlow bestBlow(MzFighter a, MzFighter d, {int roll = mzRollMid, Set<MzGimmick> 
       ),
       MzGimmick.zMove,
     ),
+    MzGimmick.tag => blow(tagStrike(a, d), MzGimmick.tag), // 룰렛이 없다 → 고른 칸과 상관없다
     MzGimmick.none || MzGimmick.other => plain,
   };
   return boosted.damage > plain.damage ? boosted : plain;
