@@ -95,13 +95,23 @@ double typeMult(String atk, List<String> defTypes) => defTypes.fold(1.0, (m, d) 
 
 /// 기술 하나
 class MzMove {
-  const MzMove({required this.name, required this.type, this.category = '', this.ar = 100, this.gimmick = false});
+  const MzMove({
+    required this.name,
+    required this.type,
+    this.category = '',
+    this.ar = 100,
+    this.guess = false,
+    this.gimmick = false,
+  });
   final String name;
   final String type;
 
   /// Physical · Special · ''
   final String category;
+
+  /// 위력 (100 = 보통) · 자료가 없어 100 으로 본 것인가
   final double ar;
+  final bool guess;
   final bool gimmick;
 }
 
@@ -205,6 +215,7 @@ class MzStrike {
     required this.ar,
     required this.boost,
     required this.damage,
+    this.extra = 0,
   });
   final MzMove move;
 
@@ -218,6 +229,9 @@ class MzStrike {
   /// 타입 배율 · 같은 타입 · 기술 위력 · 기믹 배율
   final double type, stab, ar, boost;
   final double damage;
+
+  /// [off] 에 든 기믹 몫 (메가 +15 · 다이맥스 +100)
+  final int extra;
 }
 
 /// 공격 수치: 물리 → 공격, 특수 → 특수공격, 모르면 뚜렷이 큰 쪽 · 아니면 에너지
@@ -278,6 +292,7 @@ MzStrike strike(
     ar: ar,
     boost: boost,
     damage: dmg,
+    extra: statBoost + offBoost,
   );
 }
 
@@ -341,6 +356,11 @@ class MzHit {
     required this.damage,
     required this.left,
     this.mateLeft = const [],
+    this.strikes = const [],
+    this.mateStrikes = const [],
+    this.maxHp = const [],
+    this.bonus = 0,
+    this.scale = 1,
     this.gimmick,
     this.chance = 0,
   });
@@ -357,6 +377,16 @@ class MzHit {
 
   /// 둘이서: 상대가 친 뒤 같이 하는 사람 칸마다 남은 HP 비율
   final List<double> mateLeft;
+
+  /// 맞은 쪽마다 계산에 쓴 숫자 (이미 쓰러져 안 맞았으면 null) · 둘이서 상대가 친 같이 하는 사람 쪽
+  final List<MzStrike?> strikes, mateStrikes;
+
+  /// 맞은 쪽마다 가득 찬 HP (보스는 배수까지)
+  final List<double> maxHp;
+
+  /// 서포트 실패로 더한 공격 (룰렛에 들어 있다) · 실제 결과로 맞춘 배율
+  final int bonus;
+  final double scale;
 
   /// 이 공격에서 켠 기믹 (없으면 null)
   final MzGimmick? gimmick;
@@ -550,15 +580,16 @@ MzPlan simulate(
       }
       final bonus = s.support ? mzSupportBonus : 0;
       final dmg = <double>[];
+      final strikes = <MzStrike?>[];
       for (var i = 0; i < foes.length; i++) {
         if (foeHp[i] <= 0) {
           dmg.add(0);
+          strikes.add(null);
           continue;
         }
-        final d =
-            strike(f, move, foes[i], statBoost: stat, offBoost: offBoost, boost: boost, roulette: r + bonus).damage *
-            s.scale;
-        final real = math.min(d, foeHp[i]);
+        final x = strike(f, move, foes[i], statBoost: stat, offBoost: offBoost, boost: boost, roulette: r + bonus);
+        strikes.add(x);
+        final real = math.min(x.damage * s.scale, foeHp[i]);
         foeHp[i] -= real;
         dmg.add(real);
       }
@@ -574,6 +605,10 @@ MzPlan simulate(
         move: move,
         damage: dmg,
         left: [for (var i = 0; i < foes.length; i++) math.max(0, foeHp[i]) / foeMax[i]],
+        strikes: strikes,
+        maxHp: foeMax,
+        bonus: bonus,
+        scale: s.scale,
         gimmick: used,
         chance: chance,
       );
@@ -596,18 +631,23 @@ MzPlan simulate(
       final f = foes[foeIdx];
       final move = f.main;
       final dmg = <double>[];
+      final strikes = <MzStrike?>[], mateStrikes = <MzStrike?>[];
       for (var i = 0; i < team.length; i++) {
         if (ourHp[i] <= 0) {
           dmg.add(0);
+          strikes.add(null);
           continue;
         }
-        final d = strike(f, move, team[i]).damage * mzFoeScale;
-        final real = math.min(d, ourHp[i]);
+        final x = strike(f, move, team[i]);
+        strikes.add(x);
+        final real = math.min(x.damage * mzFoeScale, ourHp[i]);
         ourHp[i] -= real;
         dmg.add(real);
       }
       for (var i = 0; i < s.partner.length; i++) {
-        if (mateHp[i] > 0) mateHp[i] -= math.min(strike(f, move, s.partner[i]).damage * mzFoeScale, mateHp[i]);
+        final x = mateHp[i] > 0 ? strike(f, move, s.partner[i]) : null;
+        mateStrikes.add(x);
+        if (x != null) mateHp[i] -= math.min(x.damage * mzFoeScale, mateHp[i]);
       }
       return MzHit(
         attacker: foeIdx,
@@ -615,6 +655,12 @@ MzPlan simulate(
         damage: dmg,
         left: [for (var i = 0; i < team.length; i++) math.max(0, ourHp[i]) / team[i].hp],
         mateLeft: [for (final (i, f) in s.partner.indexed) math.max(0, mateHp[i]) / f.hp],
+        strikes: strikes,
+        mateStrikes: mateStrikes,
+        maxHp: [
+          for (final f in [...team, ...s.partner]) f.hp.toDouble(),
+        ],
+        scale: mzFoeScale,
       );
     }
 

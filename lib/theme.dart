@@ -277,11 +277,10 @@ abstract final class Gp {
   static const sideUs = Color(0xFF55A7F7);
   static const sideFoe = Color(0xFFF4637A);
 
-  /// 공격 룰렛 (공식 그림의 색): 작은 칸 · 사이 · 큰 칸 · 멈춘 칸 테두리 · 서포트 룰렛의 걸리는 자리
+  /// 공격 룰렛 (공식 그림의 색): 작은 칸 · 사이 · 큰 칸 · 서포트 룰렛의 걸리는 자리
   static const wheelLow = Color(0xFF17B8CC);
   static const wheelMid = Color(0xFFF28C22);
   static const wheelHigh = Color(0xFFEE4458);
-  static const wheelFrame = Color(0xFFF6D860);
   static const wheelSupport = Color(0xFFFFE65C);
 
   /// 떠 있는 흰 버튼(아바타 · + · 채널 타일): 흰→옅은 회색 그라데이션 + 부드러운 그림자

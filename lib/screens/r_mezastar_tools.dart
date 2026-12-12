@@ -118,7 +118,8 @@ MzFighter? fighterOf(TagCard c) {
     wheel: b.wheel,
     species: c.name,
     moves: [
-      for (final m in b.moves) MzMove(name: m.name, type: m.type, category: m.category, ar: m.ar, gimmick: m.gimmick),
+      for (final m in b.moves)
+        MzMove(name: m.name, type: m.type, category: m.category, ar: m.ar, guess: m.arGuess, gimmick: m.gimmick),
     ],
   );
 }

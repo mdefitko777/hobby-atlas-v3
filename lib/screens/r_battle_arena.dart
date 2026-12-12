@@ -4,7 +4,7 @@
 // ┌──────── 디자인 가이드 대응표: R-B 대전 ───────────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명   │ 비즈니스 명칭(한글)                                        │ 원칙(P번호) │
 // │ RB-9a │ TurnTabs        │ 턴 고르기: 그 턴에 치는 우리 태그 그림 + 「n턴」                │ P06 · P01 │
-// │ RB-9b │ ArenaPager      │ 한 턴씩 (옆으로 밀기): HP 막대(빗금 = 이번에 깎임) · 깎인 % · ✕ 기절 · 달 쉼. 상대 막대 → 실제 결과, 카드 → 상세 │ P01 · P10 │
+// │ RB-9b │ ArenaPager      │ 한 턴씩 (옆으로 밀기): HP 막대(빗금 = 이번에 깎임) · 깎인 % · ✕ 기절 · 달 쉼. 상대 막대 → 실제 결과, 깎인 HP(%) → 피해 풀이(RB-23), 카드 → 상세 │ P01 · P10 │
 // │ RB-9d │ _DuoArena       │ 둘이서: 위 = 보스 크게, 아래 = 왼쪽 나(파랑) · 오른쪽 같이 하는 사람(금색) 반반 — 기계의 나뉜 화면처럼 │ P01 · P06 │
 // │ RB-9c │ RouletteBar     │ 이 턴에 나온 룰렛 칸 · 서포트 확률 (둘이서는 높은 쪽 하나)        │ P07 · P01 │
 // │ RB-20 │ PinBar          │ 내려 읽는 동안 맨 위: 상대 3장(누르면 맨 위로) · 고른 조합(누르면 고르기, 밀면 다음) │ P04 · P07 │
@@ -21,6 +21,7 @@ import '../logic/mezastar_battle.dart';
 import '../logic/mezastar_play.dart' show MzBall, MzBallInfo;
 import '../theme.dart';
 import '../widgets.dart';
+import 'r_battle_why.dart';
 import 'r_mezastar_screen.dart' show typeColor, typeIcon;
 import 'r_mezastar_tools.dart';
 
@@ -43,6 +44,55 @@ class ArenaTurn {
 
   /// 앞 턴에 쳐서 이번에 쉬는 우리 칸 (없으면 null)
   final int? resting, mateResting;
+}
+
+/// 한 턴에서 [who] 가 친 공격의 피해 풀이 (그 턴에 안 쳤으면 null)
+enum ArenaSide { ours, mate, theirs }
+
+HitView? arenaHit(
+  ArenaTurn t,
+  ArenaSide who, {
+  required List<TagCard> foes,
+  required List<TagCard> team,
+  List<TagCard> mates = const [],
+  String lead = '',
+  Color? color,
+  void Function(TagCard foe, double before, double after)? onRecord,
+}) {
+  void record(HitTarget x) => onRecord!(x.card, x.before, x.after);
+  switch (who) {
+    case ArenaSide.ours:
+      final h = t.turn.ours;
+      if (h == null) return null;
+      return HitView.of(
+        h,
+        team[h.attacker],
+        foes,
+        t.foeBefore,
+        t.foeMid,
+        lead: lead,
+        color: color,
+        onRecord: onRecord == null ? null : record,
+      );
+    case ArenaSide.mate:
+      final h = t.turn.mate;
+      if (h == null || h.attacker >= mates.length) return null;
+      return HitView.of(h, mates[h.attacker], foes, t.foeMid, t.foeAfter, onRecord: onRecord == null ? null : record);
+    case ArenaSide.theirs:
+      final h = t.turn.theirs;
+      if (h == null) return null;
+      return HitView(
+        card: foes[h.attacker],
+        scale: h.scale,
+        targets: [
+          for (final (i, s) in h.strikes.indexed)
+            if (s != null) (card: team[i], strike: s, before: t.teamBefore[i], after: t.teamAfter[i], hp: h.maxHp[i]),
+          for (final (i, s) in h.mateStrikes.indexed)
+            if (s != null && i < mates.length)
+              (card: mates[i], strike: s, before: t.mateBefore[i], after: t.mateAfter[i], hp: h.maxHp[team.length + i]),
+        ],
+      );
+  }
 }
 
 List<ArenaTurn> arenaTurns(MzPlan plan, int foes, {int mates = 0}) {
@@ -181,6 +231,12 @@ class ArenaPager extends StatefulWidget {
 
   /// 카드 누르기 (상대 카드인가)
   final void Function(TagCard card, bool foe) onCard;
+
+  /// 피해 풀이 열기 (깎인 % 누르기)
+  void why(BuildContext context, ArenaTurn t, ArenaSide who) {
+    final h = arenaHit(t, who, foes: foeCards, team: teamCards, mates: mateCards, onRecord: onRecord);
+    if (h != null) showHitWhy(context, [h]);
+  }
 
   @override
   State<ArenaPager> createState() => _ArenaPagerState();
@@ -358,7 +414,8 @@ class _Arena extends StatelessWidget {
                       _HitBadge(
                         type: ours.move.type,
                         lost: data.foeBefore[i] - data.foeMid[i],
-                        onTap: () => widget.onRecord(c, data.foeBefore[i], data.foeMid[i]),
+                        hp: ours.maxHp[i],
+                        onTap: () => widget.why(context, data, ArenaSide.ours),
                       ),
                   ],
                 ),
@@ -383,7 +440,13 @@ class _Arena extends StatelessWidget {
                   after: data.teamAfter[i],
                   onCard: () => widget.onCard(c, false),
                   hits: [
-                    if (theirs != null) _HitBadge(type: theirs.move.type, lost: data.teamBefore[i] - data.teamAfter[i]),
+                    if (theirs != null)
+                      _HitBadge(
+                        type: theirs.move.type,
+                        lost: data.teamBefore[i] - data.teamAfter[i],
+                        hp: theirs.maxHp[i],
+                        onTap: () => widget.why(context, data, ArenaSide.theirs),
+                      ),
                   ],
                 ),
             ]),
@@ -743,7 +806,8 @@ class _DuoArena extends StatelessWidget {
                                   key: ValueKey('battle-turn-${t.turn}-${i == 0 ? 'ours' : 'mate'}-badge'),
                                   type: h.move.type,
                                   lost: before - after,
-                                  onTap: () => widget.onRecord(boss, before, after),
+                                  hp: h.maxHp[0],
+                                  onTap: () => widget.why(context, data, i == 0 ? ArenaSide.ours : ArenaSide.mate),
                                 ),
                         ),
                       ),
@@ -760,6 +824,7 @@ class _DuoArena extends StatelessWidget {
               children: [
                 Expanded(
                   child: _side(
+                    context,
                     widget.teamCards,
                     t.ours,
                     data.teamBefore,
@@ -774,6 +839,7 @@ class _DuoArena extends StatelessWidget {
                   child: widget.mateCards.isEmpty
                       ? Icon(Icons.person_add_alt, size: Gp.iXL, color: Gp.star, semanticLabel: tr('같이 하는 사람'))
                       : _side(
+                          context,
                           widget.mateCards,
                           t.mate,
                           data.mateBefore,
@@ -810,6 +876,7 @@ class _DuoArena extends StatelessWidget {
 
   /// 한 사람 쪽 — 이번에 치는 카드 크게, 나머지는 아래에 작게
   Widget _side(
+    BuildContext context,
     List<TagCard> cards,
     MzHit? hit,
     List<double> before,
@@ -850,7 +917,12 @@ class _DuoArena extends StatelessWidget {
                         if (foeType != null && before[at] - after[at] > 0.005)
                           Positioned(
                             bottom: dims.pic(cards[at], 1).height - 8,
-                            child: _HitBadge(type: foeType, lost: before[at] - after[at]),
+                            child: _HitBadge(
+                              type: foeType,
+                              lost: before[at] - after[at],
+                              hp: t.theirs!.maxHp[who == 'mate' ? widget.teamCards.length + at : at],
+                              onTap: () => widget.why(context, data, ArenaSide.theirs),
+                            ),
                           ),
                       ],
                     ),
@@ -892,19 +964,21 @@ class _DuoArena extends StatelessWidget {
   }
 }
 
-/// 맞은 표시 — 친 기술의 타입 그림 + 깎인 % (바탕 = 그 타입 색)
+/// 맞은 표시 — 친 기술의 타입 그림 + 깎인 HP · % (바탕 = 그 타입 색)
 class _HitBadge extends StatelessWidget {
-  const _HitBadge({super.key, required this.type, required this.lost, this.onTap});
+  const _HitBadge({super.key, required this.type, required this.lost, required this.hp, this.onTap});
   final String type;
-  final double lost;
+
+  /// 깎인 비율 (0–1) · 가득 찬 HP → 크게 = 깎인 HP, 작게 = %
+  final double lost, hp;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     child: Container(
-      height: 28,
-      padding: const EdgeInsets.only(right: 7),
+      height: 32,
+      padding: const EdgeInsets.only(right: 8),
       decoration: BoxDecoration(
         color: typeColor(type, onWhiteText: true),
         borderRadius: BorderRadius.circular(Gp.rSmall),
@@ -913,18 +987,9 @@ class _HitBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ClipRRect(borderRadius: BorderRadius.circular(Gp.rSmall), child: typeIcon(type, size: 28)),
-          const SizedBox(width: 5),
-          Text(
-            '-${(lost * 100).round()}%',
-            style: const TextStyle(
-              fontSize: Gp.t16,
-              height: 1,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
+          ClipRRect(borderRadius: BorderRadius.circular(Gp.rSmall), child: typeIcon(type, size: 32)),
+          const SizedBox(width: 6),
+          DamageText(hp: lost * hp, share: lost, color: Colors.white),
         ],
       ),
     ),
@@ -1017,8 +1082,9 @@ class TurnDots extends StatelessWidget {
 
 // ── RB-9c 룰렛 ────────────────────────────────────────────────────────────────────
 
-/// 이 턴에 나온 공격 룰렛 칸 — 기계의 룰렛처럼: 검은 띠 · 흰 점, 가장 작은 칸 = 하늘색 원, 사이 = 주황 원,
-/// 가장 큰 칸 = 빨간 별, 멈춘 칸 = 금색 테두리 (공식 플레이 방법 「공격 룰렛」 그림). 오른쪽 끝 = 서포트 룰렛.
+/// 이 턴에 나온 공격 룰렛 칸 — 기계의 룰렛 칸 모양 그대로: 가장 작은 칸 = 하늘색 원, 사이 = 주황 원,
+/// 가장 큰 칸 = 빨간 별 (공식 플레이 방법 「공격 룰렛」 그림). 바탕 · 고른 표시는 앱의 다른 칸과 같다.
+/// 오른쪽 끝 = 서포트 포켓몬 그림을 두른 확률 고리 + 「1/3」 (누르면 무슨 뜻인지).
 /// [big] = 반쯤 접은 화면의 아래 절반
 class RouletteBar extends StatelessWidget {
   const RouletteBar({
@@ -1028,6 +1094,7 @@ class RouletteBar extends StatelessWidget {
     required this.picked,
     required this.support,
     required this.onPick,
+    this.supportImage = '',
     this.chance = 0,
     this.big = false,
   });
@@ -1039,8 +1106,8 @@ class RouletteBar extends StatelessWidget {
   final List<int> values;
   final int? picked;
 
-  /// 서포트 확률 글 (3 → 1/3) · 값
-  final String support;
+  /// 서포트 확률 글 (1/3) · 서포트 티켓 그림 · 확률
+  final String support, supportImage;
   final double chance;
   final ValueChanged<int> onPick;
   final bool big;
@@ -1055,12 +1122,12 @@ class RouletteBar extends StatelessWidget {
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(Gp.radius),
-              child: CustomPaint(
-                painter: const _WheelBandPainter(),
+              child: ColoredBox(
+                color: Gp.soft,
                 child: SizedBox(
                   height: height,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    padding: const EdgeInsets.all(3),
                     child: Row(children: [for (final (i, v) in values.indexed) Expanded(child: _cell(i, v, height))]),
                   ),
                 ),
@@ -1069,20 +1136,58 @@ class RouletteBar extends StatelessWidget {
           ),
           if (support.isNotEmpty) ...[
             const SizedBox(width: 10),
-            Semantics(
-              label: tr('서포트'),
-              child: CustomPaint(
-                painter: _SupportPainter(chance),
-                child: SizedBox.square(
-                  dimension: height,
-                  child: Center(
-                    child: Text(
+            Tooltip(
+              message: trf('서포트가 나올 확률 {p}', {'p': support}),
+              triggerMode: TooltipTriggerMode.tap,
+              showDuration: const Duration(seconds: 3),
+              child: SizedBox(
+                height: height,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: CustomPaint(
+                          foregroundPainter: _SupportPainter(chance),
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: ClipOval(
+                              child: supportImage.isEmpty
+                                  ? Icon(Icons.support_outlined, size: Gp.iM, color: Gp.muted)
+                                  // 티켓 왼쪽의 포켓몬 얼굴만 크게 (오른쪽은 QR · 글자)
+                                  : FittedBox(
+                                      fit: BoxFit.cover,
+                                      clipBehavior: Clip.hardEdge,
+                                      child: ClipRect(
+                                        child: Align(
+                                          alignment: const Alignment(-0.62, 0),
+                                          widthFactor: 0.5,
+                                          heightFactor: 0.5,
+                                          child: SizedBox.square(
+                                            dimension: 120,
+                                            child: AppImage(supportImage, fit: BoxFit.cover),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
                       key: ValueKey('battle-support-chance-$turn'),
                       support,
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: big ? Gp.t16 : Gp.t12, fontWeight: FontWeight.w800, color: Gp.ink),
+                      style: TextStyle(
+                        fontSize: big ? Gp.t16 : Gp.t12,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        color: Gp.ink,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -1105,18 +1210,26 @@ class RouletteBar extends StatelessWidget {
         onTap: () => onPick(v),
         child: Opacity(
           opacity: picked == null || on ? 1 : 0.45,
-          child: CustomPaint(
-            painter: _PipPainter(
-              value: v,
-              color: top
-                  ? Gp.wheelHigh
-                  : i == 0
-                  ? Gp.wheelLow
-                  : Gp.wheelMid,
-              burst: top,
-              on: on,
+          child: Container(
+            decoration: on
+                ? BoxDecoration(
+                    color: Gp.bg,
+                    borderRadius: BorderRadius.circular(Gp.radius - 2),
+                    border: Border.all(color: Gp.accent, width: 2),
+                  )
+                : null,
+            child: CustomPaint(
+              painter: _PipPainter(
+                value: v,
+                color: top
+                    ? Gp.wheelHigh
+                    : i == 0
+                    ? Gp.wheelLow
+                    : Gp.wheelMid,
+                burst: top,
+              ),
+              child: const SizedBox.expand(),
             ),
-            child: SizedBox(height: height, width: double.infinity),
           ),
         ),
       ),
@@ -1124,36 +1237,17 @@ class RouletteBar extends StatelessWidget {
   }
 }
 
-/// 룰렛 띠 — 검정 바탕, 위아래 끝에 흰 점
-class _WheelBandPainter extends CustomPainter {
-  const _WheelBandPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
-    final dot = Paint()..color = Colors.white;
-    for (var x = 5.0; x < size.width; x += 8) {
-      canvas
-        ..drawCircle(Offset(x, 4), 1.3, dot)
-        ..drawCircle(Offset(x, size.height - 4), 1.3, dot);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WheelBandPainter old) => false;
-}
-
 /// 룰렛 칸 하나 — 색 원(또는 별) 위에 흰 숫자 · 검은 테두리
 class _PipPainter extends CustomPainter {
-  const _PipPainter({required this.value, required this.color, required this.burst, required this.on});
+  const _PipPainter({required this.value, required this.color, required this.burst});
   final int value;
   final Color color;
-  final bool burst, on;
+  final bool burst;
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final r = math.min(size.width - 4, size.height - 20) / 2;
+    final r = math.min(size.width - 4, size.height - 12) / 2;
     final fill = Paint()..color = color;
     if (burst) {
       const points = 12;
@@ -1188,30 +1282,10 @@ class _PipPainter extends CustomPainter {
       text.paint(canvas, c - Offset(text.width / 2, text.height / 2));
       text.dispose();
     }
-    if (on) {
-      // 멈춘 칸: 금색 테두리 + 양옆 세모
-      final box = Rect.fromCenter(center: c, width: math.min(size.width - 2, r * 2.5), height: size.height - 14);
-      final gold = Paint()
-        ..color = Gp.wheelFrame
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5;
-      canvas.drawRect(box, gold);
-      for (final side in [-1.0, 1.0]) {
-        final x = side < 0 ? box.left : box.right;
-        canvas.drawPath(
-          Path()
-            ..moveTo(x - side * 6, c.dy)
-            ..lineTo(x + side * 1, c.dy - 5)
-            ..lineTo(x + side * 1, c.dy + 5)
-            ..close(),
-          Paint()..color = Gp.wheelFrame,
-        );
-      }
-    }
   }
 
   @override
-  bool shouldRepaint(_PipPainter old) => old.value != value || old.color != color || old.burst != burst || old.on != on;
+  bool shouldRepaint(_PipPainter old) => old.value != value || old.color != color || old.burst != burst;
 }
 
 /// 서포트 룰렛 — 검은 고리에서 서포트가 걸리는 만큼 노랑 (공식 「서포트 룰렛」 그림)
@@ -1222,7 +1296,8 @@ class _SupportPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final w = size.width * 0.17, r = size.width / 2 - w / 2 - 1;
+    const w = 5.0;
+    final r = size.width / 2 - w / 2;
     final ring = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
