@@ -77,7 +77,7 @@ class HitView {
 String moveLabel(TagCard c, MzMove m) =>
     c.battle?.moves.where((x) => x.name == m.name).map((x) => x.label).firstOrNull ?? m.name;
 
-/// 위력 글자 — 데이터에 없어 100 으로 보는 기술(다이맥스 · Z기술)은 「약 100」
+/// 위력 글자 — 데이터에 없어 바탕 기술 값으로 보는 기술(다이맥스 · Z기술)은 「약 80」
 String powerLabel(MzMove m) => m.guess ? trf('약 {n}', {'n': _num(m.ar)}) : _num(m.ar);
 
 String _num(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
@@ -213,15 +213,14 @@ class _HitWhy extends StatelessWidget {
     final b = hit.card.battle;
     final base = s.off - s.extra;
     final special = s.move.category == 'Special' || (s.move.category.isEmpty && base != b?.atk && base == b?.spa);
-    final gimmick = b == null || (s.extra == 0 && s.boost == 1) ? null : gimmickIcon(b.gimmick, size: 18);
+    final gimmick = b == null || s.extra == 0 ? null : gimmickIcon(b.gimmick, size: 18);
     final cells = <(Widget, String)>[
       (_label(tr('위력')), powerLabel(s.move)),
       (_label(special ? tr('특공') : tr('공격')), _num(base)),
       if (s.extra > 0) (gimmick ?? _label(tr('공격')), '+${s.extra}'),
-      (_label(tr('룰렛')), '+${s.roulette - hit.bonus}'),
+      if (s.roulette > hit.bonus) (_label(tr('룰렛')), '+${s.roulette - hit.bonus}'), // Z기술은 룰렛이 없다
       if (hit.bonus > 0) (_label(tr('서포트')), '+${hit.bonus}'),
       if (s.stab != 1) (_label(tr('같은 타입')), '×${_num(s.stab)}'),
-      if (s.boost != 1) (gimmick ?? _label(tr('기술')), '×${_num(s.boost)}'),
       if ((hit.scale - 1).abs() > 0.005) (_label(tr('실제 기록')), '×${hit.scale.toStringAsFixed(2)}'),
     ];
     return Column(
@@ -299,7 +298,6 @@ class _HitWhy extends StatelessWidget {
       '${mzDamageScale.round()} × ${_num(s.off + s.roulette)} ÷ ${_num(s.defStat)}',
       if (s.ar != 100) multLabel(s.ar / 100),
       if (s.stab != 1) _num(s.stab),
-      if (s.boost != 1) _num(s.boost),
       if ((hit.scale - 1).abs() > 0.005) hit.scale.toStringAsFixed(2),
       if (s.type != 1) multLabel(s.type),
     ].join(' × ');

@@ -103,6 +103,7 @@ Future<MzData> loadMzData() async {
 MzFighter? fighterOf(TagCard c) {
   final b = c.battle;
   if (b == null) return null;
+  final base = b.moves.where((m) => !m.gimmick).firstOrNull;
   return MzFighter(
     id: c.tagId,
     types: c.types,
@@ -119,7 +120,11 @@ MzFighter? fighterOf(TagCard c) {
     species: c.name,
     moves: [
       for (final m in b.moves)
-        MzMove(name: m.name, type: m.type, category: m.category, ar: m.ar, guess: m.arGuess, gimmick: m.gimmick),
+        // 다이 · Z 기술은 위력 · 물리/특수 자료가 없다 → 바탕 기술 것 (본편도 바탕 기술로 정한다)
+        if (m.gimmick && m.arGuess && base != null)
+          MzMove(name: m.name, type: m.type, category: base.category, ar: base.ar, guess: true, gimmick: true)
+        else
+          MzMove(name: m.name, type: m.type, category: m.category, ar: m.ar, guess: m.arGuess, gimmick: m.gimmick),
     ],
   );
 }
