@@ -9,15 +9,14 @@
 //     목표를 열면 배틀 추천과 같은 조합이 나와야 한다). 그래서 조건([MzRules])도 배틀 추천에 남긴 것을 쓴다.
 //     「가장 센 것 ×2 + 다음 ×1」 로 세면 Z기술을 두 번 쓰게 된다 (2026-12-13).
 //   · 뽑기 추천: 없는 태그 하나를 더하면 ★5 · ★6 상대를 몇 마리 더 이기나 ([pullRank]).
-import 'dart:math' as math;
 
 import 'mezastar_battle.dart';
 
 /// 룰렛 고르기: 태그마다 가운데(계획과 같은 값) · 가장 작은 칸 · 가장 큰 칸. 그 밖의 수 = 그 칸
 const mzRollMid = 0, mzRollMin = -1, mzRollMax = 999;
 
-/// 화면에서 고를 수 있는 칸 (25 · 60 · 70 은 다이맥스만 나온다)
-const mzRolls = [mzRollMin, ...mzDynaWheel, mzRollMax];
+/// 화면에서 고를 수 있는 칸 (60 은 메가진화 · 다이맥스, 25 · 70 은 다이맥스만 나온다)
+const mzRolls = [mzRollMin, ...mzDynaSeen, mzRollMax];
 
 const mzGimmicks = {MzGimmick.mega, MzGimmick.dynamax, MzGimmick.zMove, MzGimmick.tag};
 
@@ -53,14 +52,18 @@ MzBlow bestBlow(MzFighter a, MzFighter d, {int roll = mzRollMid, Set<MzGimmick> 
   if (!on.contains(a.gimmick)) return plain;
   final move = a.special ?? a.main;
   final boosted = switch (a.gimmick) {
-    MzGimmick.mega => blow(strike(a, a.main, d, statBoost: 15, roulette: r), MzGimmick.mega),
+    MzGimmick.mega => blow(
+      strike(a.evolved, a.main, d, roulette: rollOn(a.evolved.wheelValues, roll, mid: a.evolved.roulette)),
+      MzGimmick.mega,
+    ),
     MzGimmick.dynamax => blow(
       strike(
         a,
         move,
         d,
         offBoost: mzDynaStat,
-        roulette: rollOn(mzDynaWheel, roll, mid: math.max(a.roulette, 35)),
+        // 칸을 하나 골랐으면 나온 적 있는 칸에서, 최소 · 최대는 버튼을 다 눌렀을 때의 세 칸에서
+        roulette: roll == mzRollMin ? mzDynaWheel.first : rollOn(mzDynaSeen, roll, mid: mzDynaWheel[1]),
       ),
       MzGimmick.dynamax,
     ),

@@ -120,6 +120,7 @@ MzFighter? fighterOf(TagCard c) {
     grade: c.grade ?? 0,
     gimmick: gimmickOf(b.gimmick),
     wheel: b.wheel,
+    mega: b.mega,
     species: c.name,
     moves: [
       for (final m in b.moves)

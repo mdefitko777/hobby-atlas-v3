@@ -1083,6 +1083,69 @@ void main() {
       final d = first(MzGimmick.dynamax);
       expect((d.strikes.single!.extra, d.strikes.single!.roulette - d.bonus), (mzDynaStat, 35));
       expect(first(MzGimmick.dynamax, roulette: const {0: 70}).strikes.single!.roulette - d.bonus, 70);
+      expect(mzDynaWheel, [20, 35, 70]);
+      expect(mzDynaSeen, containsAll(mzDynaWheel));
+    });
+
+    test('메가진화하면 그 포켓몬의 메가 능력치 · 타입 · 룰렛으로 — 그 뒤에 맞는 피해와 스피드도 바뀐다', () {
+      final b = TagBattle.fromJson(const {
+        'stats': {'hp': 127, 'atk': 75, 'def': 71, 'spa': 66, 'spd': 66, 'spe': 93, 'energy': 100},
+        'gimmick': 'Mega Evolution',
+        'wheel': [10, 20, 50],
+        'move': {'name': 'Hurricane', 'type': 'Flying', 'category': 'Special', 'ar': 110},
+        'mega': {
+          'types': ['Normal', 'Dragon'],
+          'stats': {'hp': 127, 'atk': 75, 'def': 75, 'spa': 123, 'spd': 75, 'spe': 111, 'energy': 118},
+          'wheel': [10, 20, 60],
+        },
+      })!;
+      final t = MzFighter(
+        id: 't',
+        types: const ['Normal', 'Flying'],
+        hp: b.hp,
+        atk: b.atk,
+        def: b.def,
+        spa: b.spa,
+        spd: b.spd,
+        spe: b.spe,
+        energy: b.energy,
+        gimmick: gimmickOf(b.gimmick),
+        wheel: b.wheel,
+        mega: b.mega,
+        moves: const [MzMove(name: 'Hurricane', type: 'Flying', category: 'Special', ar: 110)],
+      );
+      final m = t.evolved;
+      expect((m.hp, m.spa, m.energy), (127, 123, 118));
+      expect(m.types, ['Normal', 'Dragon']);
+      expect(m.wheelValues, [10, 20, 60]);
+      expect(m.evolved, same(m)); // 두 번 오르지 않는다
+
+      final foe = _f('foe', ['Rock'], hp: 9000, atk: 40, spe: 100, move: 'Dragon', grade: 5);
+      final p = simulate(
+        [
+          t,
+          _f('u', ['Fire'], hp: 2000),
+        ],
+        MzSetup(foes: [foe], foeOrder: const [0]),
+        [0, 1, 0],
+        const {0: 0},
+      );
+      // 켠 턴의 순서는 진화 전 스피드(93 < 100), 그다음부터 111
+      expect([p.turns.first.usFirst, p.turns.last.usFirst], [false, true]);
+      for (final h in [p.turns.first.ours!, p.turns.last.ours!]) {
+        expect((h.strikes.single!.off, h.strikes.single!.extra), (123, 57));
+      }
+      final before = p.turns.first.theirs!.strikes.first!, after = p.turns[1].theirs!.strikes.first!;
+      expect((before.defStat, after.defStat), (71, 75));
+      expect(after.type, greaterThan(before.type));
+      final hi = simulate([t], MzSetup(foes: [foe]), [0], const {0: 0}, wheel: (f) => f.wheelValues.last);
+      expect(hi.turns.single.ours!.strikes.single!.roulette - hi.turns.single.ours!.bonus, 60);
+    });
+
+    test('메가 자료가 없으면 아는 태그들의 평균만큼 오른 것으로 본다', () {
+      final t = _f('t', ['Fire'], gimmick: MzGimmick.mega);
+      expect((t.evolved.atk, t.evolved.def, t.evolved.hp), (100 + mzMegaGuess, 100 + mzMegaGuess, t.hp));
+      expect(_f('n', ['Fire']).evolved.atk, 100); // 메가 태그가 아니면 그대로
     });
 
     test('순위: 빨리 이기는 팀 → 총피해 — 조금만 남았어도 더 세게 치는 태그가 마무리한다', () {

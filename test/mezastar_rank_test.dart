@@ -282,9 +282,9 @@ void main() {
     });
 
     test('계산식: 공격 + 기믹 + 룰렛 + 서포트를 나눠 쓴다', () {
-      final a = _f('a', ['Fire'], move: 'Fire', atk: 143), d = _f('d', ['Grass'], def: 95);
-      final s = strike(a, a.main, d, statBoost: 15, roulette: 30);
-      expect(calcOf(s, bonus: 10), '20 × (143 + 15 + 20 + 10) ÷ 95 × 1.2 × 1.6');
+      final a = _f('a', ['Fire'], move: 'Fire', atk: 143, gimmick: MzGimmick.mega), d = _f('d', ['Grass'], def: 95);
+      final s = strike(a.evolved, a.main, d, roulette: 30);
+      expect(calcOf(s, bonus: 10), '20 × (143 + 20 + 20 + 10) ÷ 95 × 1.2 × 1.6');
       expect(calcOf(strike(a, a.main, d, roulette: 0)), '20 × 143 ÷ 95 × 1.2 × 1.6');
     });
 
