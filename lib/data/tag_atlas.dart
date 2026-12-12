@@ -13,6 +13,7 @@ import 'gunpula.dart' show gunpulaBase, gunpulaUserAgent;
 import 'mz_move_power.dart';
 import '../json_util.dart';
 import '../l10n/l10n.dart';
+import '../logic/mezastar_battle.dart' show MzMega;
 
 enum TagGame { mezastar, frienda }
 
@@ -290,6 +291,7 @@ class TagBattle {
     required this.moves,
     this.gimmick = '',
     this.wheel = const [],
+    this.mega,
   });
   final int hp, atk, def, spa, spd, spe;
 
@@ -304,6 +306,23 @@ class TagBattle {
 
   /// 태그에 적힌 공격 룰렛 [작은 · 중간 · 큰] (모르면 빈 목록)
   final List<int> wheel;
+
+  /// 메가진화한 뒤의 타입 · 능력치 · 룰렛 (메가 태그만)
+  final MzMega? mega;
+
+  static MzMega? _megaFrom(Object? raw) {
+    final m = jMap(raw), st = jMap(m['stats']);
+    if (st.isEmpty) return null;
+    return MzMega(
+      types: [for (final t in jList(m['types'])) jStr(t)],
+      atk: jInt(st['atk']),
+      def: jInt(st['def']),
+      spa: jInt(st['spa']),
+      spd: jInt(st['spd']),
+      spe: jInt(st['spe']),
+      wheel: [for (final w in jList(m['wheel'])) jInt(w)],
+    );
+  }
 
   static TagBattle? fromJson(Map<String, Object?> t) {
     final st = jMap(t['stats']);
@@ -322,6 +341,7 @@ class TagBattle {
       moves: moves,
       gimmick: gimmick,
       wheel: [for (final w in jList(t['wheel'])) jInt(w)],
+      mega: _megaFrom(t['mega']),
     );
   }
 }

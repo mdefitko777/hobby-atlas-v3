@@ -1493,7 +1493,7 @@ class _BattleScreenState extends State<BattleScreen> {
     final h = t.ours ?? t.mate;
     if (h == null) return null;
     final mates = _setup?.partner ?? const <MzFighter>[];
-    // 이번에 치는 태그 (둘이서면 두 사람). 다이맥스한 공격은 칸이 더 높은 룰렛이 나온다
+    // 이번에 치는 태그 (둘이서면 두 사람). 다이맥스 · 메가진화한 공격은 칸이 더 높은 룰렛이 나온다
     final hitters = [
       if (t.ours case final o? when !o.noWheel) (plan.team[o.attacker], o),
       if (t.mate case final m? when !m.noWheel && m.attacker < mates.length) (mates[m.attacker], m),
@@ -1503,7 +1503,13 @@ class _BattleScreenState extends State<BattleScreen> {
     return RouletteBar(
       turn: t.turn,
       // 둘이서는 두 사람 중 높은 쪽이 걸린다 → 두 룰렛의 칸을 모아 둔다
-      values: {for (final (f, _) in hitters) ...f.wheelValues, if (dyna) ...mzDynaWheel}.toList()..sort(),
+      values: {
+        for (final (f, h) in hitters) ...[
+          ...f.wheelValues,
+          if (h.strikes.any((s) => (s?.extra ?? 0) > 0)) ...f.evolved.wheelValues,
+        ],
+        if (dyna) ...mzDynaSeen,
+      }.toList()..sort(),
       picked: _roulette[t.turn - 1],
       support: supportLabel(h.chance),
       supportImage: supportPick(data, _foeFighters(), _supportId).card?.image ?? '',

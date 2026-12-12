@@ -210,12 +210,13 @@ class TagWheels extends StatelessWidget {
               ],
             ),
             switch (f.gimmick) {
-              MzGimmick.mega => f.wheelValues,
+              MzGimmick.mega => f.evolved.wheelValues,
               MzGimmick.dynamax => mzDynaWheel,
               _ => const [], // Z기술 · 태그 기술은 공격 룰렛을 안 돌린다
             },
             add: switch (f.gimmick) {
-              MzGimmick.mega => '+15',
+              // 이 태그의 기술이 쓰는 쪽(공격 · 특공)이 오르는 만큼
+              MzGimmick.mega => '+${strike(f.evolved, f.main, f).extra}',
               MzGimmick.dynamax => '+$mzDynaStat',
               MzGimmick.zMove => '+$mzZPowerLow–$mzZPowerHigh',
               _ => '',
