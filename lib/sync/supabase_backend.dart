@@ -204,6 +204,69 @@ String authMessage(String? code, String message, String? status) {
   return message;
 }
 
+/// 저장된 로그인 글자를 읽고 쓰는 길 (테스트는 가짜)
+typedef SessionRead = Future<String?> Function();
+typedef SessionWrite = Future<void> Function(String value);
+
+/// 앱이 꺼져 있을 때 친구 소식만 받기 (lib/notifications/friend_alerts.dart) — Supabase 를 켜지 않고 저장된 세션으로 RPC 두 번.
+/// 토큰이 지났으면 새로 받아 **먼저 저장하고** 쓴다 (다음에 앱이 그 세션으로 켜진다). 어떤 실패에도 저장된 세션을 지우지 않는다
+/// — 로그아웃은 앱 화면에서만. 로그인 안 함 · 오프라인 · 서버 오류 → null
+Future<({Object? me, Object? books})?> fetchFriendsHeadless({
+  BackendConfig? config,
+  http.Client? client,
+  SessionRead? read,
+  SessionWrite? write,
+  DateTime? now,
+}) async {
+  const store = _SecureSessionStorage();
+  final load = read ?? store.accessToken;
+  final save = write ?? store.persistSession;
+  final cfg = config ?? await BackendConfig.load();
+  final raw = await load();
+  if (!cfg.valid || raw == null) return null;
+  final web = client ?? http.Client();
+  final base = {'apikey': cfg.anonKey, 'Content-Type': 'application/json'};
+  const limit = Duration(seconds: 25);
+  try {
+    var session = jsonDecode(raw) as Map<String, Object?>;
+    final until = session['expires_at'];
+    final at = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    if (until is! num || until < at + 60) {
+      final res = await web
+          .post(
+            Uri.parse('${cfg.url}/auth/v1/token?grant_type=refresh_token'),
+            headers: base,
+            body: jsonEncode({'refresh_token': session['refresh_token']}),
+          )
+          .timeout(limit);
+      if (res.statusCode != 200) return null;
+      final next = Session.fromJson(jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+      if (next == null || await load() != raw) return null; // 그 사이 앱이 새로 받았거나 로그아웃했다 → 이번은 쉰다
+      session = next.toJson();
+      await save(jsonEncode(session));
+    }
+    Future<Object?> rpc(String fn) async {
+      final res = await web
+          .post(
+            Uri.parse('${cfg.url}/rest/v1/rpc/$fn'),
+            headers: {...base, 'Authorization': 'Bearer ${session['access_token']}'},
+            body: '{}',
+          )
+          .timeout(limit);
+      return res.statusCode == 200 ? jsonDecode(utf8.decode(res.bodyBytes)) : null;
+    }
+
+    final me = await rpc('gunpula_v3_get_me');
+    // 서버에 같이 쓰기 함수가 없으면 null — 친구 요청만 본다
+    return me == null ? null : (me: me, books: await rpc('gunpula_v3_get_books'));
+  } on Object catch (e) {
+    debugPrint('[friends] 뒤 확인 실패: ${e.runtimeType}'); // 내용(토큰)은 적지 않는다
+    return null;
+  } finally {
+    if (client == null) web.close();
+  }
+}
+
 /// RPC — `POST /rest/v1/rpc/<fn>` 를 로그인한 사람의 토큰으로
 class SupabaseRpc implements RpcClient {
   SupabaseRpc(this._auth);

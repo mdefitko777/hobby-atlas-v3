@@ -97,7 +97,7 @@ const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.recent('recent_searches'),
   DeviceSection.map('search_counts'),
   DeviceSection.map('trash'),
-  // 메자스타 한 판 기록 (lib/data/user_store/mezastar_local.dart) — 판마다 따로 늦은 쪽. 기본 금액(mz_prices)은 기기에만
+  // 메자스타 배틀 기록 (lib/data/user_store/mezastar_local.dart) — 판마다 따로 늦은 쪽. 기본 금액(mz_prices)은 기기에만
   DeviceSection.records('mz_plays', newFirst: true),
 ];
 

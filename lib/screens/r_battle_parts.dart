@@ -108,7 +108,7 @@ class DamageBar extends StatelessWidget {
   }
 }
 
-/// 빨간 「n턴」 · 「n마리」 (둥근 알약 아님 — 작은 네모)
+/// 🏳 이긴 턴 · 못 이기면 ✕ 쓰러뜨린 수 — 글자 없이 (2026-12-12 주인)
 class WinTag extends StatelessWidget {
   const WinTag(this.plan, {super.key});
   final MzPlan plan;
@@ -119,16 +119,17 @@ class WinTag extends StatelessWidget {
     if (s == null) return const SizedBox.shrink();
     final win = plan.winTurn > 0;
     final c = win ? Gp.danger : Gp.muted;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Gp.rSmall)),
+    return Semantics(
+      label: s,
+      excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (win) ...[Icon(Icons.flag, size: 12, color: c), const SizedBox(width: 2)],
+          Icon(win ? Icons.flag_outlined : Icons.close, size: Gp.iS, color: c),
+          const SizedBox(width: 2),
           Text(
-            s,
-            style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: c),
+            '${win ? plan.winTurn : plan.foesDown}',
+            style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: c),
           ),
         ],
       ),
@@ -192,7 +193,10 @@ class BattlePic extends StatelessWidget {
               opacity: missing ? 0.55 : 1,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(Gp.rSmall),
-                child: AppImage(card.image, fit: BoxFit.contain),
+                child: ColoredBox(
+                  color: Gp.soft,
+                  child: AppImage(card.image, fit: BoxFit.contain),
+                ),
               ),
             ),
           ),
@@ -278,7 +282,10 @@ class BattleTeamCards extends StatelessWidget {
                     Positioned.fill(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(Gp.rSmall),
-                        child: AppImage(c.image, fit: BoxFit.contain),
+                        child: ColoredBox(
+                          color: Gp.soft,
+                          child: AppImage(c.image, fit: BoxFit.contain),
+                        ),
                       ),
                     ),
                     Positioned(right: 0, top: 0, child: TurnBadge(turns, height: 20)),
@@ -296,13 +303,6 @@ class BattleTeamCards extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                c.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: Gp.ink),
-              ),
-              const SizedBox(height: 3),
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 3,
@@ -545,37 +545,44 @@ class RankRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(Gp.radius),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 2, 8),
+        padding: const EdgeInsets.fromLTRB(10, 4, 4, 10),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 lead,
                 const SizedBox(width: 6),
-                // 펼친 줄은 아래에 크게 보이니 작은 그림은 뺀다
-                if (detail == null) ...[
-                  for (final (i, c) in cards.indexed) ...[
-                    if (i > 0) const SizedBox(width: 4),
-                    BattlePic(c, size: 46, missing: missing[i], turns: turnsOf(plan)[i]),
-                  ],
-                  const SizedBox(width: 6),
-                ],
                 WinTag(plan),
-                const Spacer(),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DamageBar(low: plan.low, high: plan.high, marker: marker),
+                ),
+                const SizedBox(width: 4),
                 CmpBox(key: ValueKey('battle-cmp-$id'), slot: cmp, onTap: onCheck),
                 IconButton(
                   key: ValueKey('battle-deck-save-$id'),
                   visualDensity: VisualDensity.compact,
                   tooltip: tr('덱에 저장'),
-                  icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: Gp.iM),
+                  icon: Icon(
+                    saved ? Icons.bookmark : Icons.bookmark_border,
+                    size: Gp.iM,
+                    color: saved ? Gp.accent : Gp.muted,
+                  ),
                   onPressed: onSave,
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: DamageBar(low: plan.low, high: plan.high, marker: marker),
-            ),
+            // 펼친 줄은 아래에 크게 보이니 작은 그림은 뺀다
+            if (detail == null)
+              Row(
+                children: [
+                  for (final (i, c) in cards.indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    BattlePic(c, size: 54, missing: missing[i], turns: turnsOf(plan)[i]),
+                  ],
+                ],
+              ),
             if (gap.isNotEmpty)
               Align(
                 alignment: Alignment.centerLeft,

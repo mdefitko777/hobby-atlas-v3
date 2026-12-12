@@ -15,6 +15,8 @@
 // │ S-19 │ 서랍 › 사용법 (HelpPage)           │ 위 줄 · 네 탭 · 도감 · 친구 · 내 정보 아이콘 뜻을 한 쪽에 │ P10   │
 // │ S-11 │ Drawer (아바타 · 홈 가장자리 밀기)     │ 서랍 (M)                               │ P07           │
 // │ S-13 │ HeaderCollapse · CollapsingHeader │ 살짝(120 쯤) 내려 읽으면 채널 바가 접히고 또 살짝(120 더) 밀면 탭 줄까지, 조금이라도 올리면 · 탭을 바꾸면 두 겹 다 다시 (200ms) │ P08 │
+// │ S-21 │ TopNoticeStrips (s_top_notice)   │ 아바타 줄 아래 띠: 친구 요청 · 같이 쓰기(✕ / ✓) · 새 버전 받기 │ P01 · P07 │
+// │ S-22 │ PendingFriendAvatar              │ 띠를 치운 뒤: 답 안 한 친구의 아바타 + 빨간 점 │ P01          │
 // │ S-12 │ Row(왼쪽 폰 화면 | 오른쪽 Navigator)│ 반반 화면 (폴드 · 태블릿 · 넓은 창 ≥700dp) │ 적응형      │
 // │ S-8  │ AnimatedSlide · AnimatedPositioned │ 아래로 스크롤하면 탭 바 숨김, 카메라만 오른쪽 아래 │ P08 · P07 │
 // └────────────────────────────────────────────────────────────────────────────────┘
@@ -39,10 +41,12 @@ import '../detail_pane.dart';
 import '../channels.dart';
 import '../level.dart';
 import '../marks.dart';
+import '../notifications/friend_alerts.dart' show friendsPayload;
 import '../notifications/local_notifier.dart';
 import '../notifications/notify_store.dart';
 import '../share/share_intake.dart';
 import '../sync/account.dart';
+import '../sync/friend_notices.dart';
 import '../theme.dart';
 import '../update/app_update.dart' show appBuild;
 import '../update/update_ui.dart';
@@ -64,6 +68,7 @@ import 'j_announcement_screen.dart';
 import 'm_friends_drawer.dart';
 import 'n_notifications_screen.dart';
 import 'r_tag_edge.dart';
+import 's_top_notice.dart';
 import 'u_social.dart' show MyAvatar;
 
 /// 넓은 화면 기준 (Material 3 window size class: expanded ≥ 840dp)
@@ -95,6 +100,7 @@ List<HelpItem> get _topRowHelp => [
   HelpItem(Icons.account_circle_outlined, tr('내 정보 · 친구 · 공유 카드 · 사용법 · 설정')),
   HelpItem.widget(const LevelChip(level: 1, small: true), tr('수집 레벨')),
   HelpItem(Icons.system_update_alt, tr('새 버전 (있을 때만)')),
+  HelpItem.dot(Gp.danger, tr('친구가 보낸 요청 — 아바타를 누르면 답할 수 있어요')),
   HelpItem(Icons.search, tr('검색')),
   HelpItem(Icons.notifications_none, tr('알림 · 친구 요청')),
 ];
@@ -140,6 +146,11 @@ class _AppShellState extends State<AppShell> {
 
   final _scaffold = GlobalKey<ScaffoldState>();
 
+  /// S-21 · S-23 위 줄 소식 띠 (네 탭이 한 벌)
+  final _top = TopNoticeState();
+  late final AppLifecycleListener _leave;
+  Account? _account;
+
   late final NotifyStore _notify = widget.notify ?? NotifyScope.read(context);
   UserStore? _me;
 
@@ -163,6 +174,9 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     Catalog.instance.addListener(_onCatalog);
     LocalNotifier.taps.addListener(_onNotificationTap);
+    _top.load().ignore();
+    // 앱을 나가면 떠 있던 띠는 아바타 + 빨간 점으로 남긴다
+    _leave = AppLifecycleListener(onPause: () => _top.putAway([for (final n in _friendNotices()) n.id]));
     ShareIntake.instance.incoming.addListener(_onShared);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _onNotificationTap(); // 앱이 꺼져 있을 때 알림을 눌러 켰으면
@@ -186,6 +200,22 @@ class _AppShellState extends State<AppShell> {
       _myChannels = [...me.myChannels];
       _channelSync = me.channelSync;
     }
+    final account = AccountScope.read(context);
+    if (!identical(account, _account)) {
+      _account?.removeListener(_onAccount);
+      _account = account..addListener(_onAccount);
+    }
+  }
+
+  List<FriendNotice> _friendNotices() {
+    final a = _account;
+    return a == null || !a.signedIn ? const [] : friendNotices(a.friends.incoming, a.books.books);
+  }
+
+  void _onAccount() {
+    final a = _account!;
+    // 목록을 다 받은 뒤에만 — 덜 받은 목록으로 지우면 치운 띠가 켤 때마다 다시 뜬다
+    if (a.signedIn && a.friends.me != null && a.books.loaded) _top.keepOnly({for (final n in _friendNotices()) n.id});
   }
 
   @override
@@ -194,6 +224,9 @@ class _AppShellState extends State<AppShell> {
     LocalNotifier.taps.removeListener(_onNotificationTap);
     ShareIntake.instance.incoming.removeListener(_onShared);
     _me?.removeListener(_onUserStore);
+    _account?.removeListener(_onAccount);
+    _leave.dispose();
+    _top.dispose();
     _header.dispose();
     super.dispose();
   }
@@ -240,6 +273,12 @@ class _AppShellState extends State<AppShell> {
     final payload = LocalNotifier.taps.value;
     if (payload == null || !mounted) return;
     LocalNotifier.taps.value = null;
+    // 친구 요청 · 같이 쓰기 → 홈 위 줄의 띠에서 바로 답한다
+    if (payload == friendsPayload) {
+      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+      _top.bringBack();
+      return;
+    }
     // ann:<franchise>:<예고 id> → 공식 예고 (예고 단계 알림 · 라이브 예정 · 라이브 시작 전)
     if (payload.split(':') case ['ann', final ch, final id]) {
       try {
@@ -412,6 +451,11 @@ class _AppShellState extends State<AppShell> {
         },
       ),
     );
+    // 새 빌드가 있을 때만 ⬇ (S-23 띠가 떠 있는 동안은 띠가 대신)
+    final updateIcon = ListenableBuilder(
+      listenable: _top,
+      builder: (context, _) => UpdateButton(hideWhen: _top.showUpdate),
+    );
     // 위 줄 (늘 고정 — 채널 바만 S-13 으로 접힌다). ⚙ · ? 는 서랍(설정 · 사용법)으로
     final topRow = Row(
       children: [
@@ -429,17 +473,26 @@ class _AppShellState extends State<AppShell> {
             }
           },
         ),
+        PendingFriendAvatar(state: _top), // S-22 답 안 한 친구 소식 (빨간 점)
         const Spacer(),
-        const UpdateButton(), // 새 빌드가 있을 때만 ⬇
+        updateIcon,
         search,
         bell,
+      ],
+    );
+    // 아바타 줄 + 그 아래 소식 띠 (친구 요청 · 새 버전) — 없으면 아바타 줄만
+    final header = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        topRow,
+        TopNoticeStrips(state: _top),
       ],
     );
     Widget page(int i) => i == 0
         ? HomeScreen(
             // A
             key: ValueKey((0, _pageGen[0])),
-            leading: wide ? null : topRow,
+            leading: wide ? null : header,
             myChannels: _myChannels,
             onMyChannelsChanged: _setChannels,
             channel: _tabChannels[0],
@@ -450,7 +503,7 @@ class _AppShellState extends State<AppShell> {
         ? SearchScreen(
             // B
             key: ValueKey((1, _pageGen[1])),
-            leading: wide ? null : topRow,
+            leading: wide ? null : header,
             myChannels: _myChannels,
             onMyChannelsChanged: _setChannels,
             channel: _tabChannels[1],
@@ -462,7 +515,7 @@ class _AppShellState extends State<AppShell> {
         ? CalendarScreen(
             // H
             key: ValueKey((2, _pageGen[2])),
-            leading: wide ? null : topRow,
+            leading: wide ? null : header,
             myChannels: _myChannels,
             onMyChannelsChanged: _setChannels,
             channel: _tabChannels[2],
@@ -472,7 +525,7 @@ class _AppShellState extends State<AppShell> {
         : CollectionScreen(
             // F
             key: ValueKey((3, _pageGen[3])),
-            leading: wide ? null : topRow,
+            leading: wide ? null : header,
             myChannels: _myChannels,
             onMyChannelsChanged: _setChannels,
             channel: _tabChannels[3],
@@ -556,13 +609,23 @@ class _AppShellState extends State<AppShell> {
                               leading: shortLandscape
                                   ? Padding(
                                       padding: const EdgeInsets.only(top: 4),
-                                      child: Column(mainAxisSize: MainAxisSize.min, children: [avatar, search]),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          avatar,
+                                          PendingFriendAvatar(state: _top),
+                                          updateIcon,
+                                          search,
+                                        ],
+                                      ),
                                     )
                                   : Column(
                                       children: [
                                         const SizedBox(height: 8),
                                         avatar,
+                                        PendingFriendAvatar(state: _top),
                                         const SizedBox(height: 8),
+                                        updateIcon,
                                         search,
                                         bell,
                                         const SizedBox(height: 10),
@@ -592,7 +655,18 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
                     const VerticalDivider(width: 1),
-                    Expanded(child: body),
+                    // 측면 탭일 때는 소식 띠가 화면 맨 위에 (아바타 줄이 옆에 있어서)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+                            child: TopNoticeStrips(state: _top),
+                          ),
+                          Expanded(child: body),
+                        ],
+                      ),
+                    ),
                   ],
                 )
               : twoPane

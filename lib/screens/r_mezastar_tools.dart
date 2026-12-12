@@ -1,14 +1,15 @@
-// 메자스타 도구 공통 — 배틀 추천(r_battle_screen) · 한 판 기록(r_play_log_screen) · 통계(r_play_stats_screen) ·
+// 메자스타 도구 공통 — 배틀 추천(r_battle_screen) · 배틀 기록(r_play_log_screen) · 통계(r_play_stats_screen) ·
 // QR 지갑(r_qr_wallet) 이 같이 쓰는 것: 데이터 불러오기, 태그 → 배틀 수치, 태그 고르기 시트, 잘라 보이는 사진, 입구 줄.
 //
 // ┌──────── 디자인 가이드 대응표: R 메자스타 도구 입구 ───────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명                │ 비즈니스 명칭(한글)                          │ 원칙(P번호) │
-// │ R-13  │ MzToolRow (아이콘 + 이름 4칸)  │ 태그 도감 KR 위 · 손잡이 판: 배틀 추천 · 한 판 기록 · 통계 · QR │ P07 · P06 │
+// │ R-13  │ MzToolRow (아이콘 + 이름 4칸)  │ 태그 도감 KR 위 · 손잡이 판: 배틀 추천 · 배틀 기록 · 통계 · QR │ P07 · P06 │
 // │ R-13a │ pickMzTag (시트: 찾기 · 필터 + 격자) │ 상대 · 노린 포켓몬 · 받은 태그 고르기 — 필터는 태그 도감과 같은 시트(등급 · 타입 · ♡ · 리본) │ P06 · P07 │
 // │ R-13c │ gimmickIcon · HpRing           │ 기믹 = 게임 공식 도구 그림(키스톤 · 다이맥스 밴드 · Z링 · 테라스탈 오브), HP 원 = 남은 HP · 깎인 만큼 │ P01 · P08 │
 // │ R-13b │ CroppedImage                 │ 사진에서 고른 틀만 그리기 (QR)               │ P02         │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -23,7 +24,7 @@ import '../marks.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_screen.dart';
-import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, typeIcon;
+import 'r_mezastar_screen.dart' show TagFilter, showTagFilter;
 import 'r_play_log_screen.dart';
 import 'r_play_stats_screen.dart';
 import 'r_qr_wallet.dart';
@@ -195,7 +196,7 @@ class MzToolRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       (const Key('mz-tool-battle'), Icons.bolt_outlined, '배틀 추천', () => _open(context, const BattleScreen())),
-      (const Key('mz-tool-log'), Icons.edit_note_outlined, '한 판 기록', () => _open(context, const PlayLogScreen())),
+      (const Key('mz-tool-log'), Icons.edit_note_outlined, '배틀 기록', () => _open(context, const PlayLogScreen())),
       (const Key('mz-tool-stats'), Icons.insights_outlined, '통계', () => _open(context, const PlayStatsScreen())),
       (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', () => _open(context, const QrWalletScreen())),
     ];
@@ -363,19 +364,126 @@ class _TagPickerState extends State<_TagPicker> {
   }
 }
 
-/// 태그 그림 + 이름 (고르기 시트 · 상대 칸)
-class MzTagChip extends StatelessWidget {
-  const MzTagChip({
+/// 네모 그림 칸 (상대 · 잡음 · 같이 하는 사람) — 이름 글자 없이 그림만. 비었으면 + (누르면 고르기).
+/// [corner] = 오른쪽 위 단추(✕ · 과녁 · 체크), [lead] = 왼쪽 위(치는 순서), [frame] = 테두리 색
+class TagTile extends StatelessWidget {
+  const TagTile({
     super.key,
     required this.card,
-    this.onTap,
-    this.size = 72,
-    this.caption = '',
-    this.showTypes = false,
+    required this.onTap,
+    this.tapKey,
+    this.corner,
+    this.lead,
+    this.mark,
+    this.frame,
+    this.dim = false,
+    this.tip = '',
   });
+  final TagCard? card;
+  final VoidCallback? onTap;
 
-  /// 이름 아래 타입 아이콘 (태그 도감과 같은 색 아이콘)
-  final bool showTypes;
+  /// 누르는 칸의 키 (테스트)
+  final Key? tapKey;
+  final Widget? corner, lead;
+
+  /// 오른쪽 아래 작은 표시 (누가 표시했나)
+  final Widget? mark;
+  final Color? frame;
+  final bool dim;
+
+  /// 빈 칸의 설명 (길게 누르면)
+  final String tip;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Material(
+              color: Gp.soft,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Gp.radius),
+                side: frame == null ? BorderSide.none : BorderSide(color: frame!, width: 2),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: tapKey,
+                onTap: onTap,
+                child: c == null
+                    ? Icon(Icons.add, color: Gp.muted, semanticLabel: tip.isEmpty ? null : tip)
+                    : Opacity(
+                        opacity: dim ? 0.35 : 1,
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: AppImage(c.image, fit: BoxFit.contain),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          if (lead != null) Positioned(left: 0, top: 0, child: lead!),
+          if (corner != null) Positioned(right: 0, top: 0, child: corner!),
+          if (mark != null) Positioned(right: 2, bottom: 2, child: mark!),
+        ],
+      ),
+    );
+  }
+}
+
+/// [TagTile] 오른쪽 위 작은 ✕ — 칸 비우기
+class TileClear extends StatelessWidget {
+  const TileClear({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tr('비우기'),
+    child: InkWell(
+      customBorder: const CircleBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+        child: Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(color: Gp.bg, shape: BoxShape.circle),
+          child: Icon(Icons.close, size: 13, color: Gp.muted),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 세 칸 한 줄 (폰 = 꽉 차게, 태블릿 = 칸 하나 190 까지)
+class TileRow extends StatelessWidget {
+  const TileRow({super.key, required this.children, this.columns = 3, this.gap = 10});
+  final List<Widget> children;
+  final int columns;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final w = math.min(190.0, (box.maxWidth - gap * (columns - 1)) / columns);
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [for (final c in children) SizedBox(width: w, child: c)],
+        ),
+      );
+    },
+  );
+}
+
+/// 태그 그림 + 이름 (고르기 시트)
+class MzTagChip extends StatelessWidget {
+  const MzTagChip({super.key, required this.card, this.onTap, this.size = 72, this.caption = ''});
+
   final TagCard card;
   final VoidCallback? onTap;
   final double size;
@@ -405,17 +513,6 @@ class MzTagChip extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
         ),
-        if (showTypes && card.types.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final t in card.types)
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 1), child: typeIcon(t, size: 16)),
-              ],
-            ),
-          ),
         if (caption.isNotEmpty)
           Text(
             caption,

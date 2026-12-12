@@ -1,18 +1,19 @@
-// 화면 R-L: 메자스타 한 판 기록 — 게임 순서 그대로 적는다: 만난 상대 → 나온 볼 → 잡은 포켓몬(1~3마리) → 살지 말지 → 교환 찬스.
+// 화면 R-L: 메자스타 배틀 기록 — 게임 순서 그대로 적는다: 만난 상대 → 나온 볼 → 잡은 포켓몬(1~3마리) → 살지 말지 → 교환 찬스.
 // 가게는 공식 설치 장소에서 고르거나(r_shop_sheet) 지금 있는 곳에서 가장 가까운 곳으로. 산 태그는 구매함에 한 장씩 더한다 (끌 수 있음).
+// 그림만 두고 이름 글자는 빼 둔다 (2026-12-12 주인 — 배틀 추천과 같은 칸 TagTile).
 // 기록은 내 기기들끼리 맞춘다 (UserStore mz_plays). 통계는 r_play_stats_screen.
 //
-// ┌──────── 디자인 가이드 대응표: R-L 한 판 기록 ─────────────────────────────────────┐
+// ┌──────── 디자인 가이드 대응표: R-L 배틀 기록 ──────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명                        │ 비즈니스 명칭(한글)                    │ 원칙(P번호) │
-// │ RL-1  │ ListView (날짜 머리 + 판 줄)            │ 지난 판: 날짜마다 판 수 · 쓴 돈, 줄 = 볼 · 가게 · 금액 · 잡은 그림(안 산 것은 흐리게) │ P06 · P01 │
-// │ RL-2  │ FloatingActionButton                   │ 새 판 적기                              │ P07         │
+// │ RL-1  │ ListView (날짜 머리 + 판 줄)            │ 지난 판: 날짜마다 판 수 · 쓴 돈, 줄 = 볼 · 잡은 그림(안 산 것은 흐리게) · 금액 · 가게 │ P06 · P01 │
+// │ RL-2  │ FloatingActionButton · AppBar 막대 아이콘 │ 새 판 적기 · 통계                    │ P07         │
 // │ RL-3  │ PlayEditScreen (Form)                  │ 한 판 적기 · 고치기                      │ P05 · P07 │
-// │ RL-3a │ ListTile 가게 + 위치 버튼                │ 가게 고르기 시트(RL-10~12) · 가장 가까운 가게로 │ P05 · P07 │
-// │ RL-3b │ 상대 칸 3 + 과녁 버튼                    │ 만난 상대 · 노린 포켓몬(셋 중 하나)       │ P06 · P07 │
+// │ RL-3a │ 한 줄: 가게 · 날짜 · 위치 버튼           │ 가게 고르기 시트(RL-10~12) · 가장 가까운 가게로 │ P05 · P07 │
+// │ RL-3b │ TagTile ×3 + 과녁 버튼                  │ 만난 상대 · 노린 포켓몬(셋 중 하나)       │ P06 · P07 │
 // │ RL-3c │ _BallBox ×4 (FormField<MzBall>)         │ 나온 볼 — 공식 그림, 다시 누르면 안 던짐   │ P05 · P07 │
-// │ RL-3d │ 잡은 포켓몬 칸 + 「사기」                 │ 그림을 누르면 잡음 → 그 아래에서 살지 고름  │ P07 · P01 │
+// │ RL-3d │ TagTile + 금액 버튼                     │ 그림을 누르면 잡음 → 아래 금액을 누르면 산 것(초록) │ P07 · P01 │
 // │ RL-3e │ SwitchListTile 교환 찬스 + 그림 두 칸     │ 내준 태그 → 받은 태그 (같은 등급 이상만)   │ P05 · P07 │
-// │ RL-3f │ TextFormField ×2 · FilledButton          │ 시작 · 한 마리 금액(0–100,000) · 저장 · 합계 │ P05 · P01 │
+// │ RL-3f │ TextFormField ×2 · 리본 · FilledButton   │ 시작 · 한 마리 금액(0–100,000) · 구매함에 넣기 · 합계 · 저장 │ P05 · P01 │
 // │ RL-3g │ AppBar 휴지통                           │ 이 판 지우기 → 토스트(되돌리기)          │ P03         │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 import 'dart:math' as math;
@@ -30,6 +31,7 @@ import '../models.dart' show CollectStatus;
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_mezastar_tools.dart';
+import 'r_play_stats_screen.dart';
 import 'r_shop_sheet.dart';
 
 class PlayLogScreen extends StatefulWidget {
@@ -47,7 +49,18 @@ class _PlayLogScreenState extends State<PlayLogScreen> {
     final plays = Marks.of(context).store.mzPlays;
     final days = mzByDay(plays);
     return Scaffold(
-      appBar: AppBar(title: BarTitle(tr('한 판 기록'))),
+      appBar: AppBar(
+        title: BarTitle(tr('배틀 기록')),
+        actions: [
+          IconButton(
+            key: const Key('play-stats'),
+            tooltip: tr('통계'),
+            icon: const Icon(Icons.bar_chart),
+            onPressed: () => openPage(context, const PlayStatsScreen()),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         key: const Key('play-add'),
         tooltip: tr('새 판 적기'),
@@ -64,9 +77,22 @@ class _PlayLogScreenState extends State<PlayLogScreen> {
                   padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 96),
                   children: [
                     for (final (day, t) in days) ...[
-                      SectionHeader(
-                        day.replaceAll('-', '.'),
-                        subtitle: trf('{n}판 · {won}', {'n': '${t.games}', 'won': won(t.spend)}),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(Gp.gutter, 20, Gp.gutter, 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                day.replaceAll('-', '.'),
+                                style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.ink),
+                              ),
+                            ),
+                            Text(
+                              trf('{n}판 · {won}', {'n': '${t.games}', 'won': won(t.spend)}),
+                              style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                            ),
+                          ],
+                        ),
                       ),
                       for (final p in plays)
                         if (p.day == day) _PlayRow(play: p, data: data),
@@ -98,33 +124,81 @@ class _PlayRow extends StatelessWidget {
       for (final c in caps)
         if (c.trade case final t? when t.done) (t.got, true),
     ];
-    return ListTile(
+    return InkWell(
       key: ValueKey('play-row-${play.id}'),
-      leading: SizedBox.square(
-        dimension: 36,
-        child: ball == null
-            ? Icon(Icons.sports_esports_outlined, color: Gp.muted)
-            : AppImage(ball.icon, fit: BoxFit.contain),
-      ),
-      title: Text(play.store.isEmpty ? tr('가게 안 적음') : play.store, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(won(play.spend)),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (id, bought) in got.take(4))
-            if (data?.byTag[mzTagOf(id)] case final card?)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Opacity(
-                  opacity: bought ? 1 : 0.4,
-                  child: SizedBox.square(dimension: 38, child: AppImage(card.image, fit: BoxFit.contain)),
-                ),
-              ),
-        ],
-      ),
       onTap: () => openPage(context, PlayEditScreen(play: play)),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        constraints: const BoxConstraints(minHeight: 64),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: Gp.line, width: 0.5)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Center(
+                child: ball == null
+                    ? Icon(Icons.sports_esports_outlined, size: Gp.iM, color: Gp.faint)
+                    : SizedBox.square(dimension: 26, child: AppImage(ball.icon, fit: BoxFit.contain)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (id, bought) in got)
+                    if (data?.byTag[mzTagOf(id)] case final card?)
+                      SizedBox.square(
+                        dimension: 56,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(Gp.rSmall),
+                          child: ColoredBox(
+                            color: Gp.soft,
+                            child: Opacity(
+                              opacity: bought ? 1 : 0.35,
+                              child: AppImage(card.image, fit: BoxFit.contain),
+                            ),
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 110),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    won(play.spend),
+                    style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
+                  ),
+                  if (play.store.isNotEmpty)
+                    Text(
+                      mzStoreShort(play.store),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
+}
+
+/// 가게 짧은 이름 — 「이마트 천호점」 → 「천호점」 (띄어쓴 마지막 말이 「점」으로 끝날 때만)
+String mzStoreShort(String name) {
+  final last = name.trim().split(RegExp(r'\s+')).last;
+  return last.length > 1 && last.endsWith('점') ? last : name.trim();
 }
 
 // ── RL-3 한 판 적기 · 고치기 ───────────────────────────────────────────────────────
@@ -265,7 +339,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: BarTitle(widget.play == null ? tr('새 판 적기') : tr('판 고치기')),
+      title: BarTitle(tr('배틀 기록')),
       actions: [
         if (widget.play != null)
           IconButton(
@@ -289,51 +363,70 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
         return Form(
           key: _form,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, MediaQuery.paddingOf(context).bottom + 32),
+            padding: EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, MediaQuery.paddingOf(context).bottom + 32),
             children: [
               _storeRow(),
-              ListTile(
-                key: const Key('play-date'),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_outlined),
-                title: Text(trf('{y}년 {m}월 {d}일', {'y': '${_at.year}', 'm': '${_at.month}', 'd': '${_at.day}'})),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _pickDate,
-              ),
-              _step(tr('만난 상대')),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(child: _foeSlot(data, i)),
-                  ],
-                ],
-              ),
+              _step(tr('상대')),
+              TileRow(children: [for (var i = 0; i < 3; i++) _foeSlot(data, i)]),
               for (final (n, d) in _caps.indexed) ..._capture(data, n, d),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: _priceField(const Key('play-start'), _start, tr('시작 금액'))),
-                  const SizedBox(width: 12),
-                  Expanded(child: _priceField(const Key('play-each'), _each, tr('한 마리 금액'))),
+                  Expanded(child: _priceField(const Key('play-start'), _start, tr('시작'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: _priceField(const Key('play-each'), _each, tr('마리'))),
+                  const SizedBox(width: 10),
+                  // 산 태그를 구매함에 한 장씩 더할지 (초록 = 넣음)
+                  Tooltip(
+                    message: tr('산 태그를 구매함에 넣기'),
+                    child: Semantics(
+                      toggled: _toOwned,
+                      child: Material(
+                        color: Gp.bg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(Gp.radius),
+                          side: BorderSide(color: _toOwned ? Gp.own : Gp.line),
+                        ),
+                        child: InkWell(
+                          key: const Key('play-owned'),
+                          borderRadius: BorderRadius.circular(Gp.radius),
+                          onTap: () => setState(() => _toOwned = !_toOwned), // STATE: 구매함에 넣기
+                          child: SizedBox.square(
+                            dimension: 48,
+                            child: Icon(
+                              _toOwned ? Icons.bookmark : Icons.bookmark_border,
+                              color: _toOwned ? Gp.own : Gp.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              if (_caps.any((d) => !_same(d) && _boughtOf(d) > 0))
-                CheckboxListTile(
-                  key: const Key('play-owned'),
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(tr('산 태그를 구매함에 넣기')),
-                  value: _toOwned,
-                  onChanged: (v) => setState(() => _toOwned = v ?? false), // STATE: 구매함에 넣기
-                ),
-              const SizedBox(height: 16),
-              FilledButton(
-                key: const Key('play-save'),
-                onPressed: () => _save(data),
-                child: Text(trf('저장 · {won}', {'won': won(_total)})),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      key: const Key('play-total'),
+                      won(_total),
+                      style: TextStyle(fontSize: Gp.t24, fontWeight: FontWeight.w700, color: Gp.ink),
+                    ),
+                  ),
+                  FilledButton(
+                    key: const Key('play-save'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Gp.accent,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(98, 46),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gp.radius)),
+                    ),
+                    onPressed: () => _save(data),
+                    child: Text(tr('저장')),
+                  ),
+                ],
               ),
             ],
           ),
@@ -342,13 +435,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
     ),
   );
 
-  Widget _step(String label) => Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 8),
-    child: Text(
-      label,
-      style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
-    ),
-  );
+  Widget _step(String label) => SectionHeader(label, padding: const EdgeInsets.only(top: 20, bottom: 10));
 
   Widget _error(String text) => Padding(
     padding: const EdgeInsets.only(top: 4),
@@ -370,29 +457,56 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
     builder: (field) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ListTile(
-          key: const Key('play-store'),
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.storefront_outlined),
-          title: Text(
-            _store.isEmpty ? tr('가게 고르기') : _store,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: _store.isEmpty ? Gp.muted : Gp.ink),
-          ),
-          trailing: IconButton(
-            key: const Key('play-near'),
-            tooltip: tr('가장 가까운 가게로'),
-            icon: _locating ? MiniSpinner() : Icon(Icons.my_location, color: Gp.accent),
-            onPressed: _locating ? null : () => _nearest(field),
-          ),
-          onTap: () async {
-            final recent = mzStores(Marks.read(context).store.mzPlays).take(8).toList();
-            final s = await showShopSheet(context, recent: recent);
-            if (s == null || !mounted) return;
-            setState(() => _store = s); // STATE: 가게
-            field.validate();
-          },
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                key: const Key('play-store'),
+                onTap: () async {
+                  final recent = mzStores(Marks.read(context).store.mzPlays).take(8).toList();
+                  final s = await showShopSheet(context, recent: recent);
+                  if (s == null || !mounted) return;
+                  setState(() => _store = s); // STATE: 가게
+                  field.validate();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  child: Row(
+                    children: [
+                      Icon(Icons.storefront_outlined, color: Gp.ink),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _store.isEmpty ? tr('가게 고르기') : _store,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: Gp.t14, color: _store.isEmpty ? Gp.faint : Gp.ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            InkWell(
+              key: const Key('play-date'),
+              onTap: _pickDate,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
+                child: Text(
+                  _at.year == DateTime.now().year ? '${_at.month}.${_at.day}' : '${_at.year}.${_at.month}.${_at.day}',
+                  semanticsLabel: trf('{y}년 {m}월 {d}일', {'y': '${_at.year}', 'm': '${_at.month}', 'd': '${_at.day}'}),
+                  style: TextStyle(fontSize: Gp.t14, color: Gp.muted),
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('play-near'),
+              tooltip: tr('가장 가까운 가게로'),
+              icon: _locating ? MiniSpinner() : Icon(Icons.my_location, color: Gp.accent),
+              onPressed: _locating ? null : () => _nearest(field),
+            ),
+          ],
         ),
         if (field.errorText != null) _error(field.errorText!),
       ],
@@ -417,38 +531,16 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
 
   Widget _foeSlot(MzData data, int i) {
     final c = _foes[i];
-    if (c == null) {
-      return InkWell(
-        key: ValueKey('play-foe-$i'),
-        borderRadius: BorderRadius.circular(Gp.radius),
-        onTap: () => _pickFoe(data, i),
-        child: Container(
-          height: 96,
-          decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.radius)),
-          child: Icon(Icons.add, color: Gp.muted),
-        ),
-      );
-    }
     final on = _target == i;
-    return Stack(
-      children: [
-        Center(
-          child: MzTagChip(
-            key: ValueKey('play-foe-$i'),
-            card: c,
-            size: 88,
-            showTypes: true,
-            onTap: () => _pickFoe(data, i),
-          ),
-        ),
-        Positioned(
-          right: 0,
-          top: 0,
-          child: Tooltip(
-            message: tr('노린 포켓몬'),
-            child: Material(
-              color: on ? Gp.danger : Gp.bg,
-              shape: CircleBorder(side: BorderSide(color: on ? Gp.danger : Gp.line)),
+    return TagTile(
+      tapKey: ValueKey('play-foe-$i'),
+      card: c,
+      tip: tr('상대'),
+      onTap: () => _pickFoe(data, i),
+      corner: c == null
+          ? null
+          : Tooltip(
+              message: tr('노린 포켓몬'),
               child: InkWell(
                 key: ValueKey('play-target-$i'),
                 customBorder: const CircleBorder(),
@@ -459,14 +551,20 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
                   }
                 }),
                 child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Icon(Icons.gps_fixed, size: Gp.iM, color: on ? Colors.white : Gp.muted),
+                  padding: const EdgeInsets.fromLTRB(10, 4, 4, 10),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: on ? Gp.danger : Gp.bg,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: on ? Gp.danger : Gp.line),
+                    ),
+                    child: Icon(Icons.gps_fixed, size: Gp.iS, color: on ? Colors.white : Gp.muted),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -484,7 +582,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
         if (e.value) e.key,
     ];
     return [
-      _step(_caps.length > 1 ? trf('나온 볼 {n}', {'n': '${n + 1}'}) : tr('나온 볼')),
+      _step(_caps.length > 1 ? '${tr('볼')} ${n + 1}' : tr('볼')),
       FormField<MzBall>(
         key: ValueKey('play-cap-ball-$n'),
         validator: (_) => d.ball == null && caught.isNotEmpty ? tr('나온 볼을 골라 주세요') : null,
@@ -522,26 +620,8 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
         ),
       ),
       if (picks.isNotEmpty && (d.ball != null || caught.isNotEmpty)) ...[
-        _step(tr('잡은 포켓몬을 누르세요')),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var k = 0; k < math.max(3, picks.length); k++) ...[
-              if (k > 0) const SizedBox(width: 8),
-              Expanded(
-                child: k >= picks.length
-                    ? const SizedBox.shrink()
-                    : Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 190), // 태블릿
-                          child: _catchSlot(n, d, picks[k], caught),
-                        ),
-                      ),
-              ),
-            ],
-          ],
-        ),
+        _step(tr('잡음')),
+        TileRow(children: [for (final i in picks) _catchSlot(n, d, i, caught)]),
       ],
       if (caught.isNotEmpty) ..._tradeRow(data, n, d, bought),
     ];
@@ -557,66 +637,62 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
     });
     return Column(
       children: [
-        InkWell(
-          key: ValueKey('play-cap-$n-catch-$i'),
-          borderRadius: BorderRadius.circular(Gp.radius),
+        TagTile(
+          tapKey: ValueKey('play-cap-$n-catch-$i'),
+          card: card,
+          frame: got ? Gp.own : null,
+          dim: !got,
           onTap: i >= 100 ? null : () => change(() => got ? d.caught.remove(i) : d.caught[i] = false),
-          child: Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Gp.radius),
-              border: Border.all(color: got ? Gp.own : Gp.line, width: got ? 2 : 1),
-            ),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Opacity(
-                      opacity: got ? 1 : 0.4,
-                      child: AppImage(card.image, fit: BoxFit.contain),
-                    ),
-                  ),
-                  if (got) Positioned(right: 0, top: 0, child: Icon(Icons.check_circle, color: Gp.own)),
-                ],
-              ),
-            ),
-          ),
+          corner: got
+              ? Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Icon(Icons.check_circle, size: Gp.iL, color: Gp.own),
+                )
+              : null,
         ),
         if (got) ...[
           const SizedBox(height: 6),
           SizedBox(
             width: double.infinity,
-            child: Material(
-              color: paid ? Gp.own : Gp.panel,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(Gp.rSmall),
-                side: BorderSide(color: paid ? Gp.own : Gp.line),
-              ),
-              child: InkWell(
-                key: ValueKey('play-cap-$n-buy-$i'),
-                borderRadius: BorderRadius.circular(Gp.rSmall),
-                onTap: i >= 100 ? null : () => change(() => d.caught[i] = !paid),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        paid ? Icons.check : Icons.payments_outlined,
-                        size: Gp.iS,
-                        color: paid ? Colors.white : Gp.muted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        paid ? tr('샀어요') : tr('사기'),
-                        style: TextStyle(
-                          fontSize: Gp.t12,
-                          fontWeight: FontWeight.w700,
-                          color: paid ? Colors.white : Gp.ink,
+            child: Semantics(
+              label: paid ? tr('샀어요') : tr('사기'),
+              toggled: paid,
+              child: Material(
+                color: paid ? Gp.own : Gp.bg,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Gp.radius),
+                  side: BorderSide(color: paid ? Gp.own : Gp.line),
+                ),
+                child: InkWell(
+                  key: ValueKey('play-cap-$n-buy-$i'),
+                  borderRadius: BorderRadius.circular(Gp.radius),
+                  onTap: i >= 100 ? null : () => change(() => d.caught[i] = !paid),
+                  child: SizedBox(
+                    height: 40,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (paid) ...[
+                          const Icon(Icons.check, size: Gp.iS, color: Colors.white),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            won(
+                              _same(d) && _boughtOf(d) > 0
+                                  ? d.original!.price ~/ _boughtOf(d)
+                                  : mzParsePrice(_each.text),
+                            ),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: Gp.t14,
+                              fontWeight: FontWeight.w700,
+                              color: paid ? Colors.white : Gp.ink,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -639,7 +715,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
         height: 72,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: c == null ? Gp.panel : null,
+          color: Gp.soft,
           borderRadius: BorderRadius.circular(Gp.radius),
           border: Border.all(color: on ? Gp.star : Gp.line, width: on ? 2 : 1),
         ),
@@ -652,8 +728,9 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
         key: ValueKey('play-cap-$n-trade'),
         contentPadding: EdgeInsets.zero,
         secondary: Icon(Icons.swap_horiz, color: d.trade ? Gp.star : Gp.muted),
-        title: Text(tr('교환 찬스가 떴어요')),
+        title: Text(tr('교환 찬스'), style: const TextStyle(fontSize: Gp.t14)),
         value: d.trade,
+        activeTrackColor: Gp.own,
         onChanged: (v) => setState(() {
           d
             ..trade =
@@ -664,6 +741,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
       ),
       if (d.trade && bought.isNotEmpty)
         Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             for (final i in bought)
               Padding(
@@ -680,8 +758,9 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
                   }),
                 ),
               ),
-            Icon(Icons.arrow_forward, color: Gp.muted),
             const SizedBox(width: 6),
+            Icon(Icons.arrow_forward, color: Gp.star),
+            const SizedBox(width: 12),
             pic(
               d.got,
               key: ValueKey('play-cap-$n-got'),
@@ -713,7 +792,20 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
     key: key,
     controller: c,
     keyboardType: TextInputType.number,
-    decoration: InputDecoration(labelText: label, suffixText: tr('원')),
+    textAlign: TextAlign.end,
+    style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700),
+    // 이름은 칸 안 왼쪽에 늘 보이게 (labelText 는 위로 떠서 칸 밖에 걸친다)
+    decoration: InputDecoration(
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 12, right: 6),
+        child: Text(
+          label,
+          style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+        ),
+      ),
+      prefixIconConstraints: const BoxConstraints(),
+      errorMaxLines: 2,
+    ),
     autovalidateMode: AutovalidateMode.onUserInteraction,
     validator: (v) => switch (mzPriceProblem(v ?? '')) {
       MzPriceProblem.empty => tr('금액을 적어 주세요 (무료면 0)'),
@@ -735,7 +827,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
   }
 
   Future<void> _pickFoe(MzData data, int i) async {
-    final c = await pickMzTag(context, data.foePool, title: tr('만난 상대'), sets: data.kr.sets);
+    final c = await pickMzTag(context, data.foePool, title: tr('상대'), sets: data.kr.sets);
     if (c == null || !mounted) return;
     setState(() {
       if (_foes[i]?.tagId != c.tagId) {
@@ -868,21 +960,17 @@ class _BallBox extends StatelessWidget {
     borderRadius: BorderRadius.circular(Gp.radius),
     onTap: onTap,
     child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      height: 64,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
+        color: on ? Gp.bg : Gp.soft,
         borderRadius: BorderRadius.circular(Gp.radius),
-        border: Border.all(color: on ? Gp.accent : Gp.line, width: on ? 2 : 1),
+        border: Border.all(color: on ? Gp.accent : Colors.transparent, width: 2),
       ),
-      child: Column(
-        children: [
-          SizedBox.square(dimension: 36, child: AppImage(ball.icon, fit: BoxFit.contain)),
-          const SizedBox(height: 2),
-          Text(
-            tr(ball.label),
-            maxLines: 1,
-            style: TextStyle(fontSize: Gp.t11, color: Gp.ink),
-          ),
-        ],
+      child: Semantics(
+        label: tr(ball.label),
+        selected: on,
+        child: SizedBox.square(dimension: 32, child: AppImage(ball.icon, fit: BoxFit.contain)),
       ),
     ),
   );

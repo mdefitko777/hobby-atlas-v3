@@ -8,6 +8,7 @@
 //       미리 걸어 둔다 (lib/notifications/live_reminders.dart · preorder_reminders.dart). 안 받은 확인도 지난번 것으로 다시 건다
 //   4) notify_state.json 에 합쳐 쓰고(잠금 · 다시 읽어 합치기), 알림이 켜져 있으면 휴대폰 알림
 //   5) 새 알림 · 새 상품이 있으면 그 작은 사진을 받을 한 번짜리 일을 건다 (image_prefetch.dart — 같은 입구로 들어온다)
+//   6) 앱이 꺼져 있을 때만: 친구 요청 · 같이 쓰는 도감 소식 (lib/notifications/friend_alerts.dart)
 // 백그라운드에서는 notify_config.json(앱 화면이 써 둔 설정 · 내 채널 · 좋아요)만 읽는다. user.json · 카탈로그는 열지 않는다
 // (사진 미리 받기 일만 카탈로그 파일에서 표지 주소를 찾는다 — 피드 상품의 thumb 이 있으면 카탈로그에 없는 새 상품도).
 import 'dart:convert';
@@ -23,6 +24,7 @@ import '../data/gunpula.dart' show gunpulaBase, gunpulaRawBase, gunpulaUserAgent
 import '../l10n/l10n.dart';
 import '../json_util.dart';
 import '../notifications/feed_rules.dart';
+import '../notifications/friend_alerts.dart';
 import '../notifications/live_reminders.dart';
 import '../notifications/preorder_reminders.dart';
 import '../notifications/local_notifier.dart';
@@ -62,6 +64,11 @@ void catalogCheckDispatcher() {
       debugPrint('[notify] 백그라운드 확인: 새 알림 ${r.liveCount} ${r.error}');
     } on Object catch (e) {
       debugPrint('[notify] 백그라운드 확인 실패: $e');
+    }
+    try {
+      await checkFriendsInBackground(); // 친구 요청 · 같이 쓰기 (상품 소식이 실패해도 따로)
+    } on Object catch (e) {
+      debugPrint('[friends] 백그라운드 확인 실패: $e');
     }
     // 실패해도 true — 다시 시도는 다음 주기에 (Pages 가 잠깐 안 될 때 몰아서 다시 받지 않게)
     return true;

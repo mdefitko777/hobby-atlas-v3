@@ -18,6 +18,7 @@ import 'data/user_store.dart';
 import 'detail_pane.dart';
 import 'l10n/l10n.dart';
 import 'marks.dart';
+import 'notifications/friend_alerts.dart';
 import 'notifications/notify_store.dart';
 import 'screens/s_app_shell.dart';
 import 'screens/w_first_run_screen.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   Account.instance = Account(auth: auth, rpc: SupabaseRpc(auth), storage: SupabasePhotoStorage(auth))
     ..start()
     ..sync.attachLifecycle();
+  attachFriendAlerts(Account.instance); // 친구 요청 · 같이 쓰기 → 앱이 꺼져 있으면 휴대폰 알림
   auth.start().ignore();
   // 새 소식 알림: 알림함 읽기 · 휴대폰 알림 준비 · 3시간마다 확인 등록 · 앱을 열 때 · 돌아올 때 확인
   NotifyStore.instance.start(me: UserStore.instance, meLoaded: meLoaded).ignore();
@@ -54,10 +56,8 @@ class HobbyAtlasApp extends StatelessWidget {
     return ValueListenableBuilder<AppLang>(
       valueListenable: L10n.notifier,
       // 밤 모드는 색만 바뀌므로 key 를 주지 않는다 — 보던 탭 · 검색어 · 연 시트가 그대로 남는다
-      builder: (context, lang, _) => ValueListenableBuilder<bool>(
-        valueListenable: GpMode.notifier,
-        builder: (context, _, _) => _app(lang),
-      ),
+      builder: (context, lang, _) =>
+          ValueListenableBuilder<bool>(valueListenable: GpMode.notifier, builder: (context, _, _) => _app(lang)),
     );
   }
 

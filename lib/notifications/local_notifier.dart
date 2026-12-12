@@ -1,6 +1,6 @@
 // 휴대폰 알림 (flutter_local_notifications) — 안드로이드에서만. 웹 미리보기 · 테스트(Windows)에서는 아무것도 하지 않는다.
-// 채널(안드로이드 설정 › 알림에서 따로 끌 수 있는 묶음): 새 상품 · 변경 / 좋아요한 상품 / PB 예약 / 재판매 / 예약 도착 / 라이브
-// 누르면 payload 로 이동: kit:<kit_id> → 상품 상세, ann:<franchise>:<id> → 공식 예고, inbox → 알림 화면 (앱 셸이 [taps] 를 듣는다)
+// 채널(안드로이드 설정 › 알림에서 따로 끌 수 있는 묶음): 새 상품 · 변경 / 좋아요한 상품 / PB 예약 / 재판매 / 예약 도착 / 라이브 / 친구
+// 누르면 payload 로 이동: kit:<kit_id> → 상품 상세, ann:<franchise>:<id> → 공식 예고, friends → 홈 위 줄 띠, inbox → 알림 화면 (앱 셸이 [taps] 를 듣는다)
 // 라이브 시작 전 알림만 미리 걸어 둔다 (zonedSchedule — AndroidManifest 의 ScheduledNotification…Receiver 가 띄우고, 재부팅 뒤 다시 건다)
 import 'dart:io' show Platform;
 
@@ -71,6 +71,12 @@ class LocalNotifier {
       'live_streams',
       tr('라이브'),
       description: tr('내 채널 공식 라이브: 새로 올라온 라이브 · 시작 30분쯤 전'),
+      importance: Importance.high,
+    ),
+    'friends': AndroidNotificationChannel(
+      'friend_requests',
+      tr('친구'),
+      description: tr('친구 요청 · 도감 같이 쓰기 (몇 시간 늦을 수 있어요)'),
       importance: Importance.high,
     ),
   };

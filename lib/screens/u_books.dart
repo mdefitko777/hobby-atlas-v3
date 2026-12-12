@@ -4,17 +4,22 @@
 // ┌──────── 디자인 가이드 대응표: U-B 같이 쓰는 도감 ─────────────────────────────────────┐
 // │ 번호 │ Flutter 위젯명                     │ 비즈니스 명칭(한글)                    │ 원칙(P번호)   │
 // │ UB-1 │ BooksPanel (친구 화면, 요청 줄 아래) │ 같이 쓰는 도감 · 받은 요청 · 보낸 요청 (빨간 점 = 새 소식) │ P01 · P06 │
-// │ UB-2 │ 바텀 시트 카드 (showBookCard)        │ 무엇을 같이 쓰나 · 합치는 법 · 그만두면 — 수락 · 거절 · 취소 · 그만 쓰기 │ P10 · P05 │
+// │ UB-2 │ 바텀 시트 카드 (showBookCard)        │ 나 ─ 도감 ─ 친구 그림(점선 = 기다림 · 초록 = 쓰는 중) · 표시한 사람 · 단추. 규칙 글은 사용법(friendsHelp) │ P01 · P05 │
 // │ UB-3 │ BookInviteRow (친구 프로필 I)        │ 「메자스타 도감 같이 쓰기」 → 같은 카드에서 요청 보내기 │ P07 │
 // │ UB-4 │ 태그 시트 SoftTag (r_mezastar_screen) │ 친구가 표시한 칸 = 「{이름} 표시」         │ P01           │
 // └──────────────────────────────────────────────────────────────────────────────────┘
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../models.dart' show CollectStatus;
 import '../sync/account.dart';
 import '../sync/books_service.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'r_mezastar_tools.dart' show MzData, TagTile, TileRow, loadMzData;
+import 'u_social.dart' show FriendAvatar, MyAvatar;
 
 /// 그 종류 이름 (지금은 메자스타 하나)
 String bookKindLabel(String kind) => tr('메자스타 도감');
@@ -129,6 +134,12 @@ class _BookCard extends StatefulWidget {
 class _BookCardState extends State<_BookCard> {
   bool _busy = false;
 
+  /// 시트 아래 단추 — 줄을 꽉 채우는 네모 (46)
+  static final _btn = ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size.fromHeight(46)),
+    shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gp.radius))),
+  );
+
   Future<void> _do(Future<void> Function(BooksService s) f, String done) async {
     setState(() => _busy = true); // STATE: 버튼 잠김
     final books = AccountScope.read(context).books;
@@ -149,35 +160,35 @@ class _BookCardState extends State<_BookCard> {
     final b = widget.book;
     final name = b?.friend.name ?? widget.inviteName;
     final handle = b?.friend.handle ?? widget.inviteHandle;
-    final points = [
-      (Icons.style_outlined, tr('둘이 같은 메자스타 태그 도감에 구매함 · 좋아요를 표시해요')),
-      (Icons.merge_type, tr('시작할 때 두 사람 표시를 합쳐요 — 둘 다 표시한 칸은 구매함이 남아요')),
-      (Icons.history, tr('한 칸은 마지막으로 바꾼 사람 것이 남고, 친구가 표시한 칸에는 이름이 보여요')),
-      (Icons.logout, tr('언제든 그만둘 수 있어요 — 그만둬도 내 기기의 표시는 그대로예요')),
-    ];
-    final status = b == null ? '' : bookStatusLine(b);
     final actions = <Widget>[
       if (b == null)
         FilledButton(
+          style: _btn,
           key: const ValueKey('book-invite'),
           onPressed: _busy ? null : () => _do((s) => s.invite(handle), trf('{name}님에게 요청을 보냈어요', {'name': name})),
           child: Text(tr('요청 보내기')),
         )
       else if (b.incoming) ...[
         OutlinedButton(
+          style: _btn,
           key: const ValueKey('book-decline'),
           onPressed: _busy ? null : () => _do((s) => s.respond(b, accept: false), tr('요청을 거절했어요')),
           child: Text(tr('거절')),
         ),
         FilledButton(
+          style: _btn.copyWith(
+            backgroundColor: WidgetStatePropertyAll(Gp.own),
+            foregroundColor: const WidgetStatePropertyAll(Colors.white),
+          ),
           key: const ValueKey('book-accept'),
           onPressed: _busy
               ? null
               : () => _do((s) => s.respond(b, accept: true), trf('{name}님과 같이 쓰기 시작했어요', {'name': name})),
-          child: Text(tr('수락')),
+          child: Text(tr('같이 쓰기')),
         ),
       ] else if (b.pending)
         OutlinedButton(
+          style: _btn,
           key: const ValueKey('book-cancel'),
           onPressed: _busy ? null : () => _do((s) => s.end(b), tr('요청을 취소했어요')),
           child: Text(tr('요청 취소')),
@@ -185,81 +196,25 @@ class _BookCardState extends State<_BookCard> {
       else if (b.active)
         OutlinedButton(
           key: const ValueKey('book-end'),
-          style: OutlinedButton.styleFrom(foregroundColor: Gp.danger),
+          style: _btn.copyWith(foregroundColor: WidgetStatePropertyAll(Gp.danger)),
           onPressed: _busy ? null : () => _do((s) => s.end(b), tr('같이 쓰기를 그만뒀어요 · 표시는 그대로예요')),
           child: Text(tr('그만 쓰기')),
         )
       else
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('확인'))),
+        FilledButton(style: _btn, onPressed: () => Navigator.of(context).pop(), child: Text(tr('확인'))),
     ];
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 16),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
+            _Link(book: b, handle: handle, name: name),
+            if (b != null && b.active) _BookTags(book: b),
+            const SizedBox(height: 22),
             Row(
               children: [
-                Icon(Icons.style_outlined, color: Gp.channelColor('pokemon')),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr('메자스타 도감 같이 쓰기'),
-                    style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                CircleThumb(image: '', label: name, size: 36),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        '@$handle',
-                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (status.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                status,
-                key: const ValueKey('book-status'),
-                style: TextStyle(fontSize: Gp.t14, color: b!.notice ? Gp.danger : Gp.ink),
-              ),
-            ],
-            const SizedBox(height: 14),
-            for (final (icon, text) in points)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon, size: Gp.iS, color: Gp.muted),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(text, style: const TextStyle(fontSize: Gp.t14, height: 1.4)),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), a],
+                for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: a)],
               ],
             ),
           ],
@@ -267,4 +222,163 @@ class _BookCardState extends State<_BookCard> {
       ),
     );
   }
+}
+
+/// 나 ─ 도감 ─ 친구: 점선 = 답 기다림, 초록 실선 + ✓ = 같이 쓰는 중, 점선 + ✕ = 거절 · 그만둠
+class _Link extends StatelessWidget {
+  const _Link({required this.book, required this.handle, required this.name});
+  final SharedBook? book;
+  final String handle, name;
+
+  static const _size = 66.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = book;
+    final on = b?.active ?? false;
+    final over = b != null && !b.active && !b.pending;
+    // 아바타 칸(92)이 아바타(66)보다 넓다 — 남는 만큼 선을 아바타 쪽으로 더 그어 붙인다
+    Widget line({required bool left}) => Expanded(
+      child: SizedBox(
+        height: _size,
+        child: CustomPaint(
+          painter: _LinePainter(on ? Gp.own : Gp.faint, dash: !on, from: left ? -13 : 0, over: left ? 0 : 13),
+        ),
+      ),
+    );
+    Widget person(Widget avatar, String label) => SizedBox(
+      width: 92,
+      child: Column(
+        children: [
+          SizedBox.square(dimension: _size, child: avatar),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink),
+          ),
+        ],
+      ),
+    );
+    final color = Gp.channelColor('pokemon');
+    return Semantics(
+      key: const ValueKey('book-status'),
+      label: joinDot([tr('메자스타 도감 같이 쓰기'), if (b != null) bookStatusLine(b)]),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          person(const MyAvatar(size: _size), tr('나')),
+          line(left: true),
+          Padding(
+            padding: const EdgeInsets.only(top: (_size - 60) / 2),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(Gp.rLarge),
+                  ),
+                  child: Icon(Icons.style_outlined, color: color, size: 28),
+                ),
+                if (on || over)
+                  Positioned(
+                    right: -8,
+                    top: -8,
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: on ? Gp.own : Gp.muted,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Gp.bg, width: 2),
+                      ),
+                      child: Icon(on ? Icons.check : Icons.close, size: 13, color: Colors.white),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          line(left: false),
+          person(FriendAvatar(handle: handle, name: name, size: _size), name),
+        ],
+      ),
+    );
+  }
+}
+
+class _LinePainter extends CustomPainter {
+  _LinePainter(this.color, {required this.dash, this.from = 0, this.over = 0});
+
+  /// 칸 밖으로 더 긋는 길이 (왼쪽 시작 · 오른쪽 끝)
+  final double from, over;
+  final Color color;
+  final bool dash;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..strokeCap = dash ? StrokeCap.butt : StrokeCap.round;
+    if (!dash) return canvas.drawLine(Offset(from, y), Offset(size.width + over, y), p);
+    final end = size.width + over;
+    for (var x = from + 2; x < end - 2; x += 9) {
+      canvas.drawLine(Offset(x, y), Offset(min(x + 5, end), y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) => old.color != color || old.dash != dash;
+}
+
+/// 같이 쓰는 중: 최근에 표시한 태그 그림 + 누가 표시했나 (오른쪽 아래 작은 아바타). 테두리 = 구매함 초록 · 좋아요 빨강
+class _BookTags extends StatefulWidget {
+  const _BookTags({required this.book});
+  final SharedBook book;
+
+  @override
+  State<_BookTags> createState() => _BookTagsState();
+}
+
+class _BookTagsState extends State<_BookTags> {
+  late final Future<MzData> _data = loadMzData();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<MzData>(
+    future: _data,
+    builder: (context, snap) {
+      final data = snap.data;
+      if (data == null) return const SizedBox.shrink(); // 오프라인이면 그림만 빠진다
+      final b = widget.book;
+      final items = [
+        for (final e in b.items.entries)
+          if (e.value.status != CollectStatus.none && data.byId[e.key] != null) e,
+      ]..sort((x, y) => y.value.at.compareTo(x.value.at));
+      if (items.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 22),
+        child: TileRow(
+          columns: 4,
+          gap: 8,
+          children: [
+            for (final e in items.take(8))
+              TagTile(
+                key: ValueKey('book-tag-${e.key}'),
+                card: data.byId[e.key],
+                onTap: null,
+                frame: (e.value.status == CollectStatus.owned ? Gp.own : Gp.danger).withValues(alpha: 0.35),
+                mark: e.value.byMe
+                    ? const MyAvatar(size: 22, ringWidth: 1.5)
+                    : FriendAvatar(handle: b.friend.handle, name: b.friend.name, size: 22),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
