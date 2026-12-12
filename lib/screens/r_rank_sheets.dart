@@ -79,7 +79,10 @@ Future<void> showOrderSheet(
                   height: 74,
                   corner: f.id == plus?.tagId
                       ? const RankDot.plus()
+                      : pool.lacks(f)
+                      ? null
                       : Icon(Icons.bookmark, size: 18, color: Gp.own, semanticLabel: tr('구매함')),
+                  missing: pool.lacks(f),
                   onTap: () => openRankTag(sheet, pool, pool.cardOf(f)),
                 ),
               ),
@@ -116,6 +119,20 @@ Future<void> showOrderSheet(
         before: i == 0 ? 1 : hits[i - 1].left.first,
         isPlus: plan.team[h.attacker].id == plus?.tagId,
       ),
+    // 앞 턴에 못 끝냈을 때
+    for (final (p, i) in plan.spareTurns)
+      if (p.turns[i].ours case final h?)
+        _Step(
+          key: ValueKey('rank-spare-${p.turns[i].turn}'),
+          pool: pool,
+          turn: p.turns[i].turn,
+          hit: h,
+          card: pool.cardOf(p.team[h.attacker]),
+          foe: foe,
+          before: [for (final t in p.turns.take(i)) ?t.ours].lastOrNull?.left.first ?? 1,
+          isPlus: p.team[h.attacker].id == plus?.tagId,
+          spare: true,
+        ),
   ];
 });
 
@@ -130,7 +147,11 @@ class _Step extends StatelessWidget {
     required this.foe,
     required this.before,
     required this.isPlus,
+    this.spare = false,
   });
+
+  /// 못 끝냈을 때 치는 턴 — 주황
+  final bool spare;
   final RankPool pool;
   final int turn;
   final MzHit hit;
@@ -153,7 +174,7 @@ class _Step extends StatelessWidget {
               width: 40,
               child: Text(
                 trf('{n}턴', {'n': '$turn'}),
-                style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
+                style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: spare ? spareColor : Gp.ink),
               ),
             ),
             RankPic(
@@ -406,6 +427,11 @@ List<Widget> _strikeRows(
         ),
       ),
     ),
+    if (identical(strike, whole) && strike.luck == 1)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 0),
+        child: Center(child: CritText(strike, scale: scale)),
+      ),
   ];
 }
 

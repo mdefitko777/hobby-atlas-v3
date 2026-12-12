@@ -2,8 +2,9 @@
 //
 // 네 가지를 센다. 한 방의 피해와 판 계획은 배틀 추천과 같은 엔진(mezastar_battle.dart)을 쓴다 — 두 화면의 숫자가 다르지 않게.
 //   · 공격: 태그마다 가장 센 한 방 ([bestBlow]) — 룰렛은 고른 칸, 그 칸이 없는 태그는 그보다 작은 칸 중 가장 큰 것.
-//   · 방어: 그 상대를 가장 아프게 때리는 3장으로 평균 몇 번 쳐야 쓰러지나 ([wallRank]).
-//     전에는 타입 18개 평균이었는데 「단단하다」만 알고 무엇으로 잡을지는 몰랐다 (주인 2026-12-13).
+//   · 방어: 그 상대와 3턴을 가장 잘 싸웠을 때 남는 HP ([wallRank]) — 태그 전부로, 또는 내 태그로.
+//     전에는 센 3장의 평균 피해로 「n번」을 셌는데, 한 판에 한 번뿐인 다이맥스가 두 번 들어가고 서포트 +10 이 빠져
+//     3턴에 이기는 상대도 3.1번이라고 나왔다 (주인 2026-12-13).
 //   · 내 태그로: 상대 하나와 3턴 싸운 계획 ([soloPlans]) — 배틀 추천에서 그 상대를 고른 것과 같은 목록이다 (주인 2026-12-13:
 //     목표를 열면 배틀 추천과 같은 조합이 나와야 한다). 그래서 조건([MzRules])도 배틀 추천에 남긴 것을 쓴다.
 //     「가장 센 것 ×2 + 다음 ×1」 로 세면 Z기술을 두 번 쓰게 된다 (2026-12-13).
@@ -121,34 +122,6 @@ MzFighter plainFoe(List<MzFighter> pool, List<String> types) {
   );
 }
 
-/// 방어 순위 한 줄 — [top] = 가장 아프게 때리는 3장
-class MzWall {
-  const MzWall(this.foe, this.top);
-  final MzFighter foe;
-  final List<MzBlow> top;
-
-  double get average => top.isEmpty ? 0 : top.fold(0.0, (a, b) => a + b.damage) / top.length;
-
-  /// 그 3장으로 평균 몇 번 쳐야 쓰러지나
-  double get times => average <= 0 ? double.infinity : foe.hp / average;
-}
-
-/// 방어 순위 — 여러 번 쳐야 쓰러지는 상대부터. 자기 자신은 때리는 쪽에서 뺀다
-List<MzWall> wallRank(List<MzFighter> foes, List<MzFighter> attackers, {double scale = 1}) => [
-  for (final d in foes)
-    MzWall(
-      d,
-      blowRank(
-        [
-          for (final a in attackers)
-            if (a.id != d.id) a,
-        ],
-        d,
-        scale: scale,
-      ).take(3).toList(),
-    ),
-]..sort((a, b) => b.times.compareTo(a.times));
-
 /// 배틀 추천 화면에 남긴 조건 — 누가 먼저 치나 · 같은 포켓몬 · 가진 장 수 · 맞춘 배율
 class MzRules {
   const MzRules({this.first = MzFirst.speed, this.limit = const MzLimit(strict: true), this.scale = 1});
@@ -233,8 +206,8 @@ class MzGoalPlan {
 int _star(MzFighter f) => f.grade == 0 ? 9 : f.grade;
 
 /// 상대마다 지금 계획과, [others](없는 태그) 중 하나를 더하면 나아지는 것.
-/// 순서: 이기는 것 → 지금 내 태그로 잡을 수 있는 것(✓) → 낮은 등급 · HP 가 적게 남는 것.
-/// ✓ 를 먼저 두는 까닭: 잡을 수 없는 ★6 을 권해 봐야 쓸 수 없다 (주인 2026-12-13). 이미 이기는 상대에는 더 권하지 않는다
+/// 순서: 이기는 것 → 지금 내 태그로 잡을 수 있는 것(깃발) → 낮은 등급 · HP 가 적게 남는 것.
+/// 그것을 먼저 두는 까닭: 잡을 수 없는 ★6 을 권해 봐야 쓸 수 없다 (주인 2026-12-13). 이미 이기는 상대에는 더 권하지 않는다
 List<MzGoalPlan> goalPlans(
   List<MzFighter> foes,
   List<MzFighter> own,
@@ -253,7 +226,7 @@ List<MzGoalPlan> goalPlans(
         final more = [
           for (final c in others)
             if (c.id != d.id)
-              if (_plus(best, d, c, rules) case final p? when p.winTurn > 0 || p.topHp < left - 0.5)
+              if (_plus(best, d, c, rules) case final p? when p.winTurn > 0 || p.topHp < left)
                 MzExtra(c, p, ready: canBeat(c)),
         ];
         more.sort((a, b) {
@@ -266,6 +239,40 @@ List<MzGoalPlan> goalPlans(
       }(),
   ];
 }
+
+/// 방어 순위 — [own] 으로 가장 잘 싸워도 HP 가 많이 남는 상대부터. 이기는 상대는 늦게 이기는 쪽 · HP 에 견준 총피해가 작은 쪽이 위.
+/// [self] = 상대와 같은 태그도 낸다 (내 태그로 볼 때 — 정말 가지고 있으니)
+List<MzGoalPlan> wallRank(
+  List<MzFighter> foes,
+  List<MzFighter> own, {
+  MzRules rules = const MzRules(),
+  bool self = false,
+}) =>
+    [
+      for (final d in foes)
+        MzGoalPlan(
+          d,
+          // 6장이면 된다 — 실제 태그 213장에서 20장을 다 해 본 것과 1위가 같았다
+          bestPlans(
+            self
+                ? own
+                : [
+                    for (final a in own)
+                      if (a.id != d.id) a,
+                  ],
+            rules.against(d),
+            candidates: 6,
+            limit: 1,
+            same: rules.limit,
+          ).firstOrNull,
+          const [],
+        ),
+    ]..sort((a, b) {
+      final n = b.left.compareTo(a.left);
+      if (n != 0) return n;
+      final w = (b.now?.winTurn ?? 0).compareTo(a.now?.winTurn ?? 0);
+      return w != 0 ? w : ((a.now?.total ?? 0) / a.foe.hp).compareTo((b.now?.total ?? 0) / b.foe.hp);
+    });
 
 /// 뽑기 추천 한 줄 — [beats] = 이 태그가 있으면 새로 이기는 상대
 class MzPull {

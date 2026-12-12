@@ -24,6 +24,7 @@ import '../widgets.dart';
 import 'r_battle_why.dart';
 import 'r_mezastar_screen.dart' show typeColor, typeIcon;
 import 'r_mezastar_tools.dart';
+import 'r_tag_facts.dart' show spareColor;
 
 /// 한 턴을 화면에 그릴 값 — 칸마다 턴 시작 HP → 우리가 친 뒤 → 같이 하는 사람이 친 뒤
 class ArenaTurn {
@@ -38,7 +39,11 @@ class ArenaTurn {
     required this.mateAfter,
     required this.resting,
     required this.mateResting,
+    this.spare = false,
   });
+
+  /// 못 끝냈을 때의 턴
+  final bool spare;
   final MzTurn turn;
   final List<double> foeBefore, foeMid, foeAfter, teamBefore, teamAfter, mateBefore, mateAfter;
 
@@ -95,7 +100,8 @@ HitView? arenaHit(
   }
 }
 
-List<ArenaTurn> arenaTurns(MzPlan plan, int foes, {int mates = 0}) {
+/// [spare] = 못 끝냈을 때 치는 턴도 뒤에 붙인다 ([MzPlan.spareTurns])
+List<ArenaTurn> arenaTurns(MzPlan plan, int foes, {int mates = 0, bool spare = false, bool isSpare = false}) {
   var foe = List<double>.filled(foes, 1), team = List<double>.filled(plan.team.length, 1);
   var mate = List<double>.filled(mates, 1);
   int? last, lastMate;
@@ -115,6 +121,7 @@ List<ArenaTurn> arenaTurns(MzPlan plan, int foes, {int mates = 0}) {
         mateAfter: mateNow,
         resting: last == t.ours?.attacker ? null : last,
         mateResting: lastMate == t.mate?.attacker ? null : lastMate,
+        spare: isSpare,
       ),
     );
     foe = after;
@@ -122,6 +129,11 @@ List<ArenaTurn> arenaTurns(MzPlan plan, int foes, {int mates = 0}) {
     mate = mateNow;
     last = t.ours?.attacker;
     lastMate = t.mate?.attacker;
+  }
+  if (spare) {
+    for (final (b, i) in plan.spareTurns) {
+      out.add(arenaTurns(b, foes, mates: mates, isSpare: true)[i]);
+    }
   }
   return out;
 }
@@ -149,13 +161,18 @@ class TurnTabs extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
     child: Row(
       children: [
-        for (final (i, t) in plan.turns.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: _tab(i, t))],
+        for (final (i, (t, spare)) in [
+          for (final t in plan.turns) (t, false),
+          for (final (b, k) in plan.spareTurns) (b.turns[k], true),
+        ].indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: _tab(i, t, spare))],
       ],
     ),
   );
 
-  Widget _tab(int i, MzTurn t) {
+  /// [spare] = 앞 턴에 못 끝냈을 때 치는 턴 — 주황
+  Widget _tab(int i, MzTurn t, bool spare) {
     final on = i == turn;
+    final color = spare ? spareColor : Gp.accent;
     final who = [
       if (t.ours case final h?) teamCards[h.attacker],
       if (t.mate case final h?) ?mateCards.elementAtOrNull(h.attacker),
@@ -169,7 +186,7 @@ class TurnTabs extends StatelessWidget {
         onTap: () => onPick(i),
         child: Container(
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: on ? Gp.accent : Gp.line, width: 2)),
+            border: Border(bottom: BorderSide(color: on ? color : Gp.line, width: 2)),
           ),
           child: Column(
             children: [
@@ -189,7 +206,7 @@ class TurnTabs extends StatelessWidget {
                 style: TextStyle(
                   fontSize: Gp.t14,
                   fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-                  color: on ? Gp.accent : Gp.muted,
+                  color: on || spare ? color : Gp.muted,
                 ),
               ),
               const SizedBox(height: 6),
@@ -269,7 +286,7 @@ class _ArenaPagerState extends State<ArenaPager> {
 
   @override
   Widget build(BuildContext context) {
-    final turns = arenaTurns(widget.plan, widget.foeCards.length, mates: widget.mateCards.length);
+    final turns = arenaTurns(widget.plan, widget.foeCards.length, mates: widget.mateCards.length, spare: true);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
       child: LayoutBuilder(
@@ -413,6 +430,7 @@ class _Arena extends StatelessWidget {
                     if (ours != null)
                       _HitBadge(
                         type: ours.move.type,
+                        missed: ours.missed,
                         lost: ours.raw(i),
                         hp: ours.maxHp[i],
                         onTap: () => widget.why(context, data, ArenaSide.ours),
@@ -443,6 +461,7 @@ class _Arena extends StatelessWidget {
                     if (theirs != null)
                       _HitBadge(
                         type: theirs.move.type,
+                        missed: theirs.missed,
                         lost: theirs.raw(i),
                         hp: theirs.maxHp[i],
                         onTap: () => widget.why(context, data, ArenaSide.theirs),
@@ -503,7 +522,7 @@ class _ArenaCard extends StatelessWidget {
     final size = _Dims.pic(card, unit, at: at);
     final shown = [
       for (final h in hits)
-        if (h.lost > 0.005) h,
+        if (h.lost > 0.005 || h.missed) h,
     ];
     final pic = SizedBox(
       width: width,
@@ -805,6 +824,7 @@ class _DuoArena extends StatelessWidget {
                               : _HitBadge(
                                   key: ValueKey('battle-turn-${t.turn}-${i == 0 ? 'ours' : 'mate'}-badge'),
                                   type: h.move.type,
+                                  missed: h.missed,
                                   lost: h.raw(0),
                                   hp: h.maxHp[0],
                                   onTap: () => widget.why(context, data, i == 0 ? ArenaSide.ours : ArenaSide.mate),
@@ -968,7 +988,15 @@ class _DuoArena extends StatelessWidget {
 
 /// 맞은 표시 — 친 기술의 타입 그림 + 깎인 HP · % (바탕 = 그 타입 색)
 class _HitBadge extends StatelessWidget {
-  const _HitBadge({super.key, required this.type, required this.lost, required this.hp, this.onTap});
+  const _HitBadge({
+    super.key,
+    required this.type,
+    required this.lost,
+    required this.hp,
+    this.missed = false,
+    this.onTap,
+  });
+  final bool missed;
   final String type;
 
   /// 준 피해(남은 HP 로 자르지 않음) · 가득 찬 HP → 크게 = 피해, 작게 = %
@@ -991,7 +1019,14 @@ class _HitBadge extends StatelessWidget {
         children: [
           ClipRRect(borderRadius: BorderRadius.circular(Gp.rSmall), child: typeIcon(type, size: 32)),
           const SizedBox(width: 6),
-          DamageText(hp: lost, share: hp <= 0 ? 0 : lost / hp, color: Colors.white),
+          if (missed)
+            Text(
+              tr('빗나감'),
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Colors.white),
+            )
+          else
+            DamageText(hp: lost, share: hp <= 0 ? 0 : lost / hp, color: Colors.white),
         ],
       ),
     ),
@@ -1237,6 +1272,63 @@ class RouletteBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 이 턴 우리 공격이 빗나갔나 · 급소에 맞았나 — 룰렛 아래 두 칸. 켜면 남은 턴을 다시 짠다
+class LuckBar extends StatelessWidget {
+  const LuckBar({super.key, required this.turn, required this.missed, required this.crit, required this.onPick});
+
+  /// 턴 (1부터)
+  final int turn;
+  final bool missed, crit;
+
+  /// 0 = 빗나감 · [mzCrit] = 급소 (켠 칸을 다시 누르면 꺼진다)
+  final ValueChanged<double> onPick;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 0),
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: Gp.soft, borderRadius: BorderRadius.circular(Gp.radius)),
+      child: Row(
+        children: [
+          Expanded(child: _cell('miss', tr('빗나감'), missed, 0)),
+          Expanded(child: _cell('crit', '${tr('급소')} ×${mzCrit.round()}', crit, mzCrit)),
+        ],
+      ),
+    ),
+  );
+
+  Widget _cell(String key, String label, bool on, double value) => Semantics(
+    button: true,
+    selected: on,
+    child: GestureDetector(
+      key: ValueKey('battle-$key-$turn'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onPick(value),
+      child: Container(
+        alignment: Alignment.center,
+        decoration: on
+            ? BoxDecoration(
+                color: Gp.bg,
+                borderRadius: BorderRadius.circular(Gp.radius - 2),
+                border: Border.all(color: Gp.accent, width: 2),
+              )
+            : null,
+        child: Text(
+          label,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: Gp.t14,
+            fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+            color: on ? Gp.accent : Gp.ink,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// 룰렛 칸 하나 (순위 줄 · 고르는 줄) — 10 까지 작은 칸, 70 은 별 모양

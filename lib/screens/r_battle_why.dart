@@ -101,7 +101,7 @@ class DamageText extends StatelessWidget {
     crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
     children: [
       Text(
-        '-${hp.round()}',
+        hp.round() == 0 ? '0' : '-${hp.round()}',
         maxLines: 1,
         textScaler: TextScaler.noScaling,
         style: TextStyle(
@@ -361,6 +361,7 @@ class _HitWhy extends StatelessWidget {
                     style: muted,
                   ),
                 ],
+                if (s.luck == 1) ...[const SizedBox(height: 2), CritText(s, scale: hit.scale)],
               ],
             ),
           ),
@@ -412,7 +413,7 @@ class TurnCalc extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '-${(t.strike.damage * h.view.scale).round()}',
+                    '${t.strike.missed ? '' : '-'}${(t.strike.damage * h.view.scale).round()}',
                     style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.ink),
                   ),
                 ],

@@ -10,7 +10,7 @@
 // │ RK-2  │ _SetLogos         │ 탄 고르기: 공식 로고, 여러 개 (끈 탄은 흐리게)              │ P01 · P04 │
 // │ RK-3  │ _AttackOptions    │ 상대(포켓몬 · 타입 · 상성 없음) · 룰렛(최소–최대) · 기믹 켜고 끄기  │ P04 · P01 │
 // │ RK-4  │ _Podium · _BlowRow │ 공격 순위: 1–3위 크게, 그 아래 끝까지. 내려 읽으면 고른 것이 한 줄로 │ P06 · P10 │
-// │ RK-5  │ _WallRow          │ 방어 순위: 상대 ← 가장 잘 통하는 3장 · n번 / 리본 = 내 태그 3턴 · 남은 HP │ P06 · P10 │
+// │ RK-5  │ _WallRow          │ 방어 순위: 3턴을 가장 잘 싸워도 많이 남는 상대부터 — 치는 순서 · 총피해 · 남은 HP / 리본 = 내 태그로 │ P06 · P10 │
 // │ RK-6  │ _PullRow · _GoalRow │ +n = 새로 이기는 상대 수 · 그 상대들 / 목표마다 지금 남는 HP ＋ 한 장 → │ P06 · P10 │
 // └────────────────────────────────────────────────────────────────────────────┘
 import 'dart:math' as math;
@@ -27,7 +27,7 @@ import '../models.dart' show CollectStatus;
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_arena.dart' show RouletteCoin;
-import 'r_battle_parts.dart' show showWhySheet;
+import 'r_battle_parts.dart' show WinTag, showWhySheet;
 import 'r_battle_why.dart' show moveLabel;
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, typeIcon;
 import 'r_mezastar_tools.dart';
@@ -248,12 +248,12 @@ class _RankScreenState extends State<RankScreen> {
 
   List<String> _help() => switch (_tab) {
     RankTab.attack => [tr('고른 룰렛 칸이 없는 태그는 그보다 작은 칸으로 계산해요'), tr('포켓몬을 안 고르면 ★5 · ★6 보통 방어로 계산해요'), tr('비공식 추정이에요')],
-    RankTab.defense => [tr('n번 = 가장 아프게 때리는 3장으로 평균 몇 번 쳐야 쓰러지는지'), tr('리본을 켜면 내 태그로 3턴 싸운 결과예요'), tr('비공식 추정이에요')],
-    RankTab.pull => [tr('+n = 이 태그가 있으면 새로 이기는 ★5 · ★6 상대 수'), tr('✓ = 지금 내 태그로 이길 수 있는 태그'), tr('비공식 추정이에요')],
+    RankTab.defense => [tr('위에 있는 상대는 3턴을 가장 잘 싸워도 HP 가 많이 남아요'), tr('리본을 켜면 내 태그로 3턴 싸운 결과예요'), tr('비공식 추정이에요')],
+    RankTab.pull => [tr('+n = 이 태그가 있으면 새로 이기는 ★5 · ★6 상대 수'), tr('초록 깃발 = 지금 내 태그로 이길 수 있는 태그'), tr('비공식 추정이에요')],
     RankTab.goal => [
       tr('좋아요를 누른 태그가 여기에 모여요'),
       tr('♥ n = 지금 내 태그로 싸우면 남는 HP'),
-      tr('＋ = 있으면 좋은 태그 — 지금 잡을 수 있는 것(✓)이 먼저예요'),
+      tr('＋ = 있으면 좋은 태그 — 지금 잡을 수 있는 것(초록 깃발)이 먼저예요'),
       tr('이겨도 볼에 따라 못 잡을 수 있어요'),
       tr('비공식 추정이에요'),
     ],
@@ -480,7 +480,7 @@ class _RankScreenState extends State<RankScreen> {
     final mine = _mineDefense;
     Widget detail(String id) =>
         FoeDetail(key: ValueKey('rank-foe-$id-$mine'), pool: pool, card: d.byTag[id]!, mine: mine);
-    Widget view(List<_WallLine>? lines) {
+    Widget view(List<MzGoalPlan>? lines) {
       final rows = [
         if (lines != null)
           for (final (i, l) in lines.indexed)
@@ -513,52 +513,11 @@ class _RankScreenState extends State<RankScreen> {
       );
     }
 
-    if (!mine) {
-      return RankCalc<List<MzWall>>(
-        key: const ValueKey('rank-walls'),
-        sig: pool.sig,
-        run: pool.walls,
-        builder: (context, v) => view(
-          v == null
-              ? null
-              : [
-                  for (final w in v)
-                    (
-                      foe: w.foe,
-                      hits: [for (final b in w.top) (by: b.by, strike: b.strike, scale: b.scale, bonus: 0)],
-                      times: w.times,
-                      left: 0,
-                    ),
-                ],
-        ),
-      );
-    }
     return RankCalc<List<MzGoalPlan>>(
-      key: const ValueKey('rank-own-walls'),
+      key: ValueKey('rank-walls-$mine'),
       sig: pool.sig,
-      run: () async => (await pool.goals(pool.fighters, extra: false))
-        ..sort((a, b) {
-          final n = b.left.compareTo(a.left);
-          return n != 0 ? n : (b.now?.winTurn ?? 0).compareTo(a.now?.winTurn ?? 0);
-        }),
-      builder: (context, v) => view(
-        v == null
-            ? null
-            : [
-                for (final g in v)
-                  (
-                    foe: g.foe,
-                    hits: [
-                      for (final t in g.now?.turns ?? const <MzTurn>[])
-                        if (t.ours case final h?)
-                          if (h.strikes.first case final s?)
-                            (by: g.now!.team[h.attacker], strike: s, scale: h.scale, bonus: h.bonus),
-                    ],
-                    times: null,
-                    left: g.left,
-                  ),
-              ],
-      ),
+      run: () => pool.walls(mine: mine),
+      builder: (context, v) => view(v),
     );
   }
 
@@ -628,10 +587,6 @@ class _RankScreenState extends State<RankScreen> {
     );
   }
 }
-
-/// 방어 순위 한 줄 — [times] = n번 (모든 태그), null 이면 [left] = 내 태그로 남는 HP
-typedef _WallLine = ({MzFighter foe, List<_WallHit> hits, double? times, double left});
-typedef _WallHit = ({MzFighter by, MzStrike strike, double scale, int bonus});
 
 // ── RK-2 탄 로고 ──────────────────────────────────────────────────────────────────
 
@@ -1112,7 +1067,7 @@ class _WallRow extends StatelessWidget {
   const _WallRow({required this.pool, required this.rank, required this.line, required this.onTap});
   final RankPool pool;
   final int rank;
-  final _WallLine line;
+  final MzGoalPlan line;
   final VoidCallback onTap;
 
   @override
@@ -1136,15 +1091,17 @@ class _WallRow extends StatelessWidget {
                         ...rankTypes(c),
                         Expanded(child: rankName(c)),
                         const SizedBox(width: 6),
-                        if (line.times case final t?) RankTimes(t) else RankLeft(line.left),
+                        if (line.now case final p?) WinTag(p),
                       ],
                     ),
-                    if (line.times != null)
+                    if (line.now case final p?) ...[
+                      const SizedBox(height: 3),
                       Align(
-                        alignment: Alignment.centerRight,
-                        child: Text('HP ${line.foe.hp} ÷ ${_average.toStringAsFixed(1)}', style: rankSmall),
+                        alignment: Alignment.centerLeft,
+                        child: TotalHit(p, size: Gp.t16),
                       ),
-                    for (final h in line.hits.take(3)) _hit(h),
+                      for (final t in p.turns) ?_hit(p, t),
+                    ],
                   ],
                 ),
               ),
@@ -1155,26 +1112,28 @@ class _WallRow extends StatelessWidget {
     );
   }
 
-  /// 때리는 태그들의 평균 피해
-  double get _average =>
-      line.hits.isEmpty ? 0 : line.hits.fold(0.0, (a, h) => a + h.strike.damage * h.scale) / line.hits.length;
-
-  Widget _hit(_WallHit h) => Padding(
-    padding: const EdgeInsets.only(top: 5),
-    child: Row(
-      children: [
-        RankPic(pool.cardOf(h.by), width: 46, height: 34),
-        const SizedBox(width: 6),
-        typeIcon(h.strike.move.type, size: 16),
-        const SizedBox(width: 6),
-        Expanded(
-          child: CalcText(h.strike, scale: h.scale, bonus: h.bonus, size: Gp.t11),
-        ),
-        const SizedBox(width: 4),
-        RankHit(h.strike.damage * h.scale, size: Gp.t14),
-      ],
-    ),
-  );
+  /// 한 턴 — 치는 태그 · 기술 · 계산식 · 피해
+  Widget? _hit(MzPlan p, MzTurn t) {
+    final h = t.ours, s = h?.strikes.first;
+    if (h == null || s == null) return null;
+    final by = p.team[h.attacker];
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Row(
+        children: [
+          RankPic(pool.cardOf(by), width: 46, height: 34, missing: pool.lacks(by)),
+          const SizedBox(width: 6),
+          typeIcon(h.move.type, size: 16),
+          const SizedBox(width: 6),
+          Expanded(
+            child: CalcText(s, scale: h.scale, bonus: h.bonus, size: Gp.t11),
+          ),
+          const SizedBox(width: 4),
+          RankHit(h.raw(0), size: Gp.t14),
+        ],
+      ),
+    );
+  }
 }
 
 // ── RK-6 뽑기 추천 · 목표 ────────────────────────────────────────────────────────────
@@ -1196,7 +1155,13 @@ class _PullRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 10),
           child: Row(
             children: [
-              RankPic(c, width: 100, height: 84, corner: pull.ready ? const RankDot.ready() : null),
+              RankPic(
+                c,
+                width: 100,
+                height: 84,
+                corner: pull.ready ? const RankDot.ready() : null,
+                missing: pool.lacks(pull.tag),
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -1285,6 +1250,7 @@ class _GoalRow extends StatelessWidget {
                             width: 54,
                             height: 38,
                             corner: best.ready ? const RankDot.ready() : null,
+                            missing: pool.lacks(best.tag),
                           ),
                           const SizedBox(width: 8),
                           Icon(Icons.arrow_forward, size: 16, color: Gp.muted),

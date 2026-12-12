@@ -14,6 +14,9 @@
 //   · 서포트: 공격마다 성공 1/3 → (쓰러뜨릴 때마다) 2/4 · 3/5, 실패 = 공격 +10. 성공 피해는 몰라 계획엔 +10 만.
 //   · 상대는 정해 준 순서대로 한 마리씩 친다 (기절한 상대는 건너뛴다). 누가 먼저 치는지는 고를 수 있다.
 //   · 한 판 3턴.
+//   · 빗나가면 피해 0, 급소에 맞으면 ×2 ([mzCrit]). 둘 다 운이라 계획에는 넣지 않고, 판 중에 일어난 턴에만 적는다.
+//     끝낼 공격이 빗나갔을 때 남은 턴에 누가 치나 = [MzPlan.spare] (주인 2026-12-13).
+//   · HP 와 피해는 정수로 센다 — 화면에 보이는 피해를 빼면 화면에 보이는 남은 HP 가 되게 (주인 2026-12-13).
 //   · 기믹은 한 판에 종류마다 한 번: 메가 = 그 뒤로 능력치 +15, 다이맥스 = 다음 두 번 공격 +20 · 룰렛 최대 70 · 다이 기술,
 //     Z기술 = 그 한 번 공격 +60 (Z파워, 최대 +70) 대신 공격 룰렛 · 서포트 없음.
 //     주인이 준 표의 「다이맥스 공격 약 +100」 은 능력치 +20 쯤에 룰렛 70 을 더한 최대값이고(eda333.com 2022-02-23 · 134 → 230),
@@ -196,6 +199,10 @@ const mzFoeScale = 1.0;
 /// 한 판 턴 수
 const mzTurns = 3;
 
+/// 급소에 맞으면 피해 배율 — 공식 값은 없다. 한국 플레이어가 화면으로 잰 두 건이 1.80 · 1.95 · 2.07 배로 나왔고
+/// 잰 사람도 2.0 에 가깝다고 본다 (shootdoy.github.io 「급소 배율 추정」, 2026-12-13 확인)
+const mzCrit = 2.0;
+
 /// 다이맥스: 능력치마다 +20 쯤 (레벨 10, eda333.com 이 본 값 21–23) — 룰렛은 따로 [mzDynaWheel]
 const mzDynaStat = 20;
 
@@ -230,6 +237,7 @@ class MzStrike {
     required this.damage,
     this.extra = 0,
     this.second,
+    this.luck = 1,
   });
   final MzMove move;
 
@@ -251,6 +259,28 @@ class MzStrike {
 
   /// 짝을 뺀 이 기술만의 피해
   double get own => damage - (second?.damage ?? 0);
+
+  /// 운: 1 = 그냥 맞음 · 0 = 빗나감 · [mzCrit] = 급소 ([damage] 에 들어 있다)
+  final double luck;
+  bool get missed => luck == 0;
+  bool get crit => luck > 1;
+
+  /// 같은 공격이 [times] 배로 들어갔을 때
+  MzStrike lucky(double times) => times == luck || luck == 0
+      ? this
+      : MzStrike(
+          move: move,
+          off: off,
+          roulette: roulette,
+          defStat: defStat,
+          type: type,
+          stab: stab,
+          ar: ar,
+          damage: damage / luck * times,
+          extra: extra,
+          second: second?.lucky(times),
+          luck: times,
+        );
 
   /// [off] 에 든 기믹 몫 (메가 +15 · 다이맥스 +20 · Z파워 +60)
   final int extra;
@@ -434,7 +464,10 @@ class MzHit {
   MzMove? get second => strikes.nonNulls.firstOrNull?.second?.move;
 
   /// 맞은 쪽 [i] 에게 준 피해 — 남은 HP 로 자르지 않은 값 ([damage] 는 자른 값, 안 맞았으면 0)
-  double raw(int i) => i < strikes.length ? (strikes[i]?.damage ?? 0) * scale : 0;
+  double raw(int i) => i < strikes.length ? ((strikes[i]?.damage ?? 0) * scale).roundToDouble() : 0;
+
+  /// 빗나간 공격
+  bool get missed => strikes.nonNulls.any((s) => s.missed);
 }
 
 /// 한 턴
@@ -466,6 +499,7 @@ class MzPlan {
     this.sure = false,
     this.topHp = 0,
     this.aim = const [],
+    this.spare,
   });
   final List<MzFighter> team;
   final List<MzTurn> turns;
@@ -493,6 +527,20 @@ class MzPlan {
 
   /// 총피해에 세는 상대 칸 (★ 높은 쪽만 노리면 그 하나)
   final List<int> aim;
+
+  /// 끝낼 공격이 빗나갔을 때의 계획 — [winTurn] 까지는 이 계획과 같고 남은 턴만 새로 고른 것. 남는 턴이 없으면 null
+  final MzPlan? spare;
+
+  /// 못 끝냈을 때 치는 턴들: (그 턴이 든 계획, 그 안의 칸 번호) — 1턴에 이기는 계획이면 2 · 3턴 둘
+  List<(MzPlan, int)> get spareTurns {
+    final out = <(MzPlan, int)>[];
+    for (MzPlan? a = this, b = spare; a != null && b != null; a = b, b = b.spare) {
+      for (var i = a.turns.length; i < b.turns.length; i++) {
+        out.add((b, i));
+      }
+    }
+    return out;
+  }
 
   /// 우리 쪽 공격마다 준 피해의 합 (턴, 피해) — 남은 HP 로 자르지 않는다.
   /// 상대마다 반올림한 뒤 더한다 — 화면에 보이는 숫자끼리 더한 값과 같게 (120 + 120 = 241 로 보이지 않게)
@@ -522,9 +570,10 @@ class MzPlan {
   double get dealt => foeLeft.isEmpty ? 0 : foeLeft.fold(0.0, (a, l) => a + (1 - l)) / foeLeft.length;
 
   MzPlan withScore(double v) => _copy(score: v);
-  MzPlan withRange(double lo, double hi, {required bool sure}) => _copy(low: lo, high: hi, sure: sure);
+  MzPlan withRange(double lo, double hi, {required bool sure, MzPlan? spare}) =>
+      _copy(low: lo, high: hi, sure: sure, spare: spare);
 
-  MzPlan _copy({double? score, double? low, double? high, bool? sure}) => MzPlan(
+  MzPlan _copy({double? score, double? low, double? high, bool? sure, MzPlan? spare}) => MzPlan(
     team: team,
     turns: turns,
     score: score ?? this.score,
@@ -539,6 +588,7 @@ class MzPlan {
     sure: sure ?? this.sure,
     topHp: topHp,
     aim: aim,
+    spare: spare ?? this.spare,
   );
 }
 
@@ -556,6 +606,7 @@ int _max(MzFighter f) => f.wheelValues.last;
 
 /// 한 판을 [order](턴마다 칠 팀 칸, -1 = 쉼) · [gimmickTurn](팀 칸 → 기믹을 켤 턴) 대로 돌린다.
 /// [roulette] = 턴(0부터) → 그 턴에 실제로 나온 룰렛 칸 · [mateOrder] = 둘이서 같이 하는 사람이 칠 칸
+/// [luck] = 턴 → 우리 공격의 운 (0 = 빗나감 · [mzCrit] = 급소) · [blank] = 같이 하는 사람까지 다 빗나간 것으로 보는 턴
 MzPlan simulate(
   List<MzFighter> team,
   MzSetup s,
@@ -564,10 +615,12 @@ MzPlan simulate(
   Map<int, int> roulette = const {},
   List<int> mateOrder = const [],
   MzWheelPick wheel = _mid,
+  Map<int, double> luck = const {},
+  Set<int> blank = const {},
 }) {
   final foes = s.foes;
   final duo = s.mode == MzMode.duo;
-  final foeMax = [for (final f in foes) f.hp * (duo ? s.bossHp : 1.0)];
+  final foeMax = [for (final f in foes) (f.hp * (duo ? s.bossHp : 1.0)).roundToDouble()];
   final foeHp = [...foeMax];
   final ourHp = [for (final f in team) f.hp.toDouble()];
   final mateHp = [for (final f in s.partner) f.hp.toDouble()];
@@ -658,17 +711,20 @@ MzPlan simulate(
       final bonus = s.support && !z ? mzSupportBonus : 0;
       final dmg = <double>[];
       final strikes = <MzStrike?>[];
+      final times = blank.contains(t) ? 0.0 : (ours ? luck[t] ?? 1.0 : 1.0);
       for (var i = 0; i < foes.length; i++) {
         if (foeHp[i] <= 0) {
           dmg.add(0);
           strikes.add(null);
           continue;
         }
-        final x = pair
-            ? tagStrike(f, foes[i])
-            : strike(f, move, foes[i], statBoost: stat, offBoost: offBoost, roulette: r + bonus);
+        final x =
+            (pair
+                    ? tagStrike(f, foes[i])
+                    : strike(f, move, foes[i], statBoost: stat, offBoost: offBoost, roulette: r + bonus))
+                .lucky(times);
         strikes.add(x);
-        final real = math.min(x.damage * s.scale, foeHp[i]);
+        final real = math.min((x.damage * s.scale).roundToDouble(), foeHp[i]);
         foeHp[i] -= real;
         dmg.add(real);
       }
@@ -719,14 +775,14 @@ MzPlan simulate(
         }
         final x = strike(f, move, team[i]);
         strikes.add(x);
-        final real = math.min(x.damage * mzFoeScale, ourHp[i]);
+        final real = math.min((x.damage * mzFoeScale).roundToDouble(), ourHp[i]);
         ourHp[i] -= real;
         dmg.add(real);
       }
       for (var i = 0; i < s.partner.length; i++) {
         final x = mateHp[i] > 0 ? strike(f, move, s.partner[i]) : null;
         mateStrikes.add(x);
-        if (x != null) mateHp[i] -= math.min(x.damage * mzFoeScale, mateHp[i]);
+        if (x != null) mateHp[i] -= math.min((x.damage * mzFoeScale).roundToDouble(), mateHp[i]);
       }
       return MzHit(
         attacker: foeIdx,
@@ -895,9 +951,24 @@ List<MzPlan> bestPlans(
     if (plans.isEmpty) tryTeam(pool.take(3).toList());
   }
   plans.sort((a, b) => b.score.compareTo(a.score));
-  final fought = <String>{};
-  return plans.where((p) => fought.add(p.foughtKey)).take(limit).toList();
+  // 싸움이 같은 팀 가운데서는, 못 끝냈을 때 남은 턴에 가장 세게 칠 수 있는 쉬는 태그를 데려간다 (주인 2026-12-13)
+  final best = <String, MzPlan>{};
+  for (final p in plans) {
+    final key = p.foughtKey, had = best[key];
+    if (had == null) {
+      if (best.length < limit) best[key] = p;
+    } else if (_spareHit(p) > _spareHit(had)) {
+      best[key] = p;
+    }
+  }
+  return best.values.toList();
 }
+
+/// 못 끝냈을 때 남은 턴에 주는 피해
+int _spareHit(MzPlan p) => p.spareTurns.fold(0, (a, x) {
+  final h = x.$1.turns[x.$2].ours;
+  return h == null ? a : a + x.$1.aim.fold(0, (b, i) => b + h.raw(i).round());
+});
 
 /// 고른 1–2장([must])은 그대로 두고 빈 칸을 [pool] 에서 채운 가장 좋은 계획 (2026-12-12 주인).
 /// 팀 앞쪽 = 고른 태그(고른 순서대로), 뒤쪽 = 채운 태그. 고른 태그는 모두 한 번은 친다 ([bestForTeam] 의 use).
@@ -946,7 +1017,8 @@ MzPlan? fillTeam(List<MzFighter> must, List<MzFighter> pool, MzSetup s, {MzLimit
 /// 팀 하나로 가장 좋은 계획 — 순서(피로 규칙) · 기믹 켤 턴(· 둘이서면 같이 하는 사람 순서)을 다 해 본다.
 /// 판 중에 룰렛을 넣으면: [fixed] = 이미 친 턴들의 순서, [fixedGimmick] = 그 턴들에 기믹을 켠 팀 칸 (턴 → 칸),
 /// [use] = 꼭 한 번은 쳐야 하는 칸 (직접 고른 태그),
-/// [fixedMate] = 같이 하는 사람의 이미 친 순서, [roulette] = 턴 → 나온 룰렛 칸. 앞 턴은 그대로 두고 남은 턴만 다시 고른다
+/// [fixedMate] = 같이 하는 사람의 이미 친 순서, [roulette] = 턴 → 나온 룰렛 칸, [luck] = 턴 → 빗나감 · 급소 ([simulate]).
+/// 앞 턴은 그대로 두고 남은 턴만 다시 고른다
 MzPlan? bestForTeam(
   List<MzFighter> team,
   MzSetup s, {
@@ -955,6 +1027,8 @@ MzPlan? bestForTeam(
   List<int> fixedMate = const [],
   List<int> use = const [],
   Map<int, int> roulette = const {},
+  Map<int, double> luck = const {},
+  Set<int> blank = const {},
 }) {
   if (team.isEmpty) return null;
   final mates = s.mode == MzMode.duo && s.partner.isNotEmpty
@@ -999,20 +1073,44 @@ MzPlan? bestForTeam(
       }
       if (!same) continue;
       for (final m in mates) {
-        tried.add(simulate(team, s, order, g, roulette: roulette, mateOrder: m));
+        tried.add(simulate(team, s, order, g, roulette: roulette, mateOrder: m, luck: luck, blank: blank));
       }
     }
   }
   if (tried.isEmpty) return null;
   final best = tried.reduce((a, b) => b.score > a.score ? b : a);
-  MzPlan sim(MzWheelPick wheel) =>
-      simulate(team, s, best.order, best.gimmickTurn, roulette: roulette, mateOrder: best.mateOrder, wheel: wheel);
+  MzPlan sim(MzWheelPick wheel) => simulate(
+    team,
+    s,
+    best.order,
+    best.gimmickTurn,
+    roulette: roulette,
+    mateOrder: best.mateOrder,
+    wheel: wheel,
+    luck: luck,
+    blank: blank,
+  );
   final lo = sim(_min), hi = sim(_max);
   return best.withRange(
     lo.dealt,
     math.max(hi.dealt, best.dealt),
     // 룰렛이 가장 작아도 같은 턴에 이기나
     sure: best.winTurn > 0 && lo.winTurn > 0 && lo.winTurn <= best.winTurn,
+    spare: best.winTurn == 0 || best.winTurn >= s.turns
+        ? null
+        : bestForTeam(
+            team,
+            s,
+            fixed: best.order.take(best.winTurn).toList(),
+            fixedGimmick: {
+              for (final e in best.gimmickTurn.entries)
+                if (e.value < best.winTurn) e.value: e.key,
+            },
+            fixedMate: best.mateOrder.take(best.winTurn).toList(),
+            roulette: roulette,
+            luck: luck,
+            blank: {...blank, best.winTurn - 1},
+          ),
   );
 }
 

@@ -180,7 +180,7 @@ void main() {
       );
       final first = p.turns[0].ours!, again = p.turns[2].ours!;
       expect((first.noWheel, first.bonus, first.second?.name), (true, 0, 'Fusion Bolt'));
-      expect(first.damage.single, closeTo(b.damage, 0.01));
+      expect(first.damage.single, closeTo(b.damage, 0.5));
       expect((again.noWheel, again.bonus, again.second), (false, mzSupportBonus, null));
       // 계획을 짜면 태그 기술을 꼭 쓴다
       expect(bestForTeam([tag], MzSetup(foes: [d]))!.gimmickTurn, isNotEmpty);
@@ -198,21 +198,28 @@ void main() {
       expect((m.gimmick, m.category, m.ar, m.arGuess), (true, 'Physical', 70, false));
     });
 
-    test('방어: 가장 아프게 때리는 3장의 평균으로 몇 번 — 자기 자신은 빼고, 오래 버티는 것부터', () {
+    test('방어: 3턴을 가장 잘 싸워도 많이 남는 상대부터 — 자기 자신은 빼고, 다이맥스는 한 판에 한 번', () {
       final pool = [
-        _f('a', ['Fire'], move: 'Fire', atk: 180),
+        _f('a', ['Fire'], move: 'Fire', atk: 180, gimmick: MzGimmick.dynamax),
         _f('b', ['Grass'], hp: 150),
         _f('c', ['Water'], hp: 400, def: 160),
-        _f('e', ['Normal'], atk: 140),
+        _f('e', ['Normal'], atk: 140, gimmick: MzGimmick.dynamax),
       ];
       final walls = wallRank(pool, pool);
       expect(walls.first.foe.id, 'c');
       for (final w in walls) {
-        expect(w.top, hasLength(3));
-        expect(w.top.map((b) => b.by.id), isNot(contains(w.foe.id)));
-        expect(w.times, closeTo(w.foe.hp / w.average, 1e-9));
+        final p = w.now!;
+        expect(p.team.map((f) => f.id), isNot(contains(w.foe.id)));
+        expect(p.gimmickTurn.length, lessThanOrEqualTo(1));
+        // 보이는 피해를 빼면 보이는 남은 HP
+        if (p.winTurn == 0) expect(w.foe.hp - p.total, w.left);
       }
-      expect(walls.firstWhere((w) => w.foe.id == 'b').top.first.by.id, 'a');
+      for (var i = 1; i < walls.length; i++) {
+        expect(walls[i].left, lessThanOrEqualTo(walls[i - 1].left));
+      }
+      // 내 태그로 볼 때는 같은 태그도 낸다
+      expect(wallRank([pool[1]], [pool[1]], self: true).single.now, isNotNull);
+      expect(wallRank([pool[1]], [pool[1]]).single.now, isNull);
     });
 
     test('목표 · 뽑기 추천: 하나 더하면 이기는 것 먼저, 이미 이기면 더 권하지 않는다', () {
@@ -348,18 +355,32 @@ void main() {
       expect(store.mzRank['off'], isNull);
     });
 
-    testWidgets('방어: n번 → 상세(계산 · 카운터) → 리본 = 내 태그', (tester) async {
+    testWidgets('방어: 조합 · 남은 HP → 상세(추천 · 카운터) → 리본 = 내 태그', (tester) async {
       final store = UserStore.memory()..setTagOwned('mz-intl:1-1-002@KR', true);
       await _pump(tester, store);
       await _tap(tester, _k('rank-tab-defense'));
       final first = tester.widget<RankPic>(find.byWidgetPredicate((w) => w is RankPic && w.number == 1));
       expect(first.card.tagId, 'mz-intl:1-3-001'); // HP · 방어가 가장 높은 루기아
-      expect(find.byType(RankTimes), findsNWidgets(5));
+      expect(find.byType(TotalHit), findsNWidgets(5));
 
       await _tap(tester, _k('rank-wall-mz-intl:1-3-001'));
       expect(find.byKey(const Key('rank-foe-detail')), findsOneWidget);
-      expect(find.text('3장 평균'), findsOneWidget);
-      expect(find.textContaining(RegExp('카운터')), findsOneWidget);
+      expect(_k('rank-plan-0'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('카운터'),
+        200,
+        scrollable: find
+            .descendant(of: find.byKey(const Key('rank-foe-detail')), matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('rank-detail-mine')),
+        -300,
+        scrollable: find
+            .descendant(of: find.byKey(const Key('rank-foe-detail')), matching: find.byType(Scrollable))
+            .first,
+      );
+      await _settle(tester);
       await _tap(tester, find.byKey(const Key('rank-detail-mine')));
       expect(_k('rank-plan-0'), findsOneWidget);
       // 그림은 도감으로, 나머지(총피해 · 계산)는 순서로
