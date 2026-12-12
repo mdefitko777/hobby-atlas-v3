@@ -4,7 +4,8 @@
 //   · 공격: 태그마다 가장 센 한 방 ([bestBlow]) — 룰렛은 고른 칸, 그 칸이 없는 태그는 그보다 작은 칸 중 가장 큰 것.
 //   · 방어: 그 상대를 가장 아프게 때리는 3장으로 평균 몇 번 쳐야 쓰러지나 ([wallRank]).
 //     전에는 타입 18개 평균이었는데 「단단하다」만 알고 무엇으로 잡을지는 몰랐다 (주인 2026-12-13).
-//   · 내 태그로: 상대 하나와 3턴 싸운 계획 ([soloPlan]) — 피로 · 기믹 한 판 한 번 · 상대 반격까지.
+//   · 내 태그로: 상대 하나와 3턴 싸운 계획 ([soloPlans]) — 배틀 추천에서 그 상대를 고른 것과 같은 목록이다 (주인 2026-12-13:
+//     목표를 열면 배틀 추천과 같은 조합이 나와야 한다). 그래서 조건([MzRules])도 배틀 추천에 남긴 것을 쓴다.
 //     「가장 센 것 ×2 + 다음 ×1」 로 세면 Z기술을 두 번 쓰게 된다 (2026-12-13).
 //   · 뽑기 추천: 없는 태그 하나를 더하면 ★5 · ★6 상대를 몇 마리 더 이기나 ([pullRank]).
 import 'dart:math' as math;
@@ -148,39 +149,59 @@ List<MzWall> wallRank(List<MzFighter> foes, List<MzFighter> attackers, {double s
     ),
 ]..sort((a, b) => b.times.compareTo(a.times));
 
-/// [own] 에서 [d] 를 세게 치는 것 [n] 장 (같은 포켓몬은 센 것 하나만 — 한 팀에 둘을 넣지 않는다)
-List<MzFighter> _bestOwn(List<MzFighter> own, MzFighter d, int n) {
-  final seen = <String>{};
-  return [
-    for (final b in blowRank(own, d))
-      if (seen.add(b.by.kind)) b.by,
-  ].take(n).toList();
+/// 배틀 추천 화면에 남긴 조건 — 누가 먼저 치나 · 같은 포켓몬 · 가진 장 수 · 맞춘 배율
+class MzRules {
+  const MzRules({this.first = MzFirst.speed, this.limit = const MzLimit(strict: true), this.scale = 1});
+  final MzFirst first;
+  final MzLimit limit;
+  final double scale;
+
+  MzSetup against(MzFighter foe) => MzSetup(foes: [foe], foeOrder: const [0], first: first, scale: scale);
 }
 
-/// 내 태그(+ 없는 태그 [plus])로 상대 하나와 싸우는 가장 좋은 계획. 낼 태그가 없으면 null
-MzPlan? soloPlan(List<MzFighter> own, MzFighter foe, {MzFighter? plus, double scale = 1}) =>
-    _solo(_bestOwn(own, foe, 5), foe, plus: plus, scale: scale);
+/// 내 태그로 상대 하나와 싸우는 계획 [limit] 개, 좋은 것부터 — 배틀 추천과 같은 계산
+List<MzPlan> soloPlans(List<MzFighter> own, MzFighter foe, {MzRules rules = const MzRules(), int limit = 5}) =>
+    bestPlans(own, rules.against(foe), limit: limit, same: rules.limit);
 
-MzPlan? _solo(List<MzFighter> best, MzFighter foe, {MzFighter? plus, double scale = 1}) {
+/// 그중 가장 좋은 것. 낼 태그가 없으면 null
+MzPlan? soloPlan(List<MzFighter> own, MzFighter foe, {MzRules rules = const MzRules()}) =>
+    soloPlans(own, foe, rules: rules, limit: 1).firstOrNull;
+
+/// 내 태그에 없는 태그 [plus] 를 더한 가장 좋은 계획
+MzPlan? plusPlan(List<MzFighter> own, MzFighter foe, MzFighter plus, {MzRules rules = const MzRules()}) =>
+    _plus(_bestOwn(own, foe), foe, plus, rules);
+
+/// [own] 에서 [d] 를 세게 치는 4장 (같은 포켓몬은 하나만) — 더할 태그를 하나씩 다 해 볼 때 쓴다
+List<MzFighter> _bestOwn(List<MzFighter> own, MzFighter d) {
+  final score = {
+    for (final f in own) f: soloScore(f, [d]),
+  };
+  final seen = <String>{};
+  return [
+    for (final f in [...own]..sort((a, b) => score[b]!.compareTo(score[a]!)))
+      if (seen.add(f.kind)) f,
+  ].take(4).toList();
+}
+
+MzPlan? _plus(List<MzFighter> best, MzFighter foe, MzFighter plus, MzRules rules) {
+  final setup = rules.against(foe);
   final pool = [
     for (final f in best)
-      if (f.kind != plus?.kind) f,
-  ].take(plus == null ? 4 : 3).toList();
-  final room = math.min(pool.length, plus == null ? 3 : 2);
-  final setup = MzSetup(foes: [foe], foeOrder: const [0], scale: scale);
+      if (fitsSame([plus, f], rules.limit)) f,
+  ].take(3).toList();
   MzPlan? top;
-  void go(int from, List<MzFighter> acc) {
-    if (acc.length == room) {
-      final p = bestForTeam([?plus, ...acc], setup);
-      if (p != null && (top == null || p.score > top!.score)) top = p;
-      return;
-    }
-    for (var i = from; i < pool.length; i++) {
-      go(i + 1, [...acc, pool[i]]);
-    }
+  void go(List<MzFighter> team) {
+    final p = bestForTeam(team, setup);
+    if (p != null && (top == null || p.score > top!.score)) top = p;
   }
 
-  go(0, const []);
+  // 2장 가진 태그는 두 번 낼 수 있다 (배틀 추천과 같은 규칙)
+  for (var i = 0; i < pool.length; i++) {
+    for (var j = i; j < pool.length; j++) {
+      if (fitsSame([plus, pool[i], pool[j]], rules.limit)) go([plus, pool[i], pool[j]]);
+    }
+  }
+  if (top == null) go([plus, ...pool.take(1)]);
   return top;
 }
 
@@ -211,26 +232,33 @@ class MzGoalPlan {
 /// 별 순서로 쓰는 값 — 등급을 모르는 태그는 맨 뒤
 int _star(MzFighter f) => f.grade == 0 ? 9 : f.grade;
 
-/// 상대마다 지금 계획과, [others](없는 태그) 중 하나를 더하면 나아지는 것 — 이기는 것 먼저(낮은 등급부터), 그다음 HP 가 적게 남는 순.
-/// 이미 이기는 상대에는 더 권하지 않는다
-List<MzGoalPlan> goalPlans(List<MzFighter> foes, List<MzFighter> own, List<MzFighter> others, {double scale = 1}) {
+/// 상대마다 지금 계획과, [others](없는 태그) 중 하나를 더하면 나아지는 것.
+/// 순서: 이기는 것 → 지금 내 태그로 잡을 수 있는 것(✓) → 낮은 등급 · HP 가 적게 남는 것.
+/// ✓ 를 먼저 두는 까닭: 잡을 수 없는 ★6 을 권해 봐야 쓸 수 없다 (주인 2026-12-13). 이미 이기는 상대에는 더 권하지 않는다
+List<MzGoalPlan> goalPlans(
+  List<MzFighter> foes,
+  List<MzFighter> own,
+  List<MzFighter> others, {
+  MzRules rules = const MzRules(),
+}) {
   final ready = <String, bool>{};
-  bool canBeat(MzFighter f) => ready[f.id] ??= (soloPlan(own, f, scale: scale)?.winTurn ?? 0) > 0;
+  bool canBeat(MzFighter f) => ready[f.id] ??= (soloPlan(own, f, rules: rules)?.winTurn ?? 0) > 0;
   return [
     for (final d in foes)
       () {
-        final best = _bestOwn(own, d, 5);
-        final now = _solo(best, d, scale: scale);
+        final now = soloPlan(own, d, rules: rules);
         if ((now?.winTurn ?? 0) > 0) return MzGoalPlan(d, now, const []);
         final left = now?.topHp ?? d.hp.toDouble();
+        final best = _bestOwn(own, d);
         final more = [
           for (final c in others)
             if (c.id != d.id)
-              if (_solo(best, d, plus: c, scale: scale) case final p? when p.winTurn > 0 || p.topHp < left - 0.5)
+              if (_plus(best, d, c, rules) case final p? when p.winTurn > 0 || p.topHp < left - 0.5)
                 MzExtra(c, p, ready: canBeat(c)),
         ];
         more.sort((a, b) {
           if (a.wins != b.wins) return a.wins ? -1 : 1;
+          if (a.ready != b.ready) return a.ready ? -1 : 1;
           final by = a.wins ? _star(a.tag).compareTo(_star(b.tag)) : a.plan.topHp.compareTo(b.plan.topHp);
           return by != 0 ? by : b.plan.score.compareTo(a.plan.score);
         });
@@ -248,23 +276,27 @@ class MzPull {
 }
 
 /// 뽑기 추천 — [foes] 가운데 지금 못 이기는 상대를 많이 이기게 해 주는 태그부터 (같으면 낮은 등급부터)
-List<MzPull> pullRank(List<MzFighter> foes, List<MzFighter> own, List<MzFighter> others, {double scale = 1}) {
+List<MzPull> pullRank(
+  List<MzFighter> foes,
+  List<MzFighter> own,
+  List<MzFighter> others, {
+  MzRules rules = const MzRules(),
+}) {
   final hard = <(MzFighter, List<MzFighter>)>[];
   final ready = <String, bool>{};
   for (final d in foes) {
-    final best = _bestOwn(own, d, 5);
-    final wins = (_solo(best, d, scale: scale)?.winTurn ?? 0) > 0;
+    final wins = (soloPlan(own, d, rules: rules)?.winTurn ?? 0) > 0;
     ready[d.id] = wins;
-    if (!wins) hard.add((d, best));
+    if (!wins) hard.add((d, _bestOwn(own, d)));
   }
   final out = <MzPull>[];
   for (final c in others) {
     final beats = [
       for (final (d, best) in hard)
-        if (d.id != c.id && (_solo(best, d, plus: c, scale: scale)?.winTurn ?? 0) > 0) d,
+        if (d.id != c.id && (_plus(best, d, c, rules)?.winTurn ?? 0) > 0) d,
     ];
     if (beats.isEmpty) continue;
-    out.add(MzPull(c, beats, ready: ready[c.id] ??= (soloPlan(own, c, scale: scale)?.winTurn ?? 0) > 0));
+    out.add(MzPull(c, beats, ready: ready[c.id] ??= (soloPlan(own, c, rules: rules)?.winTurn ?? 0) > 0));
   }
   return out..sort((a, b) {
     final n = b.beats.length.compareTo(a.beats.length);

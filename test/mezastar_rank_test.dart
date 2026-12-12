@@ -13,6 +13,8 @@ import 'package:hobby_atlas/marks.dart';
 import 'package:hobby_atlas/models.dart' show CollectStatus;
 import 'package:hobby_atlas/screens/r_rank_parts.dart';
 import 'package:hobby_atlas/screens/r_rank_screen.dart';
+import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter;
+import 'package:hobby_atlas/screens/r_tag_facts.dart';
 import 'package:hobby_atlas/theme.dart';
 import 'package:hobby_atlas/widgets.dart' show SplitView;
 
@@ -233,6 +235,52 @@ void main() {
       expect(pullRank([foe], [...own, strong], [meh]), isEmpty);
     });
 
+    test('추천: 지금 잡을 수 있는 태그(✓)가 못 잡는 ★6 보다 먼저', () {
+      final own = [
+        _f('weak', ['Normal'], atk: 70),
+      ];
+      final foe = _f('foe', ['Grass'], hp: 900, def: 130);
+      final six = _f('six', ['Fire'], move: 'Fire', atk: 220, hp: 900, grade: 6);
+      final five = _f('five', ['Fire'], move: 'Fire', atk: 180, hp: 20);
+      final more = goalPlans([foe], own, [six, five]).single.more;
+      expect(more.map((x) => (x.tag.id, x.ready)), [('five', true), ('six', false)]);
+      expect(more.first.plan.topHp, greaterThan(more.last.plan.topHp)); // 남는 HP 는 ★6 쪽이 적다
+    });
+
+    test('추천: 2장 가진 태그는 더할 때도 두 번 낸다', () {
+      final own = [
+        _f('two', ['Fire'], move: 'Fire', atk: 150),
+      ];
+      final foe = _f('foe', ['Grass'], hp: 900, def: 130);
+      final c = _f('c', ['Fire'], move: 'Fire', atk: 200);
+      const rules = MzRules(limit: MzLimit(copies: {'two': 2}, strict: true));
+      final p = goalPlans([foe], own, [c], rules: rules).single.more.single.plan;
+      expect(p.team.map((f) => f.id), ['c', 'two', 'two']);
+    });
+
+    test('목표의 조합 = 배틀 추천에서 그 상대를 고른 것', () {
+      final own = [
+        for (final (i, t) in ['Fire', 'Water', 'Ground', 'Fighting', 'Ice'].indexed)
+          _f('o$i', [t], move: t, atk: 90 + i * 17, hp: 150 + i * 9),
+      ];
+      final foe = _f('foe', ['Electric'], hp: 320);
+      final rank = soloPlans(own, foe);
+      final battle = bestPlans(
+        own,
+        MzSetup(foes: [foe], foeOrder: const [0]),
+        same: const MzLimit(strict: true),
+      );
+      expect(rank.map((p) => p.foughtKey), battle.map((p) => p.foughtKey));
+      expect(goalPlans([foe], own, const []).single.now!.foughtKey, rank.first.foughtKey);
+    });
+
+    test('계산식: 공격 + 기믹 + 룰렛 + 서포트를 나눠 쓴다', () {
+      final a = _f('a', ['Fire'], move: 'Fire', atk: 143), d = _f('d', ['Grass'], def: 95);
+      final s = strike(a, a.main, d, statBoost: 15, roulette: 30);
+      expect(calcOf(s, bonus: 10), '20 × (143 + 15 + 20 + 10) ÷ 95 × 1.2 × 1.6');
+      expect(calcOf(strike(a, a.main, d, roulette: 0)), '20 × 143 ÷ 95 × 1.2 × 1.6');
+    });
+
     test('태그가 하나도 없어도 뽑기 추천이 나온다', () {
       final foe = _f('foe', ['Grass'], hp: 60);
       final hit = _f('hit', ['Fire'], move: 'Fire', atk: 260);
@@ -313,16 +361,41 @@ void main() {
       expect(find.text('3장 평균'), findsOneWidget);
       expect(find.textContaining(RegExp('카운터')), findsOneWidget);
       await _tap(tester, find.byKey(const Key('rank-detail-mine')));
-      expect(find.byKey(const Key('rank-mine-plan')), findsOneWidget);
-      // 그림은 도감으로, 나머지(피해 · 막대)는 순서로
-      await _tap(
-        tester,
-        find.descendant(of: find.byKey(const Key('rank-mine-plan')), matching: find.byType(RankHit)).first,
-      );
+      expect(_k('rank-plan-0'), findsOneWidget);
+      // 그림은 도감으로, 나머지(총피해 · 계산)는 순서로
+      await _tap(tester, find.descendant(of: _k('rank-plan-0'), matching: find.byType(TotalHit)));
       // 한 장뿐이면 잇달아 못 친다 → 1턴 · 3턴
       expect(find.byKey(const Key('rank-order')), findsOneWidget);
       expect(_k('rank-step-1'), findsOneWidget);
       expect(_k('rank-step-2'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('목표: 배틀 추천에서 거른 태그는 여기서도 빠진다', (tester) async {
+      final store = UserStore.memory()
+        ..setTagOwned('mz-intl:1-1-002@KR', true)
+        ..setTagOwned('mz-intl:1-1-003@KR', true)
+        ..setTagStatus('mz-intl:1-3-001@KR', CollectStatus.wanted);
+      await _pump(tester, store);
+      await _tap(tester, _k('rank-tab-goal'));
+      await _tap(tester, _k('rank-goal-row-mz-intl:1-3-001'));
+      Set<String> team() => {
+        for (final w in tester.widgetList<RankPlanRow>(find.byType(RankPlanRow))) ...w.plan.team.map((f) => f.id),
+      };
+      expect(team(), {'mz-intl:1-1-002', 'mz-intl:1-1-003'});
+      store.setMzBattle({'pool': (TagFilter()..types.add('Steel')).toJson()});
+      await _settle(tester);
+      expect(team(), {'mz-intl:1-1-003'});
+    });
+
+    testWidgets('한 방 풀이: 룰렛 칸 · 기술 상성 · 양쪽 약점', (tester) async {
+      await _pump(tester, UserStore.memory()..setMzRank({'foe': 'mz-intl:1-3-001'}), size: const Size(390, 3000));
+      await _tap(tester, find.byWidgetPredicate((w) => '${w.key}'.contains('rank-row-')).first);
+      final sheet = find.byKey(const Key('rank-strike'));
+      Finder inSheet(Type t) => find.descendant(of: sheet, matching: find.byType(t));
+      expect(inSheet(TagWheels), findsOneWidget);
+      expect(inSheet(MoveMatch), findsOneWidget);
+      expect(inSheet(TypeMatch), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
 
@@ -336,11 +409,7 @@ void main() {
       expect(_k('rank-goal-row-mz-intl:1-3-001'), findsOneWidget);
 
       await _tap(tester, _k('rank-goal-row-mz-intl:1-3-001'));
-      double left() => tester
-          .widget<RankLeft>(
-            find.descendant(of: find.byKey(const Key('rank-foe-detail')), matching: find.byType(RankLeft)).first,
-          )
-          .left;
+      double left() => tester.widget<RankPlanRow>(_k('rank-plan-0')).plan.topHp;
       final before = left();
       expect(_k('rank-more-mz-intl:1-1-003'), findsOneWidget);
       store.setTagOwned('mz-intl:1-1-003@KR', true);

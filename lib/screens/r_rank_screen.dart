@@ -31,6 +31,7 @@ import 'r_battle_parts.dart' show showWhySheet;
 import 'r_battle_why.dart' show moveLabel;
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, typeIcon;
 import 'r_mezastar_tools.dart';
+import 'r_tag_facts.dart';
 import 'r_rank_parts.dart';
 import 'r_rank_sheets.dart';
 
@@ -176,14 +177,12 @@ class _RankScreenState extends State<RankScreen> {
   }
 
   RankPool _poolOf(MzData d, UserStore store) {
-    final on = _onSets(d);
-    final scale = calibOf(store.mzBattle['calib']);
-    final key = '${[for (final s in on) s.id]}|${(store.tagOwned.toList()..sort()).join(',')}|$scale';
+    final on = _onSets(d), key = [for (final s in on) s.id].join(',');
     if (_pool == null || key != _poolKey) {
       _poolKey = key;
-      _pool = RankPool(d, _cardsIn(d, on), store.tagOwned, scale);
+      return _pool = RankPool(d, _cardsIn(d, on), store);
     }
-    return _pool!;
+    return _pool = _pool!.fresh(store);
   }
 
   bool _shows(TagCard c, UserStore store) => c.matches(_q) && _filter.hit(c, store.tagStatus(c.id));
@@ -254,6 +253,7 @@ class _RankScreenState extends State<RankScreen> {
     RankTab.goal => [
       tr('좋아요를 누른 태그가 여기에 모여요'),
       tr('♥ n = 지금 내 태그로 싸우면 남는 HP'),
+      tr('＋ = 있으면 좋은 태그 — 지금 잡을 수 있는 것(✓)이 먼저예요'),
       tr('이겨도 볼에 따라 못 잡을 수 있어요'),
       tr('비공식 추정이에요'),
     ],
@@ -432,8 +432,7 @@ class _RankScreenState extends State<RankScreen> {
       if (podium) _box(_Podium(pool: pool, rows: rows.take(3).toList(), hp: hp, onTap: open)),
       SliverList.builder(
         itemCount: rest.length,
-        itemBuilder: (context, i) =>
-            _BlowRow(pool: pool, rank: rest[i].$1, blow: rest[i].$2, top: all.first.damage, hp: hp, onTap: open),
+        itemBuilder: (context, i) => _BlowRow(pool: pool, rank: rest[i].$1, blow: rest[i].$2, hp: hp, onTap: open),
       ),
     ];
     if (wide) {
@@ -526,7 +525,7 @@ class _RankScreenState extends State<RankScreen> {
                   for (final w in v)
                     (
                       foe: w.foe,
-                      hits: [for (final b in w.top) (b.by, b.strike.move.type, b.damage)],
+                      hits: [for (final b in w.top) (by: b.by, strike: b.strike, scale: b.scale, bonus: 0)],
                       times: w.times,
                       left: 0,
                     ),
@@ -551,7 +550,9 @@ class _RankScreenState extends State<RankScreen> {
                     foe: g.foe,
                     hits: [
                       for (final t in g.now?.turns ?? const <MzTurn>[])
-                        if (t.ours case final h?) (g.now!.team[h.attacker], h.move.type, h.damage.first),
+                        if (t.ours case final h?)
+                          if (h.strikes.first case final s?)
+                            (by: g.now!.team[h.attacker], strike: s, scale: h.scale, bonus: h.bonus),
                     ],
                     times: null,
                     left: g.left,
@@ -629,7 +630,8 @@ class _RankScreenState extends State<RankScreen> {
 }
 
 /// 방어 순위 한 줄 — [times] = n번 (모든 태그), null 이면 [left] = 내 태그로 남는 HP
-typedef _WallLine = ({MzFighter foe, List<(MzFighter, String, double)> hits, double? times, double left});
+typedef _WallLine = ({MzFighter foe, List<_WallHit> hits, double? times, double left});
+typedef _WallHit = ({MzFighter by, MzStrike strike, double scale, int bonus});
 
 // ── RK-2 탄 로고 ──────────────────────────────────────────────────────────────────
 
@@ -1013,6 +1015,8 @@ class _Podium extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
+        CalcText(b.strike, scale: b.scale, align: TextAlign.center, size: Gp.t11),
+        const SizedBox(height: 4),
         Wrap(
           spacing: 5,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -1028,20 +1032,13 @@ class _Podium extends StatelessWidget {
 }
 
 class _BlowRow extends StatelessWidget {
-  const _BlowRow({
-    required this.pool,
-    required this.rank,
-    required this.blow,
-    required this.top,
-    required this.hp,
-    required this.onTap,
-  });
+  const _BlowRow({required this.pool, required this.rank, required this.blow, required this.hp, required this.onTap});
   final RankPool pool;
   final int rank;
   final MzBlow blow;
 
-  /// 1위의 피해 (막대의 끝)
-  final double top, hp;
+  /// 0 = 포켓몬을 안 골랐다 (% 없음)
+  final double hp;
   final ValueChanged<MzBlow> onTap;
 
   @override
@@ -1077,7 +1074,7 @@ class _BlowRow extends StatelessWidget {
                           typeIcon(s.move.type, size: 20),
                         ],
                         const SizedBox(width: 6),
-                        Flexible(
+                        Expanded(
                           child: Text(
                             moveLabel(c, blow.strike.move),
                             maxLines: 1,
@@ -1085,30 +1082,19 @@ class _BlowRow extends StatelessWidget {
                             style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
                           ),
                         ),
+                        for (final w in _blowMarks(blow, c)) Padding(padding: const EdgeInsets.only(left: 3), child: w),
+                        const SizedBox(width: 10),
+                        RankHit(blow.damage),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    RankBar(top <= 0 ? 0 : blow.damage / top),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 52,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    for (final (i, w) in _blowMarks(blow, c).indexed) ...[if (i > 0) const SizedBox(width: 3), w],
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 58,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    RankHit(blow.damage),
-                    if (hp > 0) Text('${(blow.damage / hp * 100).round()}%', style: rankSmall),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(child: CalcText(blow.strike, scale: blow.scale)),
+                        if (hp > 0) Text('${(blow.damage / hp * 100).round()}%', style: rankSmall),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -1140,7 +1126,7 @@ class _WallRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 9),
           child: Row(
             children: [
-              RankPic(c, width: 100, height: 88, number: rank),
+              RankPic(c, width: 84, height: 84, number: rank),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1153,16 +1139,12 @@ class _WallRow extends StatelessWidget {
                         if (line.times case final t?) RankTimes(t) else RankLeft(line.left),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(Icons.arrow_back, size: 16, color: Gp.danger),
-                        for (var i = 0; i < 3; i++) ...[
-                          const SizedBox(width: 6),
-                          Expanded(child: i < line.hits.length ? _hit(line.hits[i]) : const SizedBox.shrink()),
-                        ],
-                      ],
-                    ),
+                    if (line.times != null)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text('HP ${line.foe.hp} ÷ ${_average.toStringAsFixed(1)}', style: rankSmall),
+                      ),
+                    for (final h in line.hits.take(3)) _hit(h),
                   ],
                 ),
               ),
@@ -1173,21 +1155,25 @@ class _WallRow extends StatelessWidget {
     );
   }
 
-  Widget _hit((MzFighter, String, double) h) => Column(
-    children: [
-      RankPic(pool.cardOf(h.$1), height: 40),
-      const SizedBox(height: 3),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          children: [
-            typeIcon(h.$2, size: 16),
-            const SizedBox(width: 3),
-            RankHit(h.$3, size: Gp.t14),
-          ],
+  /// 때리는 태그들의 평균 피해
+  double get _average =>
+      line.hits.isEmpty ? 0 : line.hits.fold(0.0, (a, h) => a + h.strike.damage * h.scale) / line.hits.length;
+
+  Widget _hit(_WallHit h) => Padding(
+    padding: const EdgeInsets.only(top: 5),
+    child: Row(
+      children: [
+        RankPic(pool.cardOf(h.by), width: 46, height: 34),
+        const SizedBox(width: 6),
+        typeIcon(h.strike.move.type, size: 16),
+        const SizedBox(width: 6),
+        Expanded(
+          child: CalcText(h.strike, scale: h.scale, bonus: h.bonus, size: Gp.t11),
         ),
-      ),
-    ],
+        const SizedBox(width: 4),
+        RankHit(h.strike.damage * h.scale, size: Gp.t14),
+      ],
+    ),
   );
 }
 
@@ -1287,7 +1273,7 @@ class _GoalRow extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    RankBar((goal.foe.hp - goal.left) / goal.foe.hp),
+                    if (goal.now case final p?) ...[TotalHit(p, size: Gp.t16), totalCalcText(p)],
                     if (best != null) ...[
                       const SizedBox(height: 7),
                       Row(

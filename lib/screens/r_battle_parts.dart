@@ -29,6 +29,7 @@ import 'r_battle_arena.dart' show ArenaSide, ArenaTurn, HpBarPainter, arenaHit, 
 import 'r_battle_why.dart';
 import 'r_mezastar_screen.dart' show TagCountStepper, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
+import 'r_tag_facts.dart';
 
 /// 비교 A · B 색
 Color cmpColor(int i) => i == 0 ? Gp.accent : Gp.star;
@@ -51,8 +52,8 @@ List<String> planGap(MzPlan a, MzPlan b) {
   } else if (a.winTurn == 0 && b.winTurn > 0) {
     out.add(tr('못 이김'));
   }
-  final dd = ((a.dealt - b.dealt) * 100).round();
-  if (dd != 0) out.add(dd > 0 ? trf('피해 +{n}%p', {'n': '$dd'}) : trf('피해 -{n}%p', {'n': '${-dd}'}));
+  final dd = a.total - b.total;
+  if (dd != 0) out.add('${tr('총피해')} ${dd > 0 ? '+' : ''}$dd');
   final fd = a.oursDown - b.oursDown;
   if (fd != 0) out.add(fd < 0 ? trf('기절 {n} 적음', {'n': '${-fd}'}) : trf('기절 {n} 많음', {'n': '$fd'}));
   return out;
@@ -137,6 +138,13 @@ class WinTag extends StatelessWidget {
             Icon(win ? Icons.flag_outlined : Icons.close, size: Gp.iS, color: c),
             const SizedBox(width: 2),
             Text('${win ? plan.winTurn : plan.foesDown}', style: style),
+            // 이긴 판도 쓰러뜨린 수가 다르면 순서가 달라진다 (다 쓰러뜨리기)
+            if (win && plan.foesDown > 1) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.close, size: Gp.iS, color: c),
+              const SizedBox(width: 2),
+              Text('${plan.foesDown}', style: style),
+            ],
           ],
           if (left > 0) ...[
             if (down != null) const SizedBox(width: 6),
@@ -445,7 +453,7 @@ Future<void> showBattleTag(
   );
 }
 
-/// 상대 그림 · 주는 피해 막대 · -n% · ×배율
+/// 상대 그림 · 계산식 · 주는 피해(-n%)
 class _StrikeLine extends StatelessWidget {
   const _StrikeLine({required this.by, required this.card, required this.strike, required this.hp});
 
@@ -457,7 +465,6 @@ class _StrikeLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final share = hp <= 0 ? 0.0 : strike.damage / hp;
-    final mult = strike.type * strike.stab;
     return InkWell(
       onTap: () => showHitWhy(context, [
         HitView(
@@ -471,20 +478,10 @@ class _StrikeLine extends StatelessWidget {
           children: [
             SizedBox.square(dimension: 34, child: AppImage(card.image, fit: BoxFit.contain)),
             const SizedBox(width: 8),
-            Expanded(
-              child: DamageBar(low: share, high: share, height: 10),
-            ),
+            Expanded(child: CalcText(strike)),
             SizedBox(
               width: 52,
               child: DamageText(hp: strike.damage, share: share, end: true),
-            ),
-            SizedBox(
-              width: 48,
-              child: Text(
-                '×${multLabel(mult)}',
-                textAlign: TextAlign.right,
-                style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: multColor(mult)),
-              ),
             ),
           ],
         ),
@@ -545,7 +542,6 @@ class RankRow extends StatelessWidget {
     required this.onCheck,
     required this.onSave,
     this.saved = false,
-    this.marker,
     this.gap = '',
     this.detail,
   });
@@ -558,7 +554,6 @@ class RankRow extends StatelessWidget {
   final MzPlan plan;
   final bool selected, saved;
   final int? cmp;
-  final double? marker;
   final String gap;
   final VoidCallback onTap, onCheck, onSave;
 
@@ -588,10 +583,9 @@ class RankRow extends StatelessWidget {
                 const SizedBox(width: 6),
                 WinTag(plan),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: DamageBar(low: plan.low, high: plan.high, marker: marker),
-                ),
-                const SizedBox(width: 4),
+                const Spacer(),
+                TotalHit(plan),
+                const SizedBox(width: 8),
                 CmpBox(key: ValueKey('battle-cmp-$id'), slot: cmp, onTap: onCheck),
                 IconButton(
                   key: ValueKey('battle-deck-save-$id'),
@@ -606,6 +600,8 @@ class RankRow extends StatelessWidget {
                 ),
               ],
             ),
+            totalCalcText(plan),
+            const SizedBox(height: 6),
             // 펼친 줄은 아래에 크게 보이니 작은 그림은 뺀다
             if (detail == null)
               Row(
@@ -657,6 +653,7 @@ int superCount(MzPlan p, List<MzFighter> foes) =>
 bool plansClose(MzPlan a, MzPlan b) {
   const slack = 0.05;
   if ((a.dealt - b.dealt).abs() > slack) return false;
+  if ((a.total - b.total).abs() > slack * math.max(a.total, b.total)) return false;
   return a.winTurn == b.winTurn || a.winTurn == 0 || b.winTurn == 0;
 }
 
@@ -728,9 +725,9 @@ class BattleCompareScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _line(
             Icons.local_fire_department_outlined,
-            (a.dealt - b.dealt).sign.round(),
-            (i) => '${(plans[i].dealt * 100).round()}%',
-            under: (i) => DamageBar(low: plans[i].low, high: plans[i].high, color: cmpColor(i)),
+            (a.total - b.total).sign,
+            (i) => '${plans[i].total}',
+            under: (i) => totalCalcText(plans[i]),
           ),
           _line(
             Icons.heart_broken_outlined,
@@ -906,7 +903,7 @@ class BattleCompareScreen extends StatelessWidget {
                       SizedBox(
                         width: 34,
                         child: Text(
-                          '-${h.damage[k].round()}',
+                          '-${h.raw(k).round()}',
                           maxLines: 1,
                           textAlign: TextAlign.right,
                           textScaler: TextScaler.noScaling,

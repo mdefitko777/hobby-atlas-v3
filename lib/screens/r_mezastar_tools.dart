@@ -16,9 +16,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../data/tag_atlas.dart';
+import '../data/user_store.dart' show UserStore;
 import '../detail_pane.dart';
 import '../l10n/l10n.dart';
 import '../logic/mezastar_battle.dart';
+import '../logic/mezastar_play.dart' show mzTagOf;
 import '../logic/photo_crop.dart';
 import '../marks.dart';
 import '../theme.dart';
@@ -128,6 +130,16 @@ MzFighter? fighterOf(TagCard c) {
           MzMove(name: m.name, type: m.type, category: m.category, ar: m.ar, guess: m.arGuess, gimmick: m.gimmick),
     ],
   );
+}
+
+/// 태그마다 가진 장 수 (지역 인쇄를 더함) — 2장이면 같은 태그를 두 번 쓸 수 있다
+Map<String, int> mzCopiesOf(UserStore store) {
+  final out = <String, int>{};
+  for (final id in store.tagOwned) {
+    final t = mzTagOf(id);
+    out[t] = (out[t] ?? 0) + store.tagCount(id);
+  }
+  return out;
 }
 
 /// 기믹 이름 (화면)
