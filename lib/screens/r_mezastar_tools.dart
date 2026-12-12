@@ -3,7 +3,7 @@
 //
 // ┌──────── 디자인 가이드 대응표: R 메자스타 도구 입구 ───────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명                │ 비즈니스 명칭(한글)                          │ 원칙(P번호) │
-// │ R-13  │ MzToolRow (아이콘 + 이름 4칸)  │ 태그 도감 KR 위 · 손잡이 판: 배틀 추천 · 배틀 기록 · 통계 · QR │ P07 · P06 │
+// │ R-13  │ MzToolRow (아이콘 + 이름 5칸)  │ 태그 도감 KR 위 · 손잡이 판: 배틀 추천 · 순위 · 배틀 기록 · 통계 · QR │ P07 · P06 │
 // │ R-13a │ pickMzTag (시트: 찾기 · 필터 + 격자) │ 상대 · 노린 포켓몬 · 받은 태그 고르기 — 필터는 태그 도감과 같은 시트(등급 · 타입 · ♡ · 리본) │ P06 · P07 │
 // │ R-13c │ gimmickIcon · HpRing           │ 기믹 = 게임 공식 도구 그림(키스톤 · 다이맥스 밴드 · Z링 · 테라스탈 오브), HP 원 = 남은 HP · 깎인 만큼 │ P01 · P08 │
 // │ R-13b │ CroppedImage                 │ 사진에서 고른 틀만 그리기 (QR)               │ P02         │
@@ -28,6 +28,7 @@ import 'r_mezastar_screen.dart' show TagFilter, showTagFilter;
 import 'r_play_log_screen.dart';
 import 'r_play_stats_screen.dart';
 import 'r_qr_wallet.dart';
+import 'r_rank_screen.dart';
 
 /// 메자스타 도구가 쓰는 데이터 — 한국 도감(상대 · 서포트) + 국제판 세 지역 인쇄(구매함 찾기)
 class MzData {
@@ -202,6 +203,7 @@ class MzToolRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       (const Key('mz-tool-battle'), Icons.bolt_outlined, '배틀 추천', () => _open(context, const BattleScreen())),
+      (const Key('mz-tool-rank'), Icons.leaderboard_outlined, '순위', () => _open(context, const RankScreen())),
       (const Key('mz-tool-log'), Icons.edit_note_outlined, '배틀 기록', () => _open(context, const PlayLogScreen())),
       (const Key('mz-tool-stats'), Icons.insights_outlined, '통계', () => _open(context, const PlayStatsScreen())),
       (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', () => _open(context, const QrWalletScreen())),
