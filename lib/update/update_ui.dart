@@ -10,8 +10,11 @@ import 'app_update.dart';
 
 /// 위 줄 🔔 옆 — 새 빌드가 있을 때만 보인다 (빨간 점). 누르면 업데이트 시트
 class UpdateButton extends StatelessWidget {
-  const UpdateButton({super.key, this.update});
+  const UpdateButton({super.key, this.update, this.hideWhen});
   final AppUpdate? update;
+
+  /// 이 버전의 띠(s_top_notice S-23)가 떠 있으면 아이콘은 숨긴다
+  final bool Function(UpdateInfo)? hideWhen;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +23,7 @@ class UpdateButton extends StatelessWidget {
       listenable: u,
       builder: (context, _) {
         final info = u.available;
-        if (info == null) return const SizedBox.shrink();
+        if (info == null || (hideWhen?.call(info) ?? false)) return const SizedBox.shrink();
         return IconButton(
           tooltip: tr('업데이트'),
           onPressed: () => showUpdateSheet(context, info, update: u),

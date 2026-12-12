@@ -19,7 +19,7 @@
 // │ R-6d │ TagCountStepper (− n장 +)          │ 가진 장 수: 0 = 없음 → + 로 구매함, 2장 이상은 배틀 추천에서 그만큼 중복 사용 │ P07 · P01 │
 // │ R-6e │ TagStats (여섯 능력치 막대)          │ 메자스타 태그의 배틀 능력치              │ P01           │
 // │ R-6b │ 시트 그림 누르기 → openImageViewer  │ 공식 그림 크게 (앞 · 뒤 넘기기, 확대)     │ P02 · P08     │
-// │ R-13 │ MzToolRow (r_mezastar_tools)        │ 메자스타 도구: 배틀 추천 · 한 판 기록 · 통계 · QR │ P07 │
+// │ R-13 │ MzToolRow (r_mezastar_tools)        │ 메자스타 도구: 배틀 추천 · 배틀 기록 · 통계 · QR │ P07 │
 // │ R-6c │ 시트 ↗ 공식 페이지 (앱 밖 브라우저)  │ 프렌다 픽 목록 · 태그스타 팝업            │ P09           │
 // │ R-7  │ 필터 시트 (전체 · ♡ · 리본 · 아직 없음 · 등급 · 타입) │ 상품 필터와 같은 상태 줄(MineStateLabel) + 네모 체크 칸 │ P04 · P08 │
 // │ R-8  │ TagSearchSection (B 검색 결과 위)    │ 검색 탭에서 태그 · 게임 이름 찾기         │ P07 · P06     │
@@ -763,7 +763,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
         ),
         if (widget.game == TagGame.mezastar)
           const SliverToBoxAdapter(
-            // R-13 배틀 추천 · 한 판 기록 · 통계 · QR (한국 도감 기준)
+            // R-13 배틀 추천 · 배틀 기록 · 통계 · QR (한국 도감 기준)
             child: MzToolRow(padding: EdgeInsets.fromLTRB(16, 2, 16, 4)),
           ),
         SliverToBoxAdapter(

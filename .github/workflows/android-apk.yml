@@ -148,7 +148,7 @@ jobs:
             echo "::error::shorebird patch 가 실패했습니다 (exit $code). SHOREBIRD_TOKEN 이 만료됐는지, 위 로그를 확인하세요."
             exit "$code"
           fi
-          number=$(grep -m1 -oE 'Published Patch [0-9]+' patch.log | grep -oE '[0-9]+' || true)
+          number=$(grep -m1 -ioE 'Published Patch [0-9]+' patch.log | grep -oE '[0-9]+' || true)
           if [ -z "$number" ]; then
             echo "::error::패치 번호를 읽지 못했습니다 (\"Published Patch n!\" 줄이 없음)"
             exit 1

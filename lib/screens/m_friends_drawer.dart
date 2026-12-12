@@ -777,4 +777,9 @@ List<HelpItem> friendsHelp() => [
   HelpItem(Icons.person_add_alt_outlined, tr('받은 친구 요청')),
   HelpItem.dot(Gp.accent, tr('지난번에 본 뒤 새 사진')),
   HelpItem(Icons.star_rounded, tr('특별 관심 (친구 화면 아래 ★에 소식)'), color: Gp.star),
+  // 같이 쓰는 도감 규칙 — 카드(u_books)에서 옮겨 왔다 (2026-12-12 주인: 카드에는 글 없이)
+  HelpItem(Icons.style_outlined, tr('도감 같이 쓰기: 둘이 같은 메자스타 도감에 구매함 · 좋아요를 표시해요')),
+  HelpItem(Icons.merge_type, tr('시작할 때 두 사람 표시를 합쳐요 — 둘 다 표시한 칸은 구매함이 남아요')),
+  HelpItem(Icons.history, tr('한 칸은 마지막으로 바꾼 사람 것이 남고, 친구가 표시한 칸에는 이름이 보여요')),
+  HelpItem(Icons.logout, tr('언제든 그만둘 수 있어요 — 그만둬도 내 기기의 표시는 그대로예요')),
 ];

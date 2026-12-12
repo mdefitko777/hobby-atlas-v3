@@ -178,12 +178,21 @@ class _DeckCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          SquareSegments<String>(
-            values: const ['tt', 'wbo', 'free'],
-            current: RulesProfile.byId(deck.rulesProfile).id,
-            child: (p) => Text(bbxProfileLabel(p)),
-            onPick: (p) =>
-                store.saveBbxDeck(Deck(id: deck.id, name: deck.name, rulesProfile: p, comboIds: deck.comboIds)),
+          Row(
+            children: [
+              for (final p in const ['tt', 'wbo', 'free'])
+                Flexible(
+                  child: UnderlineTab(
+                    label: bbxProfileLabel(p),
+                    fontSize: Gp.t14,
+                    underline: false,
+                    padding: const EdgeInsets.only(right: 16, top: 6, bottom: 6),
+                    selected: RulesProfile.byId(deck.rulesProfile).id == p,
+                    onTap: () =>
+                        store.saveBbxDeck(Deck(id: deck.id, name: deck.name, rulesProfile: p, comboIds: deck.comboIds)),
+                  ),
+                ),
+            ],
           ),
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 6),

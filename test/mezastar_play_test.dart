@@ -1,4 +1,4 @@
-// 메자스타 도구 — 배틀 계산(피로 · 기절 · 기믹 한 번) · 한 판 기록 · 통계 · 입력 검사 · 저장 · QR 틀 · 화면 4개
+// 메자스타 도구 — 배틀 계산(피로 · 기절 · 기믹 한 번) · 배틀 기록 · 통계 · 입력 검사 · 저장 · QR 틀 · 화면 4개
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -280,7 +280,7 @@ void main() {
     });
   });
 
-  group('한 판 기록 · 통계', () {
+  group('배틀 기록 · 통계', () {
     final d1 = DateTime(2026, 12, 10, 15), d2 = DateTime(2026, 12, 11, 14);
     final plays = [
       _play(
@@ -535,7 +535,7 @@ void main() {
       }
     });
 
-    testWidgets('배틀 추천: 도감 전체에서 추천 · 없는 태그 표시 · 저장 → 한 판 기록 · 칸 눌러 순서 · 3턴 · 다시 열면 그대로', (tester) async {
+    testWidgets('배틀 추천: 도감 전체에서 추천 · 없는 태그 표시 · 저장 → 배틀 기록 · 칸 눌러 순서 · 3턴 · 다시 열면 그대로', (tester) async {
       final empty = UserStore.memory();
       await _pump(tester, const BattleScreen(), empty);
       await tester.tap(find.byKey(const Key('battle-only-mine')));
@@ -563,7 +563,7 @@ void main() {
 
       expect(find.byKey(const Key('battle-why')), findsOneWidget);
 
-      // 저장 → 한 판 기록에 자동으로
+      // 저장 → 배틀 기록에 자동으로
       await tester.tap(find.byKey(const Key('battle-save')));
       await _settle(tester);
       expect(store.mzPlays, hasLength(1));
@@ -596,6 +596,21 @@ void main() {
       expect(find.byKey(const ValueKey('battle-compare-team-1')), findsOneWidget);
       await tester.pageBack();
       await _settle(tester);
+
+      // ★ 높은 쪽만 켜고 끄기
+      await tester.ensureVisible(find.byKey(const Key('battle-goal')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('battle-goal')));
+      await _settle(tester);
+      expect(store.mzBattle['goal'], 'top');
+      expect(tester.widgetList<TagTile>(find.byType(TagTile)).where((t) => t.frame != null), hasLength(1));
+      await tester.tap(find.byKey(const Key('battle-goal')));
+      await _settle(tester);
+      expect(store.mzBattle['goal'], isNull); // 기본값은 적지 않는다
+      // 처음 만든 화면과 같은 기능이 다 있나 (그림 위주로 바꾸며 글자만 뺐다)
+      for (final k in ['battle-new', 'battle-support-pick', 'battle-settings', 'battle-pool-filter', 'battle-log']) {
+        expect(find.byKey(Key(k), skipOffstage: false), findsWidgets, reason: k);
+      }
 
       // 덱 저장 → 내 덱 시트에 내 3장 + 그때 상대
       await tester.tap(find.byKey(const ValueKey('battle-deck-save-r0')));
@@ -920,7 +935,7 @@ void main() {
       expect(plans.first.attackers, hasLength(3));
     });
 
-    testWidgets('한 판 기록: 가게 · 금액 검사 → 볼 → 잡은 두 마리 중 하나만 사기 → 교환 · 구매함 · 되돌리기', (tester) async {
+    testWidgets('배틀 기록: 가게 · 금액 검사 → 볼 → 잡은 두 마리 중 하나만 사기 → 교환 · 구매함 · 되돌리기', (tester) async {
       final store = UserStore.memory();
       await _pump(tester, const PlayLogScreen(), store);
       expect(find.text('판이 끝나면 여기에 적어 두세요'), findsOneWidget);
@@ -991,7 +1006,7 @@ void main() {
       expect(store.tagOwned, isEmpty);
     });
 
-    testWidgets('한 판 기록: 교환 찬스 → 내준 것은 안 넣고 받은 것만 · 손대지 않은 옛 기록은 그대로', (tester) async {
+    testWidgets('배틀 기록: 교환 찬스 → 내준 것은 안 넣고 받은 것만 · 손대지 않은 옛 기록은 그대로', (tester) async {
       const old = MzCapture(
         price: 1500,
         target: 'mz-intl:1-1-001',
@@ -1089,13 +1104,19 @@ void main() {
         ..saveMzPlay(at('3', '이마트 천호점'));
       await _pump(tester, const PlayStatsScreen(), store);
       expect(find.text('4,500원'), findsWidgets);
+      Future<void> open() async {
+        await tester.tap(find.byKey(const Key('stats-store')));
+        await _settle(tester);
+      }
+
+      await open();
+      expect(find.text('3,000원'), findsOneWidget); // 가게마다 쓴 돈
       await tester.tap(find.byKey(const ValueKey('stats-store-이마트 천호점')));
       await _settle(tester);
       expect(find.text('3,000원'), findsWidgets);
       expect(find.text('4,500원'), findsNothing);
-      final label = tester.renderObject<RenderParagraph>(
-        find.descendant(of: find.byKey(const ValueKey('stats-store-이마트 명일점')), matching: find.byType(RichText)),
-      );
+      await open();
+      final label = tester.renderObject<RenderParagraph>(find.text('이마트 명일점'));
       expect(label.size.width, greaterThanOrEqualTo(label.getMaxIntrinsicWidth(double.infinity)));
       await tester.tap(find.byKey(const ValueKey('stats-store-모든 가게')));
       await _settle(tester);
@@ -1144,7 +1165,17 @@ void main() {
       expect(find.text('3,000원'), findsWidgets);
       expect(find.byKey(const ValueKey('stats-ball-great')), findsOneWidget);
       expect(find.byKey(const ValueKey('stats-grade-6')), findsOneWidget);
-      expect(find.textContaining('나온 비율 100%'), findsOneWidget);
+      expect(find.text('나옴 100%'), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('stats-grade-6')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('stats-grade-6')));
+      await _settle(tester);
+      expect(find.text('나옴 100%'), findsOneWidget); // 누르면 나온 비율
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('stats-target-mz-intl:1-1-001')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.byKey(const ValueKey('stats-target-mz-intl:1-1-001')), findsOneWidget);
     });
 

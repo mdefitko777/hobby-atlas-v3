@@ -29,7 +29,8 @@ class SectionHeader extends StatelessWidget {
     final row = Padding(
       padding: padding,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        // 한 줄 제목은 오른쪽 아이콘과 가운데를 맞춘다 (보조 글이 있으면 위 맞춤)
+        crossAxisAlignment: subtitle.isEmpty ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
           Container(
             width: 4,

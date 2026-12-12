@@ -7,7 +7,7 @@
 // │ 번호 │ Flutter 위젯명                     │ 비즈니스 명칭(한글)                    │ 원칙(P번호)   │
 // │ T-1  │ AppBar + ToolIcon(책갈피)           │ 보유 부품만 보기 (고르기 시트에도 같은 값) │ P07 · P04     │
 // │ T-2  │ UnderlineTab 3개                    │ 만들기 · 저장 n · 덱 n                  │ P06           │
-// │ T-3  │ SquareSegments                     │ BX·UX / CX / CX 확장 (구성 바꾸기)      │ P04 · P08     │
+// │ T-3  │ UnderlineTab (밑줄 없이)            │ BX·UX / CX / CX 확장 (구성 바꾸기)      │ P04 · P08     │
 // │ T-4  │ 이름 판 + 규칙 줄                    │ 상자 이름(한 · 일 · 영) · 맞음 ✓ / 안 맞는 이유 │ P01 · P09 │
 // │ T-5  │ 칸 줄(사진 · 이름 · 무게) → 아래 시트 │ 부품 칸 → 부품 고르기 (사진 · 종류 · 보유 책갈피) │ P07 · P01 │
 // │ T-5a │ 시트의 GpSearchBar + ToolIcon        │ 부품 찾기 · 보유한 것만                 │ P07           │
@@ -148,16 +148,25 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
           child: Row(
             children: [
               Expanded(
-                child: SquareSegments<BbxFrame>(
-                  // T-3 P04
-                  values: BbxFrame.values,
-                  current: _frame,
-                  child: (f) => Text(f.label),
-                  onPick: (f) => setState(() => _frame = f),
+                // T-3 P04 — 맨 윗줄 탭에 이미 밑줄이 있어 여기는 글자만 (네모 세그먼트는 필터 시트에서만, 2026-12-12)
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final f in BbxFrame.values)
+                        UnderlineTab(
+                          label: f.label,
+                          fontSize: Gp.t14,
+                          underline: false,
+                          selected: _frame == f,
+                          onTap: () => setState(() => _frame = f), // STATE: 구성
+                        ),
+                    ],
+                  ),
                 ),
               ),
               ToolIcon(

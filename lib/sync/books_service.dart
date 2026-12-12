@@ -129,6 +129,9 @@ class BooksService extends ChangeNotifier {
   /// 서버에 함수가 없다 (docs/supabase-v3-books.sql 안 돌림) — 화면은 「같이 쓰기」를 숨긴다
   bool unavailable = false;
 
+  /// 이번 로그인에서 목록을 한 번이라도 받았나 (빈 목록 ≠ 아직 안 받음)
+  bool loaded = false;
+
   Timer? _pushTimer;
   bool _applying = false;
   bool _pushing = false;
@@ -215,12 +218,14 @@ class BooksService extends ChangeNotifier {
   void clear() {
     _pushTimer?.cancel();
     books = const [];
+    loaded = false;
     unavailable = false;
     notifyListeners();
   }
 
   void _applyList(Object? raw) {
     books = [for (final b in jList(raw)) ?SharedBook.parse(b)];
+    loaded = true;
     unavailable = false;
     final active = activeOf(bookKindMezastar);
     if (active != null) _pull(active);

@@ -189,8 +189,9 @@ void main() {
       expect(find.text('같이 쓰자는 요청이 왔어요'), findsOneWidget);
       await tester.tap(find.text('메자스타 도감 · 곰돌'));
       await settle(tester);
-      expect(find.text('메자스타 도감 같이 쓰기'), findsOneWidget);
-      expect(find.textContaining('그만둬도 내 기기의 표시는 그대로'), findsOneWidget);
+      expect(find.byKey(const ValueKey('book-status')), findsOneWidget);
+      expect(find.byKey(const ValueKey('book-decline')), findsOneWidget);
+      expect(find.textContaining('그만둬도'), findsNothing); // 규칙 글은 사용법으로 (friendsHelp)
       await tester.tap(find.byKey(const ValueKey('book-accept')));
       await settle(tester);
       expect(server.books.single['status'], 'active');

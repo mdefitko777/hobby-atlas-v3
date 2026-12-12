@@ -1,4 +1,4 @@
-// 메자스타 한 판 기록 (lib/logic/mezastar_play.dart) · 기본 금액. payload 에 넣지 않음.
+// 메자스타 배틀 기록 (lib/logic/mezastar_play.dart) · 기본 금액. payload 에 넣지 않음.
 // 기록은 계정 기기 기록으로 맞춘다 (device_state 'mz_plays' — 내 기기들끼리만, 다른 사용자와 섞이지 않음).
 // 기본 금액은 이 기기에만 (가게마다 달라 기기를 따라간다).
 part of '../user_store.dart';
@@ -7,7 +7,7 @@ mixin _MezastarLocal on ChangeNotifier {
   void _changed();
   String _now();
 
-  /// 한 판 기록 — 새 판부터
+  /// 배틀 기록 — 새 판부터
   final List<MzPlay> mzPlays = [];
 
   /// 한 번 금액 기본값 (원) — 기록 칸에 미리 채운다

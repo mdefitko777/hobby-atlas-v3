@@ -1,4 +1,4 @@
-// 메자스타 한 판 기록 · 통계 (순수 Dart). 저장은 UserStore local_state 'mz_plays' (계정 기기 기록으로 맞춤),
+// 메자스타 배틀 기록 · 통계 (순수 Dart). 저장은 UserStore local_state 'mz_plays' (계정 기기 기록으로 맞춤),
 // 화면은 lib/screens/r_play_log_screen.dart · r_play_stats_screen.dart.
 //
 // 한 판 = 시작 1번(시작 금액) + 볼 던지기. 순서는 게임 그대로 (공식 플레이 방법 · 2026-12-12 주인):
