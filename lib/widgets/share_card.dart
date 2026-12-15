@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import '../theme.dart';
 import 'icons.dart';
 import 'images.dart';
+import 'qr_mark.dart';
 import 'sections.dart';
 import 'tier_cell.dart' show CellTier;
 
@@ -34,9 +35,12 @@ Future<Uint8List?> captureCard(GlobalKey key, {double pixelRatio = 3}) async {
 
 /// 카드 틀 — 흰 면 · 큰 모서리 · 아래 워터마크
 class ShareCardFrame extends StatelessWidget {
-  const ShareCardFrame({super.key, required this.handle, required this.child});
+  const ShareCardFrame({super.key, required this.handle, required this.child, this.qr});
   final String handle;
   final Widget child;
+
+  /// 오른쪽 아래 QR (상품 카드) — 있으면 워터마크가 그 왼쪽 아래로
+  final Widget? qr;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -54,6 +58,7 @@ class ShareCardFrame extends StatelessWidget {
         child,
         const SizedBox(height: 14),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Container(
               width: 14,
@@ -66,6 +71,7 @@ class ShareCardFrame extends StatelessWidget {
               key: const ValueKey('share-watermark'),
               style: TextStyle(fontSize: Gp.t11, color: Gp.faint, fontWeight: FontWeight.w700),
             ),
+            if (qr case final q?) ...[const SizedBox(width: 12), q],
           ],
         ),
       ],
@@ -260,6 +266,248 @@ class GuideShareCard extends StatelessWidget {
             children: [for (final t in tiers) Container(width: cell, height: cell, color: cellColor(t))],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 공유 카드의 공식 로고 한 칸 — 높이를 맞추고 너비는 로고 모양대로 (흰 로고는 [bg] 를 깐다)
+class KitLogo extends StatelessWidget {
+  const KitLogo(this.image, {super.key, this.bg, this.width = 92});
+  final String image;
+  final Color? bg;
+
+  /// 로고 칸 너비 (넓은 로고는 줄여서 들어간다)
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(4),
+    child: Container(
+      width: width,
+      height: 26,
+      color: bg,
+      padding: bg == null ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      child: AppImage(image, fit: BoxFit.contain),
+    ),
+  );
+}
+
+/// (c) 상품 하나 (B 站 공유 카드처럼, 2026-12-15) — 공식 로고 · 이름과 정가 · 발매일 / 같은 크기 사진 칸 / 아래 띠에 로고 · QR.
+/// 그림은 눌러 볼 수 없으니 사진을 모두 같은 크기로 (주인 2026-12-15). 밤 모드와 상관없이 같은 색
+class KitShareCard extends StatelessWidget {
+  const KitShareCard({
+    super.key,
+    required this.image,
+    required this.name,
+    required this.handle,
+    required this.link,
+    this.subName = '',
+    this.gallery = const [],
+    this.logos = const [],
+    this.date = '',
+    this.price = '',
+    this.pbRange = '',
+  });
+
+  final String image;
+  final String name;
+
+  /// 이름 아래 작은 줄 (일본어 이름)
+  final String subName;
+  final String handle;
+
+  /// QR 에 담을 주소 (kitShareUrl)
+  final String link;
+  final List<String> gallery;
+
+  /// 공식 로고 (라인 · 작품) — 맨 위 줄. 글자는 쓰지 않는다 (주인 2026-12-15: 한정 · 피규어 같은 글은 빼고 공식 아이콘만)
+  final List<KitLogo> logos;
+
+  /// 발매일 (달력 아이콘과) · 정가 (오른쪽 큰 글자) · PB 예약 기간
+  final String date, price, pbRange;
+
+  static const _ink = Color(0xFF16181D);
+  static const _muted = Color(0xFF8A8F99);
+
+  /// 사진 수 → (보일 장 수, 한 줄 칸 수): 1 → 1, 2 → 2, 3 → 3, 4–5 → 2 × 2, 6 이상 → 3 × 2
+  static (int, int) grid(int n) => switch (n) {
+    <= 0 => (0, 1),
+    1 => (1, 1),
+    2 => (2, 2),
+    3 => (3, 3),
+    4 || 5 => (4, 2),
+    _ => (6, 3),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final pics = <String>[
+      if (image.isNotEmpty) image,
+      for (final g in gallery)
+        if (g.isNotEmpty && g != image) g,
+    ];
+    final (shown, cols) = grid(pics.length);
+    return SizedBox(
+      width: shareCardWidth,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: ColoredBox(
+          color: Colors.white,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 위 → 아래: 공식 로고 / 이름 ─ 정가 / 일본어 이름 ─ 발매일 / (PB 예약)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (logos.isNotEmpty) ...[
+                      Row(
+                        children: [
+                          for (final (i, l) in logos.indexed) ...[if (i > 0) const SizedBox(width: 12), l],
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: _ink,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                        if (price.isNotEmpty) ...[
+                          const SizedBox(width: 12),
+                          Text(
+                            price,
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _ink),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (subName.isNotEmpty || date.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                subName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: _muted, height: 1.4),
+                              ),
+                            ),
+                            if (date.isNotEmpty) ...[
+                              const SizedBox(width: 12),
+                              const Icon(Icons.event_outlined, size: 14, color: _muted),
+                              const SizedBox(width: 3),
+                              Text(
+                                date,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _muted),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    if (pbRange.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            const Icon(Icons.schedule, size: 14, color: _muted),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                pbRange,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, color: _muted),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (shown > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: GridView.count(
+                    crossAxisCount: cols,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 4,
+                    children: [
+                      for (final p in pics.take(shown))
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: ColoredBox(
+                            color: const Color(0xFFF4F5F7),
+                            child: AppImage(p, fit: BoxFit.cover, placeholder: name),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                decoration: BoxDecoration(gradient: Gp.accentGradient),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: Image.asset('assets/app_icon.png', width: 22, height: 22),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Hobby Atlas',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
+                          if (handle.isNotEmpty)
+                            Text(
+                              '@$handle',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white.withValues(alpha: 0.85),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: QrMark(link, key: const ValueKey('share-qr'), size: 58),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
