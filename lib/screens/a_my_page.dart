@@ -6,7 +6,7 @@
 // │ A-21b│ 숫자 줄 끝 공유 아이콘 → V 공유 카드  │ 내 컬렉션 카드 (그림으로 공유 · 저장)      │ P07 · P10     │
 // │ A-22 │ _LikedSoon                         │ 좋아요 중 날짜가 다가오는 것 (PB 마감 · 발매) │ P01     │
 // │ A-23 │ _OwnedRow                          │ 최근 산 것 (가로 줄 · 이름 두 줄)                   │ P08 · P07 │
-// │ A-24 │ _SpecialFeed                       │ 특별 관심 친구가 최근 담은 것            │ P01           │
+// │ A-24 │ SpecialFeed (m_friends)                 │ 특별 관심 친구가 최근 담은 것            │ P01           │
 // │ A-25 │ FindBar (홈 검색창 자리)             │ 내 것에서 찾기 + 필터 → 숫자 · 목록이 같이 좁혀짐 │ P04 · P07 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 import 'package:flutter/material.dart';
@@ -19,11 +19,11 @@ import '../logic/data_labels.dart';
 import '../logic/kit_rules.dart';
 import '../marks.dart';
 import '../models.dart';
-import '../sync/account.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'd_kit_detail_screen.dart';
 import 'f_collection_screen.dart' show CollectionJump;
+import 'm_friends_drawer.dart' show SpecialFeed;
 import 'v_share_sheet.dart' show openCollectionShare;
 
 class MyPageView extends StatefulWidget {
@@ -91,7 +91,7 @@ class _MyPageViewState extends State<MyPageView> {
         ),
         _Section(
           icon: Icon(Icons.star_rounded, size: Gp.iM, color: Gp.star),
-          child: const _SpecialFeed(),
+          child: const SpecialFeed(), // 친구 서랍과 같은 것 (2026-12-15 하나로)
         ),
       ],
     );
@@ -214,92 +214,6 @@ class _OwnedRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A-24 특별 관심 — 친구 서랍에서 ★ 한 친구들이 최근 담은 것
-class _SpecialFeed extends StatefulWidget {
-  const _SpecialFeed();
-
-  @override
-  State<_SpecialFeed> createState() => _SpecialFeedState();
-}
-
-class _SpecialFeedState extends State<_SpecialFeed> {
-  bool _asked = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final account = AccountScope.of(context);
-    final special = UserStore.instance.specialFriends;
-    if (!account.signedIn || special.isEmpty) return const _Empty(icon: Icons.star_border_rounded);
-    final friends = account.friends;
-    if (!_asked) {
-      _asked = true;
-      for (final h in special) {
-        friends.collection(h).then((_) {}, onError: (Object _) {});
-      }
-    }
-    final cat = Catalog.instance;
-    final events = <(String name, String status, Kit kit, DateTime at)>[];
-    for (final h in special) {
-      final c = friends.collections[h];
-      if (c == null) continue;
-      for (final e in c.items.entries) {
-        final kit = cat.byId[e.key];
-        final at = DateTime.tryParse('${e.value['updated_at'] ?? ''}');
-        final st = '${e.value['status'] ?? ''}';
-        if (kit == null || at == null || (st != 'owned' && st != 'wanted')) continue;
-        events.add((c.profile.name, st, kit, at.toLocal()));
-      }
-    }
-    events.sort((a, b) => b.$4.compareTo(a.$4));
-    if (events.isEmpty) return const _Empty(icon: Icons.star_border_rounded);
-    return Column(
-      children: [
-        for (final (name, st, kit, at) in events.take(4))
-          InkWell(
-            onTap: () => openKitDetail(context, kit),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 13,
-                    backgroundColor: Gp.soft,
-                    child: Text(
-                      name.isEmpty ? '?' : name.substring(0, 1),
-                      style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    name,
-                    style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(width: 6),
-                  st == 'owned' ? OwnedIcon(size: Gp.iS) : LikedIcon(),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      kit.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: Gp.t14),
-                    ),
-                  ),
-                  Text(
-                    _ago(at),
-                    style: TextStyle(fontSize: Gp.t11, color: Gp.faint),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  String _ago(DateTime at) => timeAgo(at, now: appNow());
 }
 
 /// 비어 있을 때 — 흐린 아이콘 하나

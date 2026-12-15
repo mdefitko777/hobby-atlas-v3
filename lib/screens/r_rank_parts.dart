@@ -19,9 +19,11 @@ import '../marks.dart';
 import '../models.dart' show CollectStatus;
 import '../theme.dart';
 import '../widgets.dart';
-import 'r_battle_parts.dart' show BattlePic, RankNum, WinTag, turnsOf;
+import 'r_battle_parts.dart' show BattlePic, RankNum, RankPic, WinTag, turnsOf;
+
+export 'r_battle_parts.dart' show RankPic;
 import 'r_battle_rules.dart';
-import 'r_mezastar_screen.dart' show MissingTag, TagFilter, showTagFilter, showTagSheet, typeIcon;
+import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_tag_facts.dart';
 import 'r_rank_sheets.dart';
@@ -194,88 +196,6 @@ class _RankCalcState<T> extends State<RankCalc<T>> {
 }
 
 // ── 작은 조각 ──────────────────────────────────────────────────────────────────────
-
-/// 태그 그림 칸. [number] = 왼쪽 위 순위, [corner] = 오른쪽 위 표시, [missing] = 「없음」
-class RankPic extends StatelessWidget {
-  const RankPic(
-    this.card, {
-    super.key,
-    this.width,
-    required this.height,
-    this.number,
-    this.corner,
-    this.missing = false,
-    this.onTap,
-  });
-  final TagCard card;
-  final double? width;
-  final double height;
-  final int? number;
-  final Widget? corner;
-  final bool missing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final box = SizedBox(
-      width: width,
-      height: height,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(Gp.radius),
-              child: ColoredBox(
-                color: Gp.soft,
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: AppImage(card.image, fit: BoxFit.contain),
-                ),
-              ),
-            ),
-          ),
-          if (number case final n?) Positioned(left: 0, top: 0, child: _RankNo(n)),
-          if (corner != null) Positioned(right: 2, top: 2, child: corner!),
-          if (missing) Positioned(left: 0, bottom: 0, child: MissingTag(card)),
-        ],
-      ),
-    );
-    if (onTap == null) return box;
-    return Semantics(
-      button: true,
-      label: card.name,
-      child: GestureDetector(onTap: onTap, child: box),
-    );
-  }
-}
-
-/// 그림 왼쪽 위 순위 (1위 = 금색)
-class _RankNo extends StatelessWidget {
-  const _RankNo(this.n);
-  final int n;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 22),
-    height: 22,
-    padding: const EdgeInsets.symmetric(horizontal: 5),
-    decoration: BoxDecoration(
-      color: n == 1 ? Gp.star : Gp.accent,
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(Gp.radius),
-        bottomRight: Radius.circular(Gp.radius),
-      ),
-    ),
-    child: Center(
-      widthFactor: 1,
-      child: Text(
-        '$n',
-        textScaler: TextScaler.noScaling,
-        style: const TextStyle(fontSize: Gp.t12, height: 1, fontWeight: FontWeight.w800, color: Colors.white),
-      ),
-    ),
-  );
-}
 
 /// 그림 위 둥근 표시 — 깃발 = 지금 내 태그로 이긴다(잡으러 갈 수 있다) · ＋ 없는 태그.
 /// 전에는 ✓ 였는데 「가진 태그」로 읽혔다 (주인 2026-12-13)
@@ -748,7 +668,7 @@ class RankPlanRow extends StatelessWidget {
         color: Gp.panel,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Gp.radius),
-          side: BorderSide(color: rank == 1 ? Gp.accent : Gp.line, width: rank == 1 ? 1.5 : 0.5),
+          side: BorderSide(color: rank == 1 ? Gp.star : Gp.line, width: rank == 1 ? 1.5 : 0.5), // 1위 = 금색 (2026-12-15)
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(Gp.radius),

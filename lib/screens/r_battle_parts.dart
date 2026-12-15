@@ -236,30 +236,107 @@ class BattlePic extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
+  Widget build(BuildContext context) => RankPic(
+    card,
+    width: size,
+    height: size,
+    radius: Gp.rSmall,
+    corner: turns == null ? null : TurnBadge(turns!),
+    missing: missing,
+    dim: missing || faint,
+    onTap: onTap,
+  );
+}
+
+/// 태그 그림 칸 — 순위 · 배틀 추천이 같이 쓴다 (2026-12-15 하나로). [number] = 왼쪽 위 순위, [corner] = 오른쪽 위 표시, [missing] = 「없음」
+class RankPic extends StatelessWidget {
+  const RankPic(
+    this.card, {
+    super.key,
+    this.width,
+    required this.height,
+    this.number,
+    this.corner,
+    this.missing = false,
+    this.dim = false,
+    this.radius = Gp.radius,
+    this.onTap,
+  });
+  final TagCard card;
+  final double? width;
+  final double height;
+  final int? number;
+  final Widget? corner;
+  final bool missing;
+
+  /// 흐리게 (배틀 추천: 없는 태그 · 앱이 채운 칸)
+  final bool dim;
+  final double radius;
+  final VoidCallback? onTap;
+
+  @override
   Widget build(BuildContext context) {
-    final pic = SizedBox.square(
-      dimension: size,
+    final box = SizedBox(
+      width: width,
+      height: height,
       child: Stack(
         children: [
           Positioned.fill(
             child: Opacity(
-              opacity: missing || faint ? 0.55 : 1,
+              opacity: dim ? 0.55 : 1,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(Gp.rSmall),
+                borderRadius: BorderRadius.circular(radius),
                 child: ColoredBox(
                   color: Gp.soft,
-                  child: AppImage(card.image, fit: BoxFit.contain),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: AppImage(card.image, fit: BoxFit.contain),
+                  ),
                 ),
               ),
             ),
           ),
-          if (turns case final t?) Positioned(right: 0, top: 0, child: TurnBadge(t)),
+          if (number case final n?) Positioned(left: 0, top: 0, child: _RankNo(n)),
+          if (corner != null) Positioned(right: 2, top: 2, child: corner!),
           if (missing) Positioned(left: 0, bottom: 0, child: MissingTag(card)),
         ],
       ),
     );
-    return onTap == null ? pic : GestureDetector(onTap: onTap, child: pic);
+    if (onTap == null) return box;
+    return Semantics(
+      button: true,
+      label: card.name,
+      child: GestureDetector(onTap: onTap, child: box),
+    );
   }
+}
+
+/// 그림 왼쪽 위 순위 (1위 = 금색)
+class _RankNo extends StatelessWidget {
+  const _RankNo(this.n);
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minWidth: 22),
+    height: 22,
+    padding: const EdgeInsets.symmetric(horizontal: 5),
+    decoration: BoxDecoration(
+      color: n == 1 ? Gp.star : Gp.accent,
+      borderRadius: const BorderRadius.only(
+        topLeft: Radius.circular(Gp.radius),
+        bottomRight: Radius.circular(Gp.radius),
+      ),
+    ),
+    child: Center(
+      widthFactor: 1,
+      child: Text(
+        '$n',
+        textScaler: TextScaler.noScaling,
+        style: const TextStyle(fontSize: Gp.t12, height: 1, fontWeight: FontWeight.w800, color: Colors.white),
+      ),
+    ),
+  );
 }
 
 /// RB-17 고른 조합의 3장 — 크게. 그림을 누르면 [onCard] (상세)
@@ -648,7 +725,11 @@ class RankNum extends StatelessWidget {
     child: Text(
       '$n',
       textAlign: TextAlign.center,
-      style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w800, color: n == 1 ? Gp.accent : Gp.muted),
+      style: TextStyle(
+        fontSize: Gp.t14,
+        fontWeight: FontWeight.w800,
+        color: n == 1 ? Gp.star : Gp.muted,
+      ), // 1위 = 금색 (순위 화면과 같이, 2026-12-15)
     ),
   );
 }

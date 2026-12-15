@@ -162,14 +162,14 @@ class _RankScreenState extends State<RankScreen> {
   /// 고를 수 있는 탄 — 배틀 수치가 있는 태그가 든 것
   List<TagSet> _sets(MzData d) => [
     for (final s in d.kr.sets)
-      if (!s.extra && d.foePool.any((c) => c.battle != null && c.setIds.contains(s.id))) s,
+      if (!s.extra && d.battleFoes.any((c) => c.setIds.contains(s.id))) s,
   ];
 
   List<TagCard> _cardsIn(MzData d, Iterable<TagSet> sets) {
     final ids = {for (final s in sets) s.id};
     return [
-      for (final c in d.foePool)
-        if (c.battle != null && c.setIds.any(ids.contains)) c,
+      for (final c in d.battleFoes)
+        if (c.setIds.any(ids.contains)) c,
     ];
   }
 
@@ -419,15 +419,7 @@ class _RankScreenState extends State<RankScreen> {
           roll: _roll,
           gims: _gims,
           onFoe: () async {
-            final c = await pickMzTag(
-              context,
-              [
-                for (final c in d.foePool)
-                  if (c.battle != null) c,
-              ],
-              title: tr('상대'),
-              sets: d.kr.sets,
-            );
+            final c = await pickMzTag(context, d.battleFoes, title: tr('상대'), sets: d.kr.sets);
             if (c == null || !mounted) return;
             _change(() {
               _foe = c;
@@ -593,12 +585,12 @@ class _RankScreenState extends State<RankScreen> {
   );
 
   Widget _goal(MzData d, RankPool pool, UserStore store, bool wide) {
-    final seen = <String>{};
     final targets = [
-      for (final id in store.tagLiked)
-        if (store.tagStatus(id) == CollectStatus.wanted)
-          if (d.byId[id] case final c? when !c.isSupport && c.battle != null && seen.add(c.tagId))
-            if (!store.tagHidden(c.tagId)) d.byTag[c.tagId]!,
+      for (final c in d.mine([
+        for (final id in store.tagLiked)
+          if (store.tagStatus(id) == CollectStatus.wanted) id,
+      ]))
+        if (!store.tagHidden(c.tagId)) d.byTag[c.tagId]!,
     ];
     if (targets.isEmpty) return EmptyView(message: tr('좋아요를 누른 태그가 여기에 모여요'), icon: Icons.favorite_border);
     Widget detail(String id) => FoeDetail(key: ValueKey('rank-goal-$id'), pool: pool, card: d.byTag[id]!, mine: true);
