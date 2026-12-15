@@ -60,6 +60,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'guide/guide_search.dart' show openUnitInGuide;
 import 't_photo_screen.dart' show KitPhotoStrip;
+import 'v_share_sheet.dart' show openKitShare;
 import 'x_manual_screen.dart' show openManual;
 
 /// 상품 상세 열기 — 폰: 오른쪽에서 밀려 들어옴 / 넓은 화면: 오른쪽 칸 (detail_pane.dart)
@@ -437,8 +438,11 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
     );
   }
 
-  /// D-18 이 상품 링크 보내기 — 받은 사람이 Hobby Atlas 가 있으면 이 상세로, 없으면 Gunpula 웹에서
-  Future<void> _share() async {
+  /// D-18 상품 카드 (사진 + QR) — 시트에서 공유 · 저장 · 링크만 보내기 (2026-12-15)
+  Future<void> _share() => openKitShare(context, k, onLink: _shareLink, loaders: widget.loaders);
+
+  /// 이 상품 링크 보내기 — 받은 사람이 Hobby Atlas 가 있으면 이 상세로, 없으면 Gunpula 웹에서
+  Future<void> _shareLink() async {
     try {
       await SharePlus.instance.share(
         ShareParams(

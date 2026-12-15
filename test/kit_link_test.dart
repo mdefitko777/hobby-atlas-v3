@@ -9,6 +9,7 @@ import 'package:hobby_atlas/screens/d_kit_detail_screen.dart';
 import 'package:hobby_atlas/screens/e_photo_find_screen.dart';
 import 'package:hobby_atlas/share/share_intake.dart';
 import 'package:hobby_atlas/theme.dart';
+import 'package:hobby_atlas/widgets.dart' show KitShareCard;
 
 import 'layout_test.dart' show fakeLoaders;
 
@@ -68,6 +69,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(KitDetailScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('share-kit')), findsOneWidget);
+
+    // D-18 공유 → 상품 카드(사진 · QR) 시트: 그림 공유 · 저장 · 링크만 보내기
+    await tester.tap(find.byKey(const ValueKey('share-kit')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(KitShareCard), findsOneWidget);
+    expect(find.byKey(const ValueKey('share-qr')), findsOneWidget);
+    for (final k in ['share-card-share', 'share-card-save', 'share-card-link']) {
+      expect(find.byKey(ValueKey(k)), findsOneWidget, reason: k);
+    }
     expect(tester.takeException(), isNull);
   });
 }
