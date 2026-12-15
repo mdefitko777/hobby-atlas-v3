@@ -398,10 +398,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
     body: FutureBuilder<MzData>(
       future: _data,
       builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) return const LoadingView();
-        if (snap.hasError) {
-          return ErrorView(message: '${snap.error}', onRetry: () => setState(() => _data = loadMzData()));
-        }
+        if (mzWaiting(snap, () => setState(() => _data = loadMzData())) case final w?) return w;
         final data = snap.data!;
         _fill(data);
         return Form(

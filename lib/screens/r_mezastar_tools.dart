@@ -64,6 +64,12 @@ class MzData {
     ];
   }();
 
+  /// 상대로 고를 수 있는 태그 가운데 배틀 수치가 있는 것 (최신 탄 먼저)
+  late final List<TagCard> battleFoes = [
+    for (final c in foePool)
+      if (c.battle != null) c,
+  ];
+
   /// 한국 지금 서포트 포켓몬 티켓 (공식 사이트 목록 순서)
   List<TagCard> get supports => [
     for (final c in kr.cards)
@@ -86,15 +92,18 @@ class MzData {
     return out;
   }();
 
-  /// 내 구매함의 메자스타 태그 (국제판, 배틀 수치가 있는 것) — 한 태그 한 번
-  List<TagCard> mine(Set<String> owned) {
+  /// 인쇄 id 들(구매함 · 좋아요 · 같이 쓰는 도감)의 메자스타 태그 (국제판, 배틀 수치가 있는 것) — 한 태그 한 번
+  List<TagCard> mine(Iterable<String> ids) {
     final seen = <String>{};
     return [
-      for (final id in owned)
+      for (final id in ids)
         if (byId[id] case final TagCard c when !c.isSupport && c.battle != null && seen.add(c.tagId)) c,
     ];
   }
 }
+
+/// 마지막으로 만든 것 — 도감 파일이 같으면 다시 만들지 않는다 (화면마다 열 때 목록 · 색인을 새로 짜던 것, 2026-12-15)
+MzData? _lastData;
 
 /// 불러오기 (테스트는 TagAtlas.source 를 바꿔 끼운다)
 Future<MzData> loadMzData() async {
@@ -108,13 +117,34 @@ Future<MzData> loadMzData() async {
       // 그 지역만 건너뛴다
     }
   }
-  return MzData(kr, others);
+  final last = _lastData;
+  if (last != null &&
+      identical(last.kr, kr) &&
+      last.others.length == others.length &&
+      [for (var i = 0; i < others.length; i++) identical(last.others[i], others[i])].every((x) => x)) {
+    return last;
+  }
+  return _lastData = MzData(kr, others);
+}
+
+/// 같은 칸은 한 번만 바꾼다 — 순위는 화면을 그릴 때마다 수백 장을 바꿨다
+final _fighters = Expando<MzFighter>('fighterOf');
+
+/// 기다리는 중 · 못 받음 화면 (받았으면 null) — 배틀 추천 · 배틀 기록이 같이 쓴다
+Widget? mzWaiting(AsyncSnapshot<MzData> snap, VoidCallback onRetry) {
+  if (snap.connectionState != ConnectionState.done) return const LoadingView();
+  if (snap.hasError) return ErrorView(message: '${snap.error}', onRetry: onRetry);
+  return null;
 }
 
 /// 태그 → 엔진이 쓰는 모양 (배틀 수치가 없으면 null)
 MzFighter? fighterOf(TagCard c) {
   final b = c.battle;
   if (b == null) return null;
+  return _fighters[c] ??= _makeFighter(c, b);
+}
+
+MzFighter _makeFighter(TagCard c, TagBattle b) {
   final base = b.moves.where((m) => !m.gimmick).firstOrNull;
   return MzFighter(
     id: c.tagId,

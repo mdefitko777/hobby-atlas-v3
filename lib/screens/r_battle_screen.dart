@@ -326,10 +326,7 @@ class _BattleScreenState extends State<BattleScreen> {
       body: FutureBuilder<MzData>(
         future: _data,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const LoadingView();
-          if (snap.hasError) {
-            return ErrorView(message: '${snap.error}', onRetry: () => setState(() => _data = loadMzData()));
-          }
+          if (mzWaiting(snap, () => setState(() => _data = loadMzData())) case final w?) return w;
           final data = snap.data!;
           if (!_restored) {
             _restore(data);
@@ -881,12 +878,7 @@ class _BattleScreenState extends State<BattleScreen> {
           for (final e in book.items.entries)
             if (e.value.status == CollectStatus.owned) e.key,
         };
-        final byId = data.byId;
-        final seen = <String>{};
-        shared = [
-          for (final id in ids)
-            if (byId[id] case final c? when c.battle != null && !c.isSupport && seen.add(c.tagId)) c,
-        ];
+        shared = data.mine(ids);
       }
     } on Object {
       shared = const []; // 계정 · 같이 쓰는 도감이 아직 없음 (테스트 · 로그인 전)
