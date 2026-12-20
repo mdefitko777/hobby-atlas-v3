@@ -12,6 +12,10 @@ const restockIcon = Icons.autorenew;
 const marketIcon = Icons.show_chart;
 const paidIcon = Icons.account_balance_wallet_outlined;
 
+/// 내 기록의 보관 장소 · 메모 (상세 D-5c)
+const storageIcon = Icons.inventory_2_outlined;
+const noteIcon = Icons.sticky_note_2_outlined;
+
 /// 채널 관리 아이콘: 짧은 선(왼쪽 위) · 긴 선(가운데) · 짧은 선(오른쪽 아래)
 class ChannelGlyph extends StatelessWidget {
   ChannelGlyph({super.key, this.size = 22, Color? color}) : color = color ?? Gp.ink;

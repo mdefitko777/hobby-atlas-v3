@@ -189,7 +189,7 @@ List<Widget> _changeNotes(List<String> notes) => [
       style: const TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700),
     ),
     const SizedBox(height: 6),
-    for (final n in notes)
+    for (final n in notes.take(3)) // 새 글은 세 줄까지 (docs/update-notes.md) — 전에 나간 긴 목록도 세 줄만
       Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(

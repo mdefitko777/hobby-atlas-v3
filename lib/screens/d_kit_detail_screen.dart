@@ -10,9 +10,9 @@
 // │ D-4  │ 제목 (일본어 이름은 공식 정보 시트) │ 상품명 (공식 사이트 검색용 원문)        │ P02           │
 // │ D-5  │ Text(₩ · ¥) + 발매일 + 한정 표시     │ 한국 · 일본 정가 · 발매 · 한정/PB        │ P02 · P01     │
 // │ D-5i │ 둘째 정가 줄 + ↗ (짝 상품만)          │ 같은 바코드의 다른 나라 정가 · 각 가게 페이지 │ P02 · P10   │
-// │ D-5a │ Wrap(ChipButton …) 정가 아래 한 줄   │ 아직 적은 것이 없는 줄 대신 작은 버튼: 시세 찾아보기 · 예약 적기 · 구매가 적기 │ P08 · P07 │
+// │ D-5a │ Wrap(ChipButton …) 정가 아래 한 줄   │ 아직 적은 것이 없는 줄 대신 작은 버튼: 시세 찾아보기 · 예약 적기 · 내 기록 적기 │ P08 · P07 │
 // │ D-5b │ ChipButton(show_chart) → 바텀 시트 │ 국내 시세 찾아보기 (시세는 이 한 곳에만 · ↗ 는 공식 · 바깥 링크만) │ P01 · P08 │
-// │ D-5c │ 구매함: 적었으면 "내 구매가" 줄, 아니면 칩 → 입력 시트 │ 내가 낸 돈 기록 (한 개 값 · 동기화 · 정가 ≈ 어림은 시트 안) │ P01 · P03 │
+// │ D-5c │ 구매함: 적었으면 MyRecordRow, 아니면 칩 → 적는 시트 (d_my_record.dart) │ 내 기록: 구매가 · 구매일 · 보관 장소 · 메모 │ P01 · P03 │
 // │ D-5d │ KitPhotoStrip (T-8)                │ 구매함이면 이 상품의 내 사진 + 넣기       │ P07           │
 // │ D-5e │ 리본 · ♡ 아이콘 + @아이디              │ 이 상품을 가진 · 좋아요한 친구 (선물 · 겹침) │ P01 · P07   │
 // │ D-5g │ 적었으면 PreorderRow, 아니면 칩 → 예약 시트 · 📥 도착 │ 예약: 가게 · 낸 돈 · 결제 · 도착 예정 → 구매함으로 │ P01 · P03 │
@@ -31,7 +31,7 @@
 // │ D-18 │ 오른쪽 위 공유 (떠 있는 원)           │ 이 상품 링크 보내기 → 앱이 있으면 상세로   │ P07           │
 // │ D-17 │ _ManualLink 줄 (책 아이콘 · ›)        │ 공식 조립 설명서 → X 화면 (있는 상품만)   │ P10 · P07     │
 // └──────────────────────────────────────────────────────────────────────────────────┘
-// 전환: 홈 · 검색 · 설명 후보 · 바코드에서 쌓기(push, 오른쪽에서). 공식 정보 · 시세 · 구매가 → 덮기(바텀 시트).
+// 전환: 홈 · 검색 · 설명 후보 · 바코드에서 쌓기(push, 오른쪽에서). 공식 정보 · 시세 · 내 기록 → 덮기(바텀 시트).
 // 좋아요 · 구매함은 화면 아래에 고정 — 길게 내려 읽어도 바로 누를 수 있다 (쇼핑 앱 상세와 같은 위치).
 // 왜 이렇게: 내부 코드(GUNDAM_MERCH) · "보완 필요" · 수정 폼은 보이지 않게 — 정가 · 버전 · 출처만, 고칠 것은 "제보" 한 줄로.
 import 'package:flutter/material.dart';
@@ -41,7 +41,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../logic/data_labels.dart';
-import '../logic/form_rules.dart';
 import '../logic/friends.dart';
 import '../logic/kit_link.dart';
 import '../logic/kit_rules.dart' show kitPrice, kitWorkTitle, shopUrl;
@@ -58,6 +57,7 @@ import '../models.dart';
 import '../report.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'd_my_record.dart';
 import 'guide/guide_search.dart' show openUnitInGuide;
 import 't_photo_screen.dart' show KitPhotoStrip;
 import 'v_share_sheet.dart' show openKitShare;
@@ -157,12 +157,6 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
     if (!ok && mounted) showToast(context, tr('열지 못했어요'));
   }
 
-  /// 내가 낸 돈 (구매함일 때) — 기기에 저장, 컬렉션 지출 합계에 들어간다
-  late int? _paid = switch (UserStore.instance.entry(widget.kit.id)?['purchase_price']) {
-    final num v => v.toInt(),
-    _ => widget.kit.purchaseKrw,
-  };
-
   /// D-9 국내 시세 자세히 (바텀 시트) — 시세는 이 한 곳에서만 보여 준다
   void _openMarket() {
     showGpSheet<void>(
@@ -176,79 +170,6 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
             children: [
               SectionHeader(tr('국내 시세'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 12)),
               _MarketCard(onOpen: _external),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// D-5c 내 구매가 입력 (바텀 시트 + 숫자 칸). Form 이 먼저 검사한다 — 글자 · 음수 · 1,000만 원 넘음 (lib/logic/form_rules.dart)
-  void _editPaid() {
-    final ctrl = TextEditingController(text: _paid?.toString() ?? '');
-    final formKey = GlobalKey<FormState>();
-    showGpSheet<void>(
-      context,
-      tall: true,
-      builder: (sheet) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(sheet).bottom + 16),
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SectionHeader(tr('내 구매가'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 12)),
-              TextFormField(
-                key: const Key('paid-field'),
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                validator: (v) => switch (purchasePriceProblem(v ?? '')) {
-                  null => null,
-                  PriceProblem.notNumber => tr('숫자만 적어 주세요'),
-                  PriceProblem.negative => tr('0원보다 작을 수 없어요'),
-                  PriceProblem.tooBig => tr('1,000만 원까지 적을 수 있어요'),
-                },
-                // 안 적은 동안 지출 합계에 들어가는 어림값 (정가 × 환율) — 상세 줄에서 빼고 여기에만
-                decoration: InputDecoration(
-                  hintText: switch (Catalog.instance.listPriceKrw(k.id)) {
-                    final int w => trf('정가로 ≈ {price}', {'price': won(w)}),
-                    _ => tr('예: 38000'),
-                  },
-                  suffixText: tr('원'),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                trf('정가 {price} · 컬렉션 지출 합계에 들어가요', {'price': kitPrice(k)}),
-                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                key: const Key('paid-save'),
-                onPressed: () {
-                  if (!formKey.currentState!.validate()) return; // 틀린 칸 아래에 까닭이 뜨고 시트는 그대로
-                  final v = parsePurchasePrice(ctrl.text);
-                  Navigator.pop(sheet);
-                  final before = _paid;
-                  // 내 기록은 위 MarksHost 의 한 벌 (앱에서는 UserStore.instance 와 같다)
-                  final store = Marks.maybeRead(context)?.store ?? UserStore.instance;
-                  setState(() => _paid = v); // STATE: 구매가 → 줄 금액
-                  store.setPurchasePrice(k.id, v); // 보관 장소 · 메모는 그대로
-                  showToast(
-                    context,
-                    v == null ? tr('구매가를 지웠어요') : trf('구매가 {price}을 적었어요', {'price': won(v)}),
-                    onUndo: () {
-                      setState(() => _paid = before);
-                      store.setPurchasePrice(k.id, before);
-                    },
-                  );
-                },
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                child: Text(tr('적기')),
-              ),
             ],
           ),
         ),
@@ -472,6 +393,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
     final hasPreorder = Marks.of(context).store.preorderOf(k.id) != null;
     final qty = Marks.of(context).store.quantityOf(k.id);
     final prices = _priceLines;
+    final record = myRecordOf(Marks.of(context).store, k); // D-5c
     return [
       // 기본 정보: 이름 → 정가 → 시세 한 줄
       SectionPanel(
@@ -551,14 +473,14 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                     label: tr('예약 적기'),
                     onTap: () => showPreorderSheet(context, k),
                   ),
-                if (_owned && _paid == null)
+                if (_owned && !hasMyRecord(record))
                   ChipButton(
                     // D-5c 정가로 어림한 값은 시트 안 입력칸에
                     key: const ValueKey('chip-paid'),
                     icon: paidIcon,
                     color: Gp.own,
-                    label: tr('구매가 적기'),
-                    onTap: _editPaid,
+                    label: tr('내 기록 적기'),
+                    onTap: () => showMyRecordSheet(context, k),
                   ),
               ],
             ),
@@ -572,42 +494,13 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
               PreorderRow(kit: k), // D-5g 예약 (좋아요와 구매함 사이)
             ],
             if (_owned) ...[
-              if (_paid case final paid?) ...[
+              if (hasMyRecord(record)) ...[
                 const SizedBox(height: 8),
-                // D-5c 구매함이면 내가 낸 돈
-                InkWell(
+                MyRecordRow(
                   key: const ValueKey('paid-row'),
-                  onTap: _editPaid,
-                  borderRadius: BorderRadius.circular(Gp.radius),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(Gp.radius),
-                      border: Border.all(color: Gp.line),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(paidIcon, size: Gp.iS, color: Gp.own),
-                        const SizedBox(width: 8),
-                        Text(
-                          tr('내 구매가'),
-                          style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            won(paid),
-                            style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink),
-                          ),
-                        ),
-                        Text(
-                          tr('수정'),
-                          style: TextStyle(fontSize: Gp.t12, color: Gp.accent, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                  record: record,
+                  onTap: () => showMyRecordSheet(context, k),
+                ), // D-5c
               ],
               // 조립 상태 줄은 뺐다 (2026-11-20 주인 결정) — 적어 둔 기록(build_status)은 지우지 않고 그대로 둔다
               const SizedBox(height: 8),
@@ -1254,7 +1147,7 @@ List<HelpItem> get detailHelp => [
   HelpItem(Icons.share_outlined, tr('이 상품 보내기 (받은 사람이 앱에서 바로 열기)')),
   HelpItem(Icons.north_east, tr('공식 상품 페이지')),
   HelpItem(marketIcon, tr('국내 시세 찾아보기'), color: Gp.accent),
-  HelpItem(paidIcon, tr('내 구매가 (구매함)'), color: Gp.own),
+  HelpItem(paidIcon, tr('내 기록: 구매가 · 구매일 · 보관 장소 · 메모 (구매함)'), color: Gp.own),
   HelpItem(Icons.assignment_outlined, tr('공식 정보 전체')),
   HelpItem(Icons.menu_book_outlined, tr('공식 조립 설명서 (있는 상품만)')),
   HelpItem(Icons.flag_outlined, tr('정보 오류 제보')),

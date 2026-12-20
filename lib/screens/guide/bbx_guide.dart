@@ -71,7 +71,8 @@ class _BbxGuideState extends State<BbxGuide> {
             grades: {if (t.line.isNotEmpty) t.line},
             kits: t.kitIds.length,
             boughtAt: [
-              for (final id in t.kitIds) '${m.store.entry(id)?['updated_at'] ?? ''}',
+              for (final id in t.kitIds)
+                if (m.store.entry(id) != null) m.store.boughtOrder(id),
             ].fold('', (a, b) => b.compareTo(a) > 0 ? b : a),
           ),
         );

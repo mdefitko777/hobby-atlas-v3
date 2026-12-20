@@ -245,6 +245,50 @@ void main() {
     expect(headIsBehind(release, dir: repo.path), isFalse);
   });
 
+  test('바뀐 점: 사람이 쓴 글을 세 줄까지 · 안 고쳤으면 한 줄 · 커밋 제목은 안 나간다', () {
+    const text = '# 쓰는 법\n- 안내 줄은 빼기\n\n## ko\n- 가\n- 나\n- 다\n- 라\n\n## zh\n- 甲\n- 乙\n';
+    expect(parseUpdateNotes(text).ko, ['가', '나', '다']);
+    expect(parseUpdateNotes(text).zh, ['甲', '乙']);
+    expect(parseUpdateNotes('## ko\n- 가\n'), plainUpdateNotes, reason: '한쪽 말이 비면 둘 다 기본 글');
+
+    final repo = Directory.systemTemp.createTempSync('update_notes_');
+    addTearDown(() => repo.deleteSync(recursive: true));
+    String git(List<String> args) =>
+        '${Process.runSync('git', [
+              ...['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false'],
+              ...args,
+            ], workingDirectory: repo.path).stdout}'
+            .trim();
+    final notes = File('${repo.path}/$updateNotesPath')..createSync(recursive: true);
+    git(['init', '-q']);
+    notes.writeAsStringSync('## ko\n- 옛 글\n## zh\n- 旧\n');
+    git(['add', '-A']);
+    git(['commit', '-q', '-m', 'v3: 첫 빌드']);
+    final first = git(['rev-parse', 'HEAD']);
+    expect(updateNotes({'sha': first}, dir: repo.path), plainUpdateNotes, reason: '지난 글을 또 내지 않는다');
+    notes.writeAsStringSync('## ko\n- 새 글\n## zh\n- 新\n');
+    git(['commit', '-q', '-am', 'v3: 배틀 추천 3차']);
+    expect(updateNotes({'sha': first}, dir: repo.path).ko, ['새 글']);
+    final head = git(['rev-parse', 'HEAD']);
+    expect(
+      updateNotes({
+        'sha': first,
+        'patch': {'sha': head},
+      }, dir: repo.path),
+      plainUpdateNotes,
+    );
+  });
+
+  test('docs/update-notes.md: 한국어 · 중국어 같은 개수, 만든 쪽 말 없이', () {
+    final n = parseUpdateNotes(File(updateNotesPath).readAsStringSync());
+    expect(n, isNot(plainUpdateNotes));
+    expect(n.ko.length, n.zh.length);
+    for (final l in [...n.ko, ...n.zh]) {
+      expect(l.length, lessThanOrEqualTo(48), reason: l);
+      expect(l, isNot(matches(RegExp(r'v3:|\.dart|`|JSON|API'))), reason: l);
+    }
+  });
+
   test('워크플로가 돌기 시작하는 길(on.push.paths)에 릴리스 · 패치 길이 모두 있다', () {
     final yaml = File('.github/workflows/android-apk.yml').readAsStringSync();
     final paths = RegExp(r"paths: \[(.*)\]").firstMatch(yaml)![1]!;

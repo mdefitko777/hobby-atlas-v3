@@ -106,7 +106,7 @@ List<Kit> annKits(Announcement a, List<Kit> kits) {
   final linked = a.linkedKitId.isEmpty ? null : kits.where((k) => k.id == a.linkedKitId).firstOrNull;
   return [
     ?linked,
-    for (final k in matchAnnouncementKits(a.title, kits))
+    for (final k in matchAnnouncementKits(a.titleJa.isEmpty ? a.title : a.titleJa, kits))
       if (k.id != linked?.id) k,
   ];
 }

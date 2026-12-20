@@ -45,6 +45,7 @@ import '../sync/photo_share.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'f_collection_screen.dart' show CollectionJump;
+import 'i_spend_screen.dart';
 import 'l_friend_collection_screen.dart';
 import 'm_friends_drawer.dart' show openFriends;
 import 'p_sign_in_screen.dart';
@@ -440,7 +441,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           label: tr('구매 금액'),
           sub: month > 0 ? trf('이번 달 {money}', {'money': won(month)}) : '',
           value: won(store.spendKrw),
-          onTap: jump == null ? null : () => jump(CollectionJump.owned),
+          onTap: () => openSpend(context, loaders: widget.loaders), // I-S
         ),
         const _Gap(),
         _Row(

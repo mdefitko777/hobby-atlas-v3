@@ -435,7 +435,7 @@ class _CalendarScreenState extends State<CalendarScreen> with ChannelScope, Sing
             );
           }
         }
-        final at = DateTime.tryParse('${me.entry(k.id)?['updated_at'] ?? ''}')?.toLocal();
+        final at = DateTime.tryParse(me.boughtDay(k.id)); // 구매일
         if (st == CollectStatus.owned && at != null && at.year == _month.year && at.month == _month.month) {
           out.add(
             _Event(

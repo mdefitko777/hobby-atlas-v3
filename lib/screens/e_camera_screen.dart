@@ -9,7 +9,8 @@
 // │ E-5  │ image_picker (카메라 · 갤러리)        │ 사진 찍기 · 갤러리에서 고르기            │ P07           │
 // │ E-6  │ 바코드 결과: 상세 / 여러 개면 목록    │ 바코드 = JAN 이 같은 상품               │ P01 · P10     │
 // │ E-6b │ 겹침 시트 (warnIfCollected)          │ 이미 갖고 있어요 ×n (조립 상태) · 예약 · 좋아요 │ P05 · P01 │
-// │ E-7  │ 모르는 바코드 패널 (제보 · 다시 · 검색) │ 이 바코드의 상품이 아직 없어요          │ P09 · P03     │
+// │ E-7  │ 모르는 바코드 패널 (연결 · 제보 · 검색 · 다시) │ 이 바코드의 상품이 아직 없어요          │ P09 · P03     │
+// │ E-7b │ pickKit 시트 (e_pick_kit.dart)      │ 상품 연결 → 다음에 찍으면 바로 그 상품 (기기끼리 맞춤) │ P06 · P03 │
 // │ E-10 │ LoadingView / ErrorView / EmptyView  │ 불러오기 3상태                          │ P01 · P09     │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 앱 셸 카메라 버튼 → 추가 시트 → 바코드: E 카메라(아래에서 올라옴) → 찾으면 D 상세로 바꿔 쌓기.
@@ -26,14 +27,17 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../l10n/l10n.dart';
 import '../api.dart';
 import '../channels.dart';
+import '../data/user_store.dart' show UserStore;
 import '../logic/data_labels.dart';
 import '../logic/kit_rules.dart';
+import '../marks.dart';
 import '../models.dart';
 import '../report.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'd_kit_detail_screen.dart';
 import 'e_photo_find_screen.dart';
+import 'e_pick_kit.dart';
 import 't_photo_screen.dart' show photoPicker;
 
 enum CameraMode { photo, barcode }
@@ -149,9 +153,16 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
     if (code.isEmpty || _looking) return;
     setState(() => _looking = true); // STATE: 읽음 → 틀 안 "찾는 중…"
     unawaited(_camera?.stop());
+    final store = Marks.read(context).store;
+    var mine = false;
     List<Kit> kits;
     try {
       kits = await widget.loaders.kitsByJan(code);
+      // 데이터에 없으면 전에 내가 연결해 둔 상품 (E-7b) — 데이터에 바코드가 들어오면 그쪽이 먼저
+      if (kits.isEmpty && store.barcodes[code] != null) {
+        kits = await widget.loaders.kitsByIds([store.barcodes[code]!]);
+        mine = kits.isNotEmpty;
+      }
     } on Object {
       // 오류 객체 글(Exception: …)은 화면에 내지 않는다
       if (!mounted) return;
@@ -170,6 +181,7 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
       return;
     }
     final nav = Navigator.of(context);
+    if (mine) _noteLinked(store, code); // 잘못 연결했으면 여기서 푼다
     if (kits.length == 1) {
       nav.pushReplacement(
         MaterialPageRoute<void>(
@@ -188,6 +200,27 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
         _unknown = code; // STATE: 모르는 바코드 → E-7 패널
       });
     }
+  }
+
+  /// 내가 연결한 바코드로 열었다 — 잘못 붙였으면 토스트에서 바로 푼다 (다음에 찍으면 다시 고른다)
+  void _noteLinked(UserStore store, String code) =>
+      showToast(context, tr('내가 연결한 바코드예요'), onUndo: () => store.unlinkBarcode(code), undoLabel: tr('연결 해제'));
+
+  /// E-7b 모르는 바코드에 상품 연결 — 다음에 찍으면 바로 그 상품 (로그인한 다른 기기에서도)
+  Future<void> _link() async {
+    final code = _unknown;
+    final store = Marks.read(context).store;
+    final kit = await pickKit(context, title: tr('이 바코드의 상품 고르기'), loaders: widget.loaders);
+    if (kit == null || !mounted) return;
+    store.linkBarcode(code, kit.id); // STATE: 바코드 → 상품
+    showToast(context, tr('바코드를 연결했어요'), onUndo: () => store.unlinkBarcode(code));
+    unawaited(
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => KitDetailScreen(kit: kit, loaders: widget.loaders),
+        ),
+      ),
+    );
   }
 
   void _retry() {
@@ -334,6 +367,7 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
                         child: _UnknownBarcode(
                           // E-7 P09
                           code: _unknown,
+                          onLink: _link,
                           onReport: () => reportDataIssue(context, barcode: _unknown, kind: ReportKind.missingKit),
                           onRetry: _retry,
                           onSearch: _goSearch,
@@ -410,8 +444,15 @@ class _CameraError extends StatelessWidget {
 
 /// E-7 이 바코드의 상품이 아직 없어요
 class _UnknownBarcode extends StatelessWidget {
-  const _UnknownBarcode({required this.code, required this.onReport, required this.onRetry, required this.onSearch});
+  const _UnknownBarcode({
+    required this.code,
+    required this.onLink,
+    required this.onReport,
+    required this.onRetry,
+    required this.onSearch,
+  });
   final String code;
+  final VoidCallback onLink;
   final VoidCallback onReport;
   final VoidCallback onRetry;
   final VoidCallback onSearch;
@@ -441,6 +482,7 @@ class _UnknownBarcode extends StatelessWidget {
               ],
             ),
           ),
+          act(Icons.add_link, tr('상품 연결'), onLink),
           act(Icons.flag_outlined, tr('제보'), onReport),
           act(Icons.search, tr('이름으로 찾기'), onSearch),
           act(Icons.refresh, tr('다시 찍기'), onRetry),

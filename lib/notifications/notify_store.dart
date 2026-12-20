@@ -474,13 +474,14 @@ List<PreorderDue> preorderDuesFor(Map<String, Preorder> active, Map<String, Kit>
       ),
 ];
 
-/// 좋아요한 상품 중 발매일이 하루까지 정해져 있고 아직 안 지난 것 (D-7 · D-1 · 당일 알림)
+/// 좋아요한 상품 중 아직 안 지난 발매일 — 하루까지 정한 것(D-7 · D-1 · 당일 알림) · 달까지만 아는 것(그 달 초에 한 번)
 List<ReleaseDay> releaseDaysFor(Iterable<String> wantedIds, Map<String, Kit> byId, DateTime now) {
   final today = DateTime.utc(now.year, now.month, now.day).toIso8601String().substring(0, 10);
-  final exact = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  final shape = RegExp(r'^\d{4}-\d{2}(-\d{2})?$');
+  bool ahead(String d) => d.compareTo(today.substring(0, d.length)) >= 0;
   return [
     for (final id in wantedIds)
-      if (byId[id] case final k? when exact.hasMatch(k.date) && k.date.compareTo(today) >= 0)
+      if (byId[id] case final k? when shape.hasMatch(k.date) && ahead(k.date))
         ReleaseDay(id: k.id, name: k.nameKo, nameZh: k.nameZh, franchise: k.franchiseId, date: k.date),
   ];
 }

@@ -31,6 +31,7 @@ Announcement announcementOf(Map<String, Object?> m) {
     id: jStr(m['id']),
     franchiseId: jStr(m['franchise']),
     title: _shown(m['names']),
+    titleJa: jStr(jMap(m['names'])['ja']),
     status: annStageLabels[jStr(m['status'])] ?? '공식 발표',
     date: jStr(m['announced_at']),
     // 데이터의 일본어 이름 그대로 (표에 없는 출처도 있어서) — 보일 때만 sourceLabel (lib/logic/data_labels.dart)

@@ -615,6 +615,7 @@ class Announcement {
     this.preorderEndAt,
     this.preorderEndDay = '',
     this.linkedKitId = '',
+    this.titleJa = '',
   });
 
   /// 원문 (뉴스 · 유튜브)
@@ -626,6 +627,9 @@ class Announcement {
   final String id;
   final String franchiseId;
   final String title;
+
+  /// 원문(일본어) 제목 — 화면에는 [title], 제목의 「」 로 상품을 찾을 때는 이것 (번역한 상품 이름은 카탈로그와 조금 다를 수 있다)
+  final String titleJa;
   final String status;
   final String date;
   final String source;
@@ -679,6 +683,7 @@ class Announcement {
     preorderEndAt: preorderEndAt,
     preorderEndDay: preorderEndDay,
     linkedKitId: linkedKitId,
+    titleJa: titleJa,
   );
 
   static Announcement? fromJson(Object? json) {
