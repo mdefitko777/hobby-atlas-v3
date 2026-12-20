@@ -95,6 +95,9 @@ const List<DeviceSection> builtInDeviceSections = [
   // 조립 상태 · 예약 (lib/data/user_store/kit_progress.dart) — kit_id 마다 따로 늦은 쪽 (예약을 지우면 deleted: true 로 남는다)
   DeviceSection.map('build_status'),
   DeviceSection.map('preorders'),
+  // 구매일 · 직접 연결한 바코드 (lib/data/user_store/records.dart). 컬렉션 정렬(collection_sort)은 화면 상태라 기기에만
+  DeviceSection.map('bought_at'),
+  DeviceSection.map('barcodes'),
   DeviceSection.recent('recent_searches'),
   DeviceSection.map('search_counts'),
   DeviceSection.map('trash'),

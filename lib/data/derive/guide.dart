@@ -55,12 +55,12 @@ CollectStatus _unitStatus(AtlasUnit u) {
   return _manualLit(u) ? CollectStatus.owned : s;
 }
 
-/// 구매함에 넣은 때 (내 기록 updated_at)
+/// 구매일 (같은 날은 기록을 바꾼 순서로)
 String _boughtAt(Iterable<String> kitIds) {
   var last = '';
   for (final id in kitIds) {
     if (_kitStatus(id) != CollectStatus.owned) continue;
-    final at = jStr(_me.entry(id)?['updated_at']);
+    final at = _me.boughtOrder(id);
     if (at.compareTo(last) > 0) last = at;
   }
   return last;

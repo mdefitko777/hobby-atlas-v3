@@ -7,10 +7,11 @@
 //     (내 사진 중 친구에게 보이기를 켠 것은 lib/sync/photo_share.dart 가 Storage 에, 태그는 v3 preferences.tags 에 따로 올린다)
 //     최근 검색어 · 검색 횟수 · 컬렉션 휴지통도 payload 밖
 //   · 조립 상태 · 예약 = local_state 'build_status' · 'preorders' (items 에 칸을 더하지 않는다 — user_store/kit_progress)
+//   · 구매일 · 직접 연결한 바코드 = local_state 'bought_at' · 'barcodes' (같은 까닭 — user_store/records)
 //   · 로그인하면 이 기기 기록 중 계정에 딸린 것(베이 · 도감 손으로 켜기 · 태그 · 채널 · 특별 관심 · 휴지통 · 조립 상태 · 예약 …)은
 //     lib/sync/device_state_sync.dart 가 payload 와 따로 된 서버 행(gunpula_v3_device_state)에 맞춘다.
 //     어느 local_state 키를 맞출지는 lib/sync/device_state.dart 의 deviceSections. 그 장부(항목별 시각 · 지움 표시)는 [deviceSync]
-// 나눈 곳 (같은 라이브러리의 part): user_store/atlas_local · history · trash · profile_local · import · kit_progress
+// 나눈 곳 (같은 라이브러리의 part): user_store/atlas_local · history · trash · profile_local · import · kit_progress · records
 library;
 
 import 'dart:async';
@@ -20,6 +21,8 @@ import 'package:flutter/foundation.dart';
 
 import '../bbx/combo.dart' show Combo, Deck;
 import '../channels.dart' show defaultMyChannels;
+import '../clock.dart';
+import '../format.dart' show dayKey, monthKey;
 import '../json_util.dart';
 import '../logic/build_status.dart';
 import '../logic/lego_scope.dart';
@@ -37,6 +40,7 @@ part 'user_store/history.dart';
 part 'user_store/kit_progress.dart';
 part 'user_store/mezastar_local.dart';
 part 'user_store/profile_local.dart';
+part 'user_store/records.dart';
 part 'user_store/trash.dart';
 
 /// 옛 항목 하나 → 정리된 모양 (collection-store.js normalizeCollectionEntry 그대로 — lib/sync/collection_merge.dart).
@@ -47,7 +51,8 @@ Map<String, Object?>? normalizeEntry(Object? raw, String member) {
   return normalizeCollectionEntry(raw, member: member);
 }
 
-class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal, _Trash, _KitProgress, _MezastarLocal {
+class UserStore extends ChangeNotifier
+    with _AtlasLocal, _History, _ProfileLocal, _Trash, _KitProgress, _Records, _MezastarLocal {
   UserStore._() : persist = true;
 
   /// 테스트용: 파일에 쓰지 않는다
@@ -233,6 +238,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
       ..addAll(_trashFrom(local['trash']));
     _purgeTrash(DateTime.now());
     _loadKitProgress(local);
+    _loadRecords(local);
     _loadMezastar(local);
   }
 
@@ -274,6 +280,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
       'search_counts': searchCounts,
       'trash': _trashJson(),
       ..._kitProgressJson(),
+      ..._recordsJson(),
       ..._mezastarJson(),
     },
   };
@@ -297,6 +304,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
   }
 
   // ── 읽기 ──
+  @override
   Map<String, Object?>? entry(String kitId) => _items[kitId];
 
   /// 내 버킷 전체 (읽기 전용) — 동기화가 서버 payload 와 합칠 때
@@ -342,8 +350,11 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
   /// 구매함 지출 합 (원) — 적어 둔 구매가, 없으면 정가 × 환율 (lib/logic/spend.dart)
   int get spendKrw => spendTotal(_items, listPrice);
 
-  /// 이번 달 지출 — 산 날짜를 따로 적지 않아, 구매함 기록을 마지막으로 바꾼 달로 센다
-  int spendInMonth(DateTime now) => spendInMonthOf(_items, now, listPrice);
+  /// 달('YYYY-MM')마다 지출 — 구매일 기준 (구매일 화면 · 막대 그래프 I-14)
+  Map<String, int> get spendMonthly => spendByMonth(_items, boughtDay, listPrice);
+
+  /// 이번 달 지출
+  int spendInMonth(DateTime now) => spendMonthly[monthKey(now)] ?? 0;
 
   // ── 쓰기 ──
   @override
@@ -353,6 +364,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
   void setStatus(String kitId, CollectStatus s) {
     final old = _items[kitId];
     if (s == CollectStatus.none && old == null) return;
+    _stampBought(kitId, owned: s == CollectStatus.owned);
     _items[kitId] = {
       ...?old,
       'status': switch (s) {
@@ -370,11 +382,20 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
   /// Gunpula 가 합친 상품: 옛 id 의 기록을 남은 id 로 옮기고, 옛 id 는 '지움'으로 남긴다 (동기화 때 되살아나지 않게)
   void applyAliases(Map<String, String> aliases) {
     var moved = false;
+    // 직접 연결한 바코드도 남은 id 로 (상품이 합쳐져도 계속 찾히게)
+    for (final b in barcodes.entries.toList()) {
+      if (aliases[b.value] case final to?) {
+        barcodes[b.key] = to;
+        moved = true;
+      }
+    }
     for (final e in aliases.entries) {
       final old = _items[e.key];
       if (old == null || old['status'] == 'deleted' || e.key == e.value) continue;
       final cur = _items[e.value];
+      _stampBought(e.key);
       if (cur == null || jStr(cur['updated_at']).compareTo(jStr(old['updated_at'])) < 0) _items[e.value] = {...old};
+      if (boughtAt[e.key] case final day?) boughtAt.putIfAbsent(e.value, () => day);
       _items[e.key] = {...old, 'status': 'deleted', 'updated_at': _now(), 'updated_by': member};
       moved = true;
     }
@@ -385,6 +406,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
   void setDetails(String kitId, {int? quantity, int? purchasePrice, String? storage, String? note}) {
     final old = _items[kitId];
     if (old == null) return;
+    _stampBought(kitId);
     final next = {...old, 'updated_at': _now(), 'updated_by': member};
     if (quantity != null) next['quantity'] = quantity.clamp(1, 99);
     // 준 값만 바꾼다 (null = 그대로, '' · 0 이하 = 지우기) — 옛 앱에서 온 보관 장소 · 메모를 지우지 않게
@@ -405,6 +427,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
     final old = _items[kitId];
     final q = quantity.clamp(1, 99);
     if (old == null || entryQuantity(old) == q) return;
+    _stampBought(kitId);
     _items[kitId] = {...old, 'quantity': q, 'updated_at': _now(), 'updated_by': member};
     _changed(shared: true);
   }
@@ -413,10 +436,41 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
   void setPurchasePrice(String kitId, int? price) {
     final old = _items[kitId];
     if (old == null) return;
+    _stampBought(kitId);
     final next = {...old, 'updated_at': _now(), 'updated_by': member};
     price == null ? next.remove('purchase_price') : next['purchase_price'] = price;
     _items[kitId] = next;
     _changed(shared: true);
+  }
+
+  /// 내 기록 시트(D-5c) 네 칸을 한 번에 — 준 그대로 적는다 (구매가 null · 빈 글자 = 지움). 수량은 그대로
+  void setRecord(
+    String kitId, {
+    required int? price,
+    required String day,
+    required String storage,
+    required String note,
+  }) {
+    final old = _items[kitId];
+    if (old == null) return;
+    _stampBought(kitId);
+    if (isDayKey(day)) boughtAt[kitId] = day;
+    final next = {...old, 'updated_at': _now(), 'updated_by': member};
+    void put(String k, Object? v) => v == null || v == '' ? next.remove(k) : next[k] = v;
+    put('purchase_price', price);
+    put('storage', storage);
+    put('note', note);
+    _items[kitId] = next;
+    _changed(shared: true);
+  }
+
+  /// 전에 적은 보관 장소 — 많이 쓴 것부터 여덟까지
+  List<String> get storagePlaces {
+    final n = <String, int>{};
+    for (final e in _items.values) {
+      if (e['storage'] case final String s when s.isNotEmpty) n[s] = (n[s] ?? 0) + 1;
+    }
+    return (n.keys.toList()..sort((a, b) => n[b]! != n[a]! ? n[b]! - n[a]! : a.compareTo(b))).take(8).toList();
   }
 
   ({Map<String, Object?>? entry, Preorder pre})? preorderArrived(String kitId, {required bool toOwned}) {
@@ -427,6 +481,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
     preorders[kitId] = pre.copyWith(arrivedAt: now, deleted: toOwned, updatedAt: now);
     if (toOwned) {
       final old = _items[kitId];
+      _stampBought(kitId, owned: true);
       _items[kitId] = {
         ...?old,
         'status': 'owned',
@@ -548,6 +603,7 @@ class UserStore extends ChangeNotifier with _AtlasLocal, _History, _ProfileLocal
     // 조립 상태 · 예약은 앞 계정의 구매함 · 좋아요에 붙은 기록이라 같이 비운다
     buildStatus.clear();
     preorders.clear();
+    boughtAt.clear();
     payloadExtra = {};
     collectionExtra = {};
     cloudDirty = false;

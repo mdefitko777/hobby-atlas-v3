@@ -11,9 +11,10 @@
 // │ F-6  │ 편집 → 체크박스 + 선택 지우기         │ 정리하기 (편집 모드에서만 지우기 보임)   │ P05 · P03     │
 // │ F-7  │ showDialog(확인) → 토스트(되돌리기)   │ 지우기 전 확인 · 바로 되돌리기           │ P05 · P03     │
 // │ F-9  │ LoadingView / ErrorView / EmptyView │ 불러오는 중 · 오류 · 빈 컬렉션           │ P01 · P09     │
-// │ F-10 │ 🗑 아이콘(개수 배지) → 바텀 시트      │ 휴지통: 지운 상품 복원 (기기 저장 · 30일)  │ P03 · P05     │
+// │ F-10 │ 편집 중 🗑(개수 배지) → 바텀 시트      │ 휴지통: 지운 상품 복원 (기기 저장 · 30일)  │ P03 · P05     │
 // │ F-11 │ jumpTick (서랍 · 내 정보 숫자에서)    │ 좋아요 · 예약 · 구매함 · 도감으로 바로 이동 │ P07           │
-// │ F-12 │ ToolRow(leading: 탭 줄, tools:) · CollapsingHeader(step 2) │ 탭 줄 왼쪽 · 「이어 씀 n ×」(CarryNote) · [필터][휴지통][편집] 오른쪽 한 줄 — 다른 탭과 같은 자리 (공유 카드 · ? 는 서랍으로) │ P04 · P07 │
+// │ F-12 │ ToolRow(leading: 탭 줄, tools:) · CollapsingHeader(step 2) │ 탭 줄 왼쪽 · 「이어 씀 n ×」(CarryNote) · [정렬][편집][필터] 오른쪽 한 줄 (편집 중에는 정렬 자리에 휴지통) — 다른 탭과 같은 자리 (공유 카드 · ? 는 서랍으로) │ P04 · P07 │
+// │ F-14 │ ToolIcon(정렬) → showPickSheet     │ 탭마다 정렬: 산 날 · 구매가 · 도착 · 발매일 · 가격 (기억함) │ P07 · P01 │
 // │ F-13 │ 서랍 › 사용법 (S-19, collectionHelp) │ 필터 · 휴지통 · 편집 · 예약 아이콘 뜻     │ P10 · P01     │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 줄 → D 상품 상세(쌓기). 빈 상태 "검색하러 가기" → 검색 덮개(쌓기).
@@ -252,10 +253,35 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
 
   List<Kit> _visible(List<Kit> all) {
     _find.watch(context);
-    return [
+    final hits = [
       for (final k in _inTab(all))
         if (_find.hit(k)) k,
     ];
+    return sortCollection(hits, _sort, Marks.read(context).store, paid: (k) => _paid(k).krw);
+  }
+
+  List<CollectionSort> get _sorts => switch (_tab) {
+    _Tab.liked => likedSorts,
+    _Tab.preorder => preorderSorts,
+    _Tab.owned => ownedSorts,
+  };
+
+  /// F-14 이 탭의 정렬 (탭마다 따로 기억)
+  CollectionSort get _sort {
+    final name = Marks.read(context).store.collectionSort[_tab.name];
+    return _sorts.firstWhere((s) => s.name == name, orElse: () => _sorts.first);
+  }
+
+  Future<void> _pickSort() async {
+    final store = Marks.read(context).store;
+    final s = await showPickSheet<CollectionSort>(
+      context,
+      title: tr('정렬'),
+      values: _sorts,
+      current: _sort,
+      label: _sortLabel,
+    );
+    if (s != null) store.setCollectionSort(_tab.name, s == _sorts.first ? null : s.name); // STATE: 정렬 → 목록
   }
 
   /// F-12 필터 시트 — 검색 화면과 같은 상품 필터 (도감 탭이면 도감 필터)
@@ -356,13 +382,24 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
                         }),
                       ),
                       tools: [
-                        ToolIcon(
-                          // F-10 휴지통 (지운 수 배지)
-                          icon: Icons.delete_outline,
-                          tip: tr('휴지통'),
-                          badge: _removed.length,
-                          onTap: () => _openTrash(all),
-                        ),
+                        if (!_guide && !_editing)
+                          ToolIcon(
+                            // F-14 정렬 — 기본 순서가 아니면 파랑
+                            key: const ValueKey('collection-sort'),
+                            icon: Icons.swap_vert,
+                            tip: tr('정렬'),
+                            color: _sort == _sorts.first ? null : Gp.accent,
+                            onTap: _pickSort,
+                          ),
+                        // 아이콘은 세 칸까지 — 휴지통은 정리할 때(편집 중)만, 평소 그 자리는 정렬
+                        if (_guide || _editing)
+                          ToolIcon(
+                            // F-10 휴지통 (지운 수 배지)
+                            icon: Icons.delete_outline,
+                            tip: tr('휴지통'),
+                            badge: _removed.length,
+                            onTap: () => _openTrash(all),
+                          ),
                         if (!_guide)
                           ToolIcon(
                             // F-6 편집 → 체크박스 · 지우기 바 (도감에는 지울 줄이 없다)
@@ -373,7 +410,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
                               _selected.clear();
                             }),
                           ),
-                        // 필터는 모든 화면에서 오른쪽 끝 (2026-12-11 주인) — 휴지통 · 편집이 그 왼쪽.
+                        // 필터는 모든 화면에서 오른쪽 끝 (2026-12-11 주인) — 정렬 · 편집이 그 왼쪽.
                         // 작품을 바꿔 이어 쓴 조건이 있으면 필터 아이콘 왼쪽에 글자 + × (상품 필터만 — 도감 필터는 따로)
                         if (!_guide)
                           CarryNote(
@@ -685,6 +722,17 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
   }
 }
 
+String _sortLabel(CollectionSort s) => switch (s) {
+  CollectionSort.newest => tr('최신순'),
+  CollectionSort.bought => tr('최근 산 순'),
+  CollectionSort.paidHigh => tr('구매가 높은순'),
+  CollectionSort.paidLow => tr('구매가 낮은순'),
+  CollectionSort.arrival => tr('도착 빠른순'),
+  CollectionSort.release => tr('발매일순'),
+  CollectionSort.priceLow => tr('가격 낮은순'),
+  CollectionSort.priceHigh => tr('가격 높은순'),
+};
+
 /// F-2 좋아요 | 예약 | 구매함 | 도감 탭 (수 없이 — 합계는 목록 맨 끝). 예약 탭은 예약이 있거나 고른 때만. [tab] null = 도감.
 /// 채널 바보다 작은 글자 · 밑줄 없이 — 한 화면에 밑줄은 채널 바에만 (2026-11-21 주인)
 class _TopRow extends StatelessWidget {
@@ -738,7 +786,8 @@ class _TopRow extends StatelessWidget {
 /// F-13 사용법의 "컬렉션" 묶음 (서랍 › 사용법 — s_app_shell.dart). 도감 칸 · 아이콘은 도감 묶음에
 List<HelpItem> collectionHelp() => [
   HelpItem(Icons.tune, tr('필터')),
-  HelpItem(Icons.delete_outline, tr('휴지통 (30일 동안 복원)')),
+  HelpItem(Icons.swap_vert, tr('정렬 (산 날 · 구매가 · 발매일)')),
   HelpItem(Icons.checklist, tr('편집 (골라서 지우기)')),
+  HelpItem(Icons.delete_outline, tr('휴지통 (30일 동안 복원)')),
   ...kitProgressHelp(), // 예약 · 도착
 ];

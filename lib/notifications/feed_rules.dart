@@ -9,7 +9,7 @@
 //   · 사진만 바뀐 것 · 이름 · 분류만 바뀐 것은 알리지 않는다 (피드의 "changed" 대부분이 사진)
 //   · SEED / 00 은 series_key 로 본다 (watch_tags 의 '00' 은 BBX 의 BX-00 · CX-00 에도 붙는다)
 //   · 좋아요한 PB 상품의 예약 시작 · 마감 임박 (Wayback 기록이라 "바뀌었을 수 있어요" 를 붙인다)
-//   · 좋아요한 상품의 발매 D-7 · D-1 · 당일 (발매일이 하루까지 정해진 것만, 기기 안에서 날짜만 비교)
+//   · 좋아요한 상품의 발매 이번 달 · D-7 · D-1 · 당일 · 달까지만 정해진 것은 달 초에 한 번 (기기 안에서 날짜만 비교)
 //   · 좋아요 · 구매함 상품의 재판매(change_reasons 'restock', 규칙 '재판매') — "재판매 · 이름 YYYY.MM"
 //   · 예약한 상품의 도착 달 · 도착 날 (기기에 적은 예약, 규칙 '예약 도착')
 //   · 내 채널 공식 라이브: 처음 보인 라이브 · 시작 30분 전 (규칙 '라이브 시작 전' — live_reminders.dart)
@@ -484,6 +484,9 @@ NoticeRecord _pbRecord(String id, String kind, PbWindow w, String date, NoticePa
 
 /// 좋아요한 상품의 발매 알림: 7–2일 전 한 번(D-7) · 하루 전(D-1) · 당일. 이미 알린 것([known])은 빼고.
 /// 몇 시간마다 확인하니, 휴대폰이 꺼져 있던 날은 다음 확인 때 그 단계로 한 번만.
+/// 달까지만 정해진 상품은 그 달 첫 [monthNoticeDays] 일 안에 한 번 「이번 달 발매」 — 달 중간에 좋아요한 상품을 바로 알리지 않게.
+const monthNoticeDays = 7;
+
 List<NoticeRecord> releaseRecords(NotifyConfig c, Set<String> known, DateTime now) {
   if (!c.rule('release_soon')) return const [];
   final today = DateTime.utc(now.year, now.month, now.day);
@@ -491,12 +494,13 @@ List<NoticeRecord> releaseRecords(NotifyConfig c, Set<String> known, DateTime no
   for (final r in c.releases) {
     if (!c.wanted.contains(r.id)) continue;
     final day = _utcDay(r.date);
-    if (day == null) continue;
-    final d = day.difference(today).inDays;
-    final (stage, body) = switch (d) {
+    final month = day == null && today.day <= monthNoticeDays && today.toIso8601String().startsWith('${r.date}-');
+    if (day == null && !month) continue;
+    final (stage, body) = switch (day?.difference(today).inDays) {
+      null => ('m', const NoticePart.key('이번 달 발매')),
       0 => ('d0', const NoticePart.key('오늘 발매')),
       1 => ('d1', NoticePart.key('내일 발매 ({date})', {'date': _md(r.date)})),
-      >= 2 && <= 7 => ('d7', NoticePart.key('D-{n} · {date} 발매', {'n': d, 'date': _md(r.date)})),
+      final d when d >= 2 && d <= 7 => ('d7', NoticePart.key('D-{n} · {date} 발매', {'n': d, 'date': _md(r.date)})),
       _ => ('', const NoticePart.value('')),
     };
     if (stage.isEmpty) continue;

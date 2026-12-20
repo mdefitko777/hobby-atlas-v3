@@ -67,7 +67,7 @@ class StatGroups extends StatelessWidget {
   }
 }
 
-/// 내 수집 · 지출 숫자 네 칸 (♡ · 리본 | 이번 달 · 총 지출) — 누르면 그 목록
+/// 내 수집 · 지출 숫자 네 칸 (♡ · 리본 | 이번 달 · 총 지출) — 누르면 그 목록 · 월별 지출
 class CollectionStats extends StatelessWidget {
   const CollectionStats({
     super.key,
@@ -77,10 +77,14 @@ class CollectionStats extends StatelessWidget {
     required this.total,
     this.onLiked,
     this.onOwned,
+    this.onSpend,
     this.onShare,
   });
   final int liked, owned, month, total;
   final VoidCallback? onLiked, onOwned;
+
+  /// 돈 두 칸 → 월별 지출 (I-S)
+  final VoidCallback? onSpend;
 
   /// 주면 줄 끝에 공유 카드 아이콘
   final VoidCallback? onShare;
@@ -97,11 +101,13 @@ class CollectionStats extends StatelessWidget {
           Icon(Icons.calendar_month_outlined, size: Gp.iS, color: Gp.muted),
           wonShort(month),
           tr('이번 달 지출'),
+          onTap: onSpend,
         ),
         StatCell(
           Icon(Icons.account_balance_wallet_outlined, size: Gp.iS, color: Gp.muted),
           wonShort(total),
           tr('총 지출'),
+          onTap: onSpend,
         ),
       ],
     ],

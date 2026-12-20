@@ -8,6 +8,8 @@
 //       --notes notes.txt --notes-zh notes_zh.txt
 //   dart tool/release_plan.dart patch-json --last prev.json --number 3 --sha … --notes notes.txt --notes-zh notes_zh.txt
 //     → 표준 출력에 version.json
+//   바뀐 점은 docs/update-notes.md 에서 읽는다. --notes · --notes-zh(커밋 제목)는 워크플로가 아직 주지만 쓰지 않는다
+//   (워크플로 파일을 고치면 새 APK 가 되어서 그대로 두었다).
 import 'dart:convert';
 import 'dart:io';
 
@@ -210,11 +212,43 @@ Map<String, Object?> _readJson(String? path) {
   }
 }
 
-/// 바뀐 점 파일 (한 줄에 하나, 워크플로가 git log 로 만든다)
-List<String> _readLines(String? path) {
-  final file = File(path ?? '');
-  if (!file.existsSync()) return const [];
-  return file.readAsLinesSync().map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+/// 폰에 나가는 바뀐 점을 적는 파일 (쓰는 법은 그 파일 머리)
+const updateNotesPath = 'docs/update-notes.md';
+
+/// 바뀐 점은 많아야 세 줄 — 더 길면 아무도 읽지 않는다
+const maxUpdateNotes = 3;
+
+typedef UpdateNotes = ({List<String> ko, List<String> zh});
+
+/// 새로 적은 글이 없을 때 (작은 손질만 한 업데이트)
+const plainUpdateNotes = (ko: ['사용하기 편하게 다듬었어요'], zh: ['优化了一些细节，用起来更顺手']);
+
+/// [text] 의 「## ko」 · 「## zh」 아래 「- 」 줄. 한쪽이라도 비면 [plainUpdateNotes]
+UpdateNotes parseUpdateNotes(String text) {
+  final out = {'ko': <String>[], 'zh': <String>[]};
+  List<String>? into;
+  for (final raw in const LineSplitter().convert(text)) {
+    final line = raw.trim();
+    if (line.startsWith('#')) {
+      into = out[line.replaceFirst(RegExp(r'^#+\s*'), '')];
+    } else if (line.startsWith('- ') && into != null && into.length < maxUpdateNotes) {
+      into.add(line.substring(2).trim());
+    }
+  }
+  return out.values.any((l) => l.isEmpty) ? plainUpdateNotes : (ko: out['ko']!, zh: out['zh']!);
+}
+
+/// 이번 빌드의 바뀐 점 — 지난 빌드([last]) 뒤로 [updateNotesPath] 를 새로 썼으면 그 글, 아니면 [plainUpdateNotes].
+/// 커밋 제목은 쓰지 않는다: 만든 사람에게 하는 말이라 폰에서 읽으면 무슨 뜻인지 모른다 (2026-12-20 주인).
+/// 지난 빌드 커밋을 기록에서 못 찾으면 파일의 글을 그대로 쓴다.
+UpdateNotes updateNotes(Map<String, Object?> last, {String? dir}) {
+  final file = File(dir == null ? updateNotesPath : '$dir/$updateNotesPath');
+  if (!file.existsSync()) return plainUpdateNotes;
+  final patch = last['patch'];
+  final patchSha = patch is Map ? '${patch['sha'] ?? ''}' : '';
+  final changed = changedSince(patchSha.isNotEmpty ? patchSha : '${last['sha'] ?? ''}', dir: dir);
+  if (changed != null && !changed.contains(updateNotesPath)) return plainUpdateNotes;
+  return parseUpdateNotes(file.readAsStringSync());
 }
 
 void main(List<String> args) {
@@ -250,6 +284,8 @@ void main(List<String> args) {
       stderr.writeln('[release_plan] ${plan.mode.name}${plan.dryRun ? ' (dry-run)' : ''} — ${plan.reason}');
       stdout.writeln(plan.toOutput());
     case 'release-json':
+      // 워크플로가 같은 폴더에 받아 둔 지난 version.json
+      final notes = updateNotes(last.isEmpty ? _readJson('prev.json') : last);
       final apk = File(need('--apk')).readAsBytesSync();
       stdout.writeln(
         pretty.convert(
@@ -261,8 +297,8 @@ void main(List<String> args) {
             major: need('--major') == 'true',
             sha256: '${sha256.convert(apk)}',
             size: apk.length,
-            notes: _readLines(option('--notes')),
-            notesZh: _readLines(option('--notes-zh')),
+            notes: notes.ko,
+            notesZh: notes.zh,
           ),
         ),
       );
@@ -271,6 +307,7 @@ void main(List<String> args) {
         stderr.writeln('[release_plan] 패치가 얹힐 version.json 을 읽지 못했습니다');
         exit(66);
       }
+      final notes = updateNotes(last);
       stdout.writeln(
         pretty.convert(
           patchJson(
@@ -278,8 +315,8 @@ void main(List<String> args) {
             number: int.parse(need('--number')),
             sha: need('--sha'),
             builtAt: now,
-            notes: _readLines(option('--notes')),
-            notesZh: _readLines(option('--notes-zh')),
+            notes: notes.ko,
+            notesZh: notes.zh,
           ),
         ),
       );

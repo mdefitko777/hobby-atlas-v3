@@ -136,7 +136,7 @@ void main() {
       SearchScreen(myChannels: const ['gundam'], onMyChannelsChanged: (_) {}, onCamera: () {}, loaders: fakeLoaders),
     );
     // 홈 = 필터 · 캘린더 = 필터 (전체 일정 · 내 일정 은 탭 줄로 옮겼다, 2026-11-21) ·
-    // 컬렉션 = 필터 · 휴지통 · 편집 · 검색 = 필터 · 격자 · 목록
+    // 컬렉션 = 정렬 · 편집 · 필터 (편집 중에는 정렬 자리에 휴지통) · 검색 = 필터 · 격자 · 목록
     expect(counts, [1, 1, 3, 3]);
     expect(rights, hasLength(1));
   });

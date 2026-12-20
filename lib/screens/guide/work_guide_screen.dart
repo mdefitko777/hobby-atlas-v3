@@ -178,8 +178,8 @@ class _WorkUnitsState extends State<WorkUnits> {
     var bought = '';
     for (final k in kits) {
       if (!m.owned(k)) continue;
-      final at = m.store.entry(k.id)?['updated_at'];
-      if (at is String && at.compareTo(bought) > 0) bought = at;
+      final at = m.store.boughtOrder(k.id);
+      if (at.compareTo(bought) > 0) bought = at;
     }
     return GuideFacet(
       name: u.name,

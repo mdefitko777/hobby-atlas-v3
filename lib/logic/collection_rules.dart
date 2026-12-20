@@ -1,6 +1,7 @@
 // 컬렉션 규칙 — 여러 상품 중 가장 높은 상태 · 휴지통에 보일 것 · 바코드 겹침 (순수 Dart)
 import '../data/user_store.dart';
 import '../models.dart';
+import 'kit_filter.dart' show comparePrice, currencyFor;
 import 'preorder.dart';
 
 /// 여러 상태 중 가장 높은 것 (구매함 > 좋아요 > 없음) — 도감 칸 · 작품 수집 수
@@ -43,4 +44,46 @@ ScanDup? scanDuplicate(List<Kit> kits, UserStore me, CollectStatus Function(Kit)
     }
   }
   return best;
+}
+
+/// 컬렉션 목록 정렬 (F-14) — 이름(name)을 local_state 'collection_sort' 에 적으니 바꾸지 않는다
+enum CollectionSort { newest, bought, paidHigh, paidLow, arrival, release, priceLow, priceHigh }
+
+/// 탭마다 고를 수 있는 정렬 (첫 것 = 기본)
+const likedSorts = [CollectionSort.newest, CollectionSort.release, CollectionSort.priceLow, CollectionSort.priceHigh];
+const ownedSorts = [
+  CollectionSort.newest,
+  CollectionSort.bought,
+  CollectionSort.paidHigh,
+  CollectionSort.paidLow,
+  CollectionSort.release,
+];
+const preorderSorts = [CollectionSort.newest, CollectionSort.arrival, CollectionSort.release];
+
+/// [kits] 를 [sort] 순서로 (newest = 받은 순서 그대로). 값이 없는 상품은 늘 뒤로, 같은 값은 받은 순서대로.
+/// 구매가순은 [paid] — 적은 구매가, 없으면 목록 합계와 같은 어림값 (한 개 값)
+List<Kit> sortCollection(List<Kit> kits, CollectionSort sort, UserStore me, {required int? Function(Kit) paid}) {
+  if (sort == CollectionSort.newest) return kits;
+  final currency = currencyFor(kits, null);
+  final at = {for (final (i, k) in kits.indexed) k.id: i};
+  int by<T extends Comparable<Object>>(T? a, T? b, {bool high = false}) {
+    if (a == null || b == null) return a == b ? 0 : (a == null ? 1 : -1);
+    return high ? b.compareTo(a) : a.compareTo(b);
+  }
+
+  String? text(String s) => s.isEmpty ? null : s;
+  int compare(Kit a, Kit b) => switch (sort) {
+    CollectionSort.newest => 0,
+    CollectionSort.bought => by(text(me.boughtOrder(a.id).trim()), text(me.boughtOrder(b.id).trim()), high: true),
+    CollectionSort.paidHigh => by<num>(paid(a), paid(b), high: true),
+    CollectionSort.paidLow => by<num>(paid(a), paid(b)),
+    CollectionSort.arrival => by(text(me.preorderOf(a.id)?.arrival ?? ''), text(me.preorderOf(b.id)?.arrival ?? '')),
+    CollectionSort.release => by(text(a.date), text(b.date)),
+    CollectionSort.priceLow => comparePrice(a, b, currency),
+    CollectionSort.priceHigh => comparePrice(a, b, currency, high: true),
+  };
+  return [...kits]..sort((a, b) {
+    final c = compare(a, b);
+    return c != 0 ? c : at[a.id]!.compareTo(at[b.id]!);
+  });
 }

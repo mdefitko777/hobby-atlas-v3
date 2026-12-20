@@ -81,7 +81,7 @@ void main() {
     expect(find.byKey(const ValueKey('paid-row')), findsNothing);
     await tester.tap(find.byKey(_paid));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byKey(const Key('paid-field')), findsOneWidget);
   });
 
   testWidgets('구매함 · 구매가 있음: 구매가 줄 · 칩 없음', (tester) async {

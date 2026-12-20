@@ -358,13 +358,29 @@ void main() {
       expect(notifyRuleLabels['release_soon'], isNotEmpty);
     });
 
-    test('좋아요한 상품 중 하루까지 정해진 발매일만', () {
+    test('좋아요한 상품 중 아직 안 지난 발매일 — 달까지만 정해진 것도', () {
       final byId = {
         'a': kit('a', date: '2026-11-10'),
         'b': kit('b', date: '2026-12'),
         'c': kit('c', date: '2026-10-01'),
+        'd': kit('d', date: '2026-10'),
+        'e': kit('e', date: '2026'),
+        'f': kit('f', date: '2026-11'),
       };
-      expect(releaseDaysFor(['a', 'b', 'c', 'zz'], byId, now).map((r) => r.id), ['a']);
+      expect(releaseDaysFor(['a', 'b', 'c', 'd', 'e', 'f', 'zz'], byId, now).map((r) => r.id), ['a', 'b', 'f']);
+      expect(ReleaseDay.fromJson(const ReleaseDay(id: 'b', name: 'B', date: '2026-12').toJson())?.date, '2026-12');
+    });
+
+    test('달까지만 정해진 상품: 그 달 첫 이레 안에 한 번', () {
+      final c = cfg(const [
+        ReleaseDay(id: 'a', name: 'A', date: '2026-11'),
+        ReleaseDay(id: 'b', name: 'B', date: '2026-12'),
+      ]);
+      final rs = releaseRecords(c, const {}, now); // 11월 2일
+      expect(rs.map((r) => r.id), ['rel-a-2026-11-m']);
+      expect(rs.single.body, contains('이번 달 발매'));
+      expect(releaseRecords(c, {rs.single.id}, now), isEmpty, reason: '한 번만');
+      expect(releaseRecords(c, const {}, DateTime.utc(2026, 11, 8, 3)), isEmpty, reason: '달 중간에 좋아요해도 조용히');
     });
   });
 

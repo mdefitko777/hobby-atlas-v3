@@ -23,6 +23,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'd_kit_detail_screen.dart';
 import 'f_collection_screen.dart' show CollectionJump;
+import 'i_spend_screen.dart';
 import 'm_friends_drawer.dart' show SpecialFeed;
 import 'v_share_sheet.dart' show openCollectionShare;
 
@@ -76,6 +77,7 @@ class _MyPageViewState extends State<MyPageView> {
             total: me.spendKrw,
             onLiked: () => widget.onJump?.call(CollectionJump.liked),
             onOwned: () => widget.onJump?.call(CollectionJump.owned),
+            onSpend: () => openSpend(context, loaders: widget.loaders),
             onShare: () => openCollectionShare(context, loaders: widget.loaders),
           ),
         ),

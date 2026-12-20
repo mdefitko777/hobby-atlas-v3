@@ -68,7 +68,7 @@ const notifyRuleLabels = <String, String>{
   'bbx': 'BBX',
   'wanted': '좋아요한 상품 소식',
   'pb_window': 'PB 예약',
-  'release_soon': '발매 D-7 · D-1 · 당일',
+  'release_soon': '발매 이번 달 · D-7 · D-1 · 당일',
   'restock': '재판매',
   'preorder_arrival': '예약 도착',
   'preorder_soon': '예약 시작 전',
@@ -168,7 +168,7 @@ class PbWindow {
   }
 }
 
-/// 좋아요한 상품의 정확한 발매일 (kits 의 release_date 가 YYYY-MM-DD 인 것만) — D-7 · D-1 · 당일 알림
+/// 좋아요한 상품의 발매일 — 하루까지 정한 것(YYYY-MM-DD)은 D-7 · D-1 · 당일, 달까지만 아는 것(YYYY-MM)은 그 달 초 알림
 class ReleaseDay {
   const ReleaseDay({required this.id, required this.name, required this.date, this.nameZh = '', this.franchise = ''});
 
@@ -179,7 +179,7 @@ class ReleaseDay {
   final String nameZh;
   final String franchise;
 
-  /// YYYY-MM-DD
+  /// YYYY-MM-DD, 달까지만 알면 YYYY-MM
   final String date;
 
   Map<String, Object?> toJson() => {
@@ -193,7 +193,8 @@ class ReleaseDay {
   static ReleaseDay? fromJson(Object? json) {
     final j = jMap(json);
     final id = jStr(j['id']);
-    final date = _day(j['date']);
+    final day = _day(j['date']);
+    final date = day.isEmpty && RegExp(r'^\d{4}-\d{2}$').hasMatch(jStr(j['date'])) ? jStr(j['date']) : day;
     if (id.isEmpty || date.isEmpty) return null;
     return ReleaseDay(
       id: id,
@@ -438,7 +439,7 @@ class NotifyConfig {
   List<PreorderDue> preorders;
   List<PbWindow> pb;
 
-  /// 좋아요한 상품 중 발매일이 아직 안 지난 것 (D-7 · D-1 · 당일 알림)
+  /// 좋아요한 상품 중 발매일이 아직 안 지난 것 (이번 달 · D-7 · D-1 · 당일 알림)
   List<ReleaseDay> releases;
 
   /// 알림 받는 예고 (예고 id → 누를 때의 단계). 단계가 넘어가면 알림 (채널 · 규칙과 상관없이).
