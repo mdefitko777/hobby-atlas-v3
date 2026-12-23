@@ -102,6 +102,7 @@ GAI3008 기말 제출판 · Zheng Bowen · 태그 `v2.0`
 | **json-server** | `server/db.json` · `lib/data/purchase_repository.dart` | `GET · POST · PATCH · DELETE /purchases`. 설정에서 켤 때만 동작 |
 | 애니메이션 + 동작 줄이기 | `lib/widgets/routes.dart`(`GpSlideRoute` · `ReduceMotionTransitions`) · `lib/theme.dart` | 상세가 오른쪽에서 밀려 들어와 "어디서 왔는지"를 잇는다. 휴대폰의 「애니메이션 제거」가 켜져 있으면 바로 바뀐다 |
 | 다크패턴 예시 1개 | `lib/widgets/dark_pattern_demo.dart` | 미리 체크된 선택 — 나쁜 예와 정직한 예를 나란히. 처음에는 꺼짐 |
+| 화면 안내 · 처음 채널 고르기 | `lib/widgets/coach.dart` · `docs/coach-text.md` · `lib/screens/w_first_run_screen.dart` | 처음 켜면 채널을 고른다. 화면을 처음 열면 단추에 동그라미와 화살표로 앞 몇 장을 보여 주고, ? 를 누르면 전부 넘겨 본다 |
 | 플랫폼 채널 · 홈 화면 위젯 | `android/.../HomeWidgets.kt` · `WidgetChannel.kt` · `lib/home_widgets.dart` · `lib/screens/y_widget_screen.dart` | 위젯 3개(메자스타 · 베이블레이드 X · 카메라)는 안드로이드 쪽, 보일 기능 고르기는 Flutter 화면. 둘은 MethodChannel 로 주고받는다 |
 | AI | 사진으로 찾기 `lib/ml/visual_search.dart` (휴대폰 안의 이미지 모델) · 개발은 Claude Code | 커밋의 `AI:` 줄 (아래 7장) |
 

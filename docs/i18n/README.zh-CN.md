@@ -62,6 +62,7 @@ GAI3008 期末提交版 · Zheng Bowen · 标签 `v2.0`
 | json-server | `server/db.json` · `lib/data/purchase_repository.dart` | `GET · POST · PATCH · DELETE /purchases` |
 | 动画 + 减少动画 | `lib/widgets/routes.dart` · `lib/theme.dart` | 详情从右边滑入；手机开了「移除动画」就直接切换 |
 | 暗黑模式示例 | `lib/widgets/dark_pattern_demo.dart` | 预先勾选——坏例子和诚实例子并排 |
+| 画面引导 · 首次选频道 | `lib/widgets/coach.dart` · `docs/coach-text.md` · `lib/screens/w_first_run_screen.dart` | 第一次打开先选频道。第一次进入画面时用圆圈和箭头讲几个按钮，点 ? 可以翻看全部 |
 | 平台通道 · 桌面小组件 | `HomeWidgets.kt` · `lib/home_widgets.dart` | 3 个小组件，选择显示的功能 |
 | AI | `lib/ml/visual_search.dart`（手机内的图像模型）· 开发用 Claude Code | 提交里的 `AI:` 行 |
 

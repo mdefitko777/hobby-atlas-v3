@@ -62,6 +62,7 @@ The midterm app (hobbyDB v2) was a screen prototype with 24 mobile suits and 24 
 | json-server | `server/db.json` · `lib/data/purchase_repository.dart` | `GET · POST · PATCH · DELETE /purchases` |
 | Animation + reduce motion | `lib/widgets/routes.dart` · `lib/theme.dart` | Detail slides in from the right; no motion when the phone's "Remove animations" is on |
 | Dark pattern example | `lib/widgets/dark_pattern_demo.dart` | A pre-checked box — the bad and the honest version side by side |
+| Screen guides · first-run channel pick | `lib/widgets/coach.dart` · `docs/coach-text.md` · `lib/screens/w_first_run_screen.dart` | Pick channels on first launch. The first visit to a screen circles a few buttons with an arrow and a sentence; ? pages through all of them |
 | Platform channel · widgets | `HomeWidgets.kt` · `lib/home_widgets.dart` | 3 home-screen widgets; choose which tools they show |
 | AI | `lib/ml/visual_search.dart` (on-device image model) · development with Claude Code | `AI:` line in commits |
 
