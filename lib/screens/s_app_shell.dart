@@ -651,6 +651,7 @@ class _AppShellState extends State<AppShell> {
             index: _tab,
             onSelect: pickTab,
             onCamera: _openAdd,
+            left: side == TabSide.left,
             top: [
               avatar,
               PendingFriendAvatar(state: _top),
@@ -810,9 +811,16 @@ class _CameraButton extends StatelessWidget {
 const _cameraSize = 52.0;
 const _barHeight = 62.0;
 
-/// 넓은 화면 옆 탭 띠 (설정 › 탭 자리 = 왼쪽 · 오른쪽) — 카메라 단추 + 탭 4개, 엄지가 닿는 가운데 높이에
+/// 넓은 화면 옆 탭 띠 (설정 › 탭 자리 = 왼쪽 · 오른쪽) — 아래 탭 바를 그대로 세운 것 (2026-12-23 주인: A 안).
+/// 같은 유리 바탕 · 같은 아이콘. 위: 아바타 · 검색 · 알림 / 가운데: 탭 4개(글자 없이) / 맨 아래: 카메라
 class _SideTabs extends StatelessWidget {
-  const _SideTabs({required this.index, required this.onSelect, required this.onCamera, this.top = const []});
+  const _SideTabs({
+    required this.index,
+    required this.onSelect,
+    required this.onCamera,
+    required this.left,
+    this.top = const [],
+  });
 
   /// 맨 위 (아바타 · 검색 · 알림 — 반반 화면에서 위 줄 대신)
   final List<Widget> top;
@@ -820,35 +828,65 @@ class _SideTabs extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final VoidCallback onCamera;
 
-  static const width = 84.0;
+  /// 화면 왼쪽 끝에 붙나 (안쪽 선을 어느 쪽에 그을지)
+  final bool left;
+
+  static const width = 64.0;
 
   @override
-  Widget build(BuildContext context) => Material(
-    key: const ValueKey('side-tabs'),
-    color: Gp.panel,
-    child: NavigationRail(
-      minWidth: width,
-      backgroundColor: Colors.transparent,
-      selectedIndex: index,
-      onDestinationSelected: onSelect,
-      groupAlignment: 0,
-      labelType: NavigationRailLabelType.all,
-      leading: Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 8),
-        child: Column(
-          children: [
-            ...top,
-            if (top.isNotEmpty) const SizedBox(height: 20),
-            _CameraButton(onTap: onCamera),
-          ],
+  Widget build(BuildContext context) {
+    Widget item(int i) {
+      final t = _tabs[i];
+      final on = i == index;
+      return Tooltip(
+        message: tr(t.$3),
+        child: Semantics(
+          selected: on,
+          button: true,
+          label: tr(t.$3),
+          child: GestureDetector(
+            key: ValueKey('side-tab-$i'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onSelect(i),
+            child: SizedBox(
+              width: width,
+              height: 56,
+              child: Icon(on ? t.$2 : t.$1, size: Gp.iL, color: on ? Gp.ink : Gp.navIdle),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final edge = BorderSide(color: Gp.line);
+    return ClipRect(
+      key: const ValueKey('side-tabs'),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Gp.glass,
+            border: left ? Border(right: edge) : Border(left: edge),
+          ),
+          child: SafeArea(
+            left: left,
+            right: !left,
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                ...top,
+                const Spacer(),
+                for (var i = 0; i < _tabs.length; i++) item(i),
+                const SizedBox(height: 20),
+                _CameraButton(onTap: onCamera),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
         ),
       ),
-      destinations: [
-        for (final t in _tabs)
-          NavigationRailDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: Text(tr(t.$3))),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 /// 좁은 화면: 내용 + 바닥 탭 바 + 카메라 버튼(S-8 스크롤에 따라 위치 이동)

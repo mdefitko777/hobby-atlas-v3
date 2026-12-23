@@ -56,16 +56,25 @@ class HelpItem {
 
 /// ? 버튼 — 누르면 [title] + [items] 시트. [raised] = 사진 위에 떠 있는 흰 원(상품 상세)
 class HelpButton extends StatelessWidget {
-  const HelpButton({super.key, required this.title, required this.items, this.raised = false}) : builder = null;
+  const HelpButton({super.key, required this.title, required this.items, this.raised = false, this.color})
+    : builder = null;
 
   /// 줄 목록이 아닌 내용 (레벨 · 도감 시트) — 버튼 모양만 같이 쓴다
-  const HelpButton.sheet({super.key, required this.title, required WidgetBuilder this.builder, this.raised = false})
-    : items = const [];
+  const HelpButton.sheet({
+    super.key,
+    required this.title,
+    required WidgetBuilder this.builder,
+    this.raised = false,
+    this.color,
+  }) : items = const [];
 
   final String title;
   final List<HelpItem> items;
   final WidgetBuilder? builder;
   final bool raised;
+
+  /// 아이콘 색 (기본: 옅은 회색 — 상세 화면 위 줄처럼 다른 단추와 나란하면 진하게)
+  final Color? color;
 
   static String get tip => tr('도움말');
 
@@ -91,7 +100,7 @@ class HelpButton extends StatelessWidget {
         tooltip: tip,
         padding: EdgeInsets.zero,
         onPressed: () => _open(context),
-        icon: Icon(Icons.help_outline, size: Gp.iM, color: Gp.muted),
+        icon: Icon(Icons.help_outline, size: Gp.iM, color: color ?? Gp.muted),
       ),
     );
   }
