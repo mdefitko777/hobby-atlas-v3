@@ -1,10 +1,14 @@
 // 기말 시연판만: 처음 열었을 때 메자스타 기록이 비어 있으면 예시 26판을 넣어 통계 화면(R-S)이 비지 않게.
+// 베이블레이드 X 조합 · 덱 · 배틀 기록이 비어 있으면 예시를 넣어 조합 · 통계 화면이 비지 않게.
 // 구매함이 비어 있으면 실제 상품 여섯 개를 내 기록(구매가 · 구매일 · 보관 장소 · 메모)과 함께 넣어 월별 지출이 비지 않게.
 // 시연판은 --dart-define=CLASS_DEMO=true 로 묶는다 (docs/final/실기기.md). 보통 앱에서는 아무것도 하지 않는다.
 // 태그는 Gunpula atlas/mezastar-intl.json 의 한국판 실제 태그 id · 등급, 판 · 가게 · 볼 · 잡은 것은 만든 예시다
 // (tool/class_demo_plays.py 가 만들었다 — 실제로 한 판이 아니다).
 import 'dart:convert';
 
+import '../bbx/battle.dart';
+import '../bbx/combo.dart';
+import '../bbx/parts.dart';
 import '../logic/mezastar_play.dart';
 import '../models.dart' show CollectStatus;
 import 'user_store.dart';
@@ -24,7 +28,64 @@ void seedClassDemo(UserStore store) {
       store.setRecord(id, price: price, day: day, storage: storage, note: note);
     }
   }
+  // 베이블레이드 X: 조합 4개 · 덱 1개 · 12월 배틀 16판 — 조합 · 덱 · 배틀 기록 · 통계 화면이 비지 않게 (2026-12-23)
+  if (store.bbxCombos.isEmpty) {
+    for (final (id, name, blade, ratchet, bit) in _bbxCombos.reversed) {
+      store.saveBbxCombo(
+        Combo(
+          id: id,
+          arch: Arch.standard,
+          parts: {Slot.blade: blade, Slot.ratchet: ratchet, Slot.bit: bit},
+          nickname: name,
+          createdAt: DateTime.utc(2026, 12, 1),
+        ),
+      );
+    }
+    store.saveBbxDeck(const Deck(id: 'demo-deck', name: '대회용', comboIds: ['demo-c1', 'demo-c2', 'demo-c3']));
+  }
+  if (store.bbxBattles.isEmpty) {
+    for (final (i, (day, combo, win, finish, foe)) in _bbxBattles.indexed) {
+      store.saveBbxBattle(
+        BbxBattle(
+          id: 'demo-b${i + 1}',
+          at: DateTime(2026, 12, day, 15, i * 3 % 60),
+          comboId: combo,
+          win: win,
+          finish: finish,
+          foe: foe,
+        ),
+      );
+    }
+  }
 }
+
+/// 베이 조합 예시 — 처음 나온 네 상자(BX-01 ~ 04)의 실제 부품 id 를 바꿔 끼운 것 (Gunpula bbx-database.json)
+const _bbxCombos = [
+  ('demo-c1', '드랜 소드 기본', 'BL-PRD-910381-00', 'RC-PRD-910381-00', 'BT-PRD-910381-00'),
+  ('demo-c2', '헬즈 볼', 'BL-PRD-910398-00', 'RC-PRD-910473-00', 'BT-PRD-910473-00'),
+  ('demo-c3', '나이트 니들', 'BL-PRD-910404-00', 'RC-PRD-910404-00', 'BT-PRD-910404-00'),
+  ('demo-c4', '위저드 테이퍼', 'BL-PRD-910473-00', 'RC-PRD-910398-00', 'BT-PRD-910398-00'),
+];
+
+/// 12월 배틀 예시 — (날, 조합, 이겼나, 끝난 방법, 상대). 만든 값이다
+const _bbxBattles = [
+  (6, 'demo-c1', true, BbxFinish.xtreme, '친구 A'),
+  (6, 'demo-c1', false, BbxFinish.burst, '친구 A'),
+  (6, 'demo-c2', true, BbxFinish.spin, '친구 A'),
+  (6, 'demo-c3', true, BbxFinish.over, '친구 A'),
+  (13, 'demo-c1', true, BbxFinish.over, ''),
+  (13, 'demo-c2', false, BbxFinish.xtreme, ''),
+  (13, 'demo-c2', true, BbxFinish.spin, ''),
+  (13, 'demo-c3', false, BbxFinish.over, ''),
+  (13, 'demo-c4', false, BbxFinish.burst, ''),
+  (20, 'demo-c1', true, BbxFinish.xtreme, '가게 대회'),
+  (20, 'demo-c1', true, BbxFinish.burst, '가게 대회'),
+  (20, 'demo-c2', true, BbxFinish.spin, '가게 대회'),
+  (20, 'demo-c3', true, BbxFinish.over, '가게 대회'),
+  (20, 'demo-c3', false, BbxFinish.spin, '가게 대회'),
+  (21, 'demo-c4', true, BbxFinish.over, ''),
+  (21, 'demo-c1', false, BbxFinish.xtreme, ''),
+];
 
 /// Gunpula 상품 id · 구매가(원) · 산 날 · 보관 장소 · 메모 — 예시 값
 const _owned = [
