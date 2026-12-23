@@ -319,13 +319,12 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                 ),
               SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: RaisedCircleButton(
-                    // D-1 P03
+                  padding: const EdgeInsets.all(4),
+                  child: IconButton(
+                    // D-1 P03 — 떠 있는 원 없이 납작하게 (2026-12-23 주인)
                     tooltip: tr('뒤로'),
-                    size: 40,
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: Icon(Icons.arrow_back_ios_new, size: Gp.iM, color: Gp.ink),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(Icons.arrow_back_ios_new, size: Gp.iM, color: Gp.ink),
                   ),
                 ),
               ),
@@ -334,19 +333,17 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                 right: 0,
                 child: SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(4),
                     child: Row(
                       children: [
-                        RaisedCircleButton(
+                        IconButton(
                           // D-18 P07
                           key: const ValueKey('share-kit'),
                           tooltip: tr('공유'),
-                          size: 40,
-                          onTap: _share,
-                          child: Icon(Icons.share_outlined, size: Gp.iM, color: Gp.ink),
+                          onPressed: _share,
+                          icon: Icon(Icons.share_outlined, size: Gp.iM, color: Gp.ink),
                         ),
-                        const SizedBox(width: 8),
-                        HelpButton(title: tr('상품 상세'), items: detailHelp, raised: true), // D-15
+                        HelpButton(title: tr('상품 상세'), items: detailHelp, color: Gp.ink), // D-15
                       ],
                     ),
                   ),
