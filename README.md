@@ -5,13 +5,13 @@
 **한국어** · [简体中文](docs/i18n/README.zh-CN.md) · [English](docs/i18n/README.en.md)
 
 건프라 · 베이블레이드 X · 포켓몬 굿즈 — 여러 공식 사이트의 취미 상품을 한 앱에서 보고, 산 것을 기록합니다.<br>
-GAI3008 기말 제출판 · Zheng Bowen · 태그 `v2.0`
+GAI3008 기말 제출판 · Zheng Bowen · 태그 `v2.0.1`
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)](https://docs.flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](docs/final/실기기.md)
 [![json-server](https://img.shields.io/badge/json--server-0.17.4-555555)](server/README.md)
-[![tag](https://img.shields.io/badge/tag-v2.0-1f6feb)](https://github.com/mdefitko777/hobby-atlas-v3/tree/v2.0)
+[![tag](https://img.shields.io/badge/tag-v2.0.1-1f6feb)](https://github.com/mdefitko777/hobby-atlas-v3/tree/v2.0.1)
 [![Android APK](https://github.com/mdefitko777/hobby-atlas-v3/actions/workflows/android-apk.yml/badge.svg?branch=v3/final)](https://github.com/mdefitko777/hobby-atlas-v3/actions/workflows/android-apk.yml)
 
 [main 과의 차이](#main-과-이-분기) · [실행 방법](#6-실행-방법) · [화면](#화면-갤러리) · [실기기](docs/final/실기기.md) · [사용자 리뷰](docs/final/리뷰.md) · [스토어 페이지](docs/final/스토어.md) · [발표](docs/final/발표.md) · [포트폴리오](docs/final/포트폴리오.md)
@@ -33,9 +33,9 @@ GAI3008 기말 제출판 · Zheng Bowen · 태그 `v2.0`
 
 그래서 기말 과제는 `main` 에 바로 넣지 않았습니다.
 수업용 서버 설정과 예시 기록이 실제 사용자의 폰에 들어가면 안 되기 때문입니다.
-기말 작업은 `v3/final` 분기에서 하고, 태그 `v2.0` 으로 제출합니다.
+기말 작업은 `v3/final` 분기에서 하고, 태그 `v2.0.1` 로 제출합니다.
 
-| | `main` (실제 사용) | `v3/final` (기말 제출 · 태그 `v2.0`) |
+| | `main` (실제 사용) | `v3/final` (기말 제출 · 태그 `v2.0.1`) |
 |---|---|---|
 | 쓰는 사람 | 실제 사용자 2명, 매일 | 교수님 · 조교 · 발표 |
 | 앱 | `com.mdefitko.hobbyatlas` 「Hobby Atlas」 | 시연판 `com.mdefitko.hobbyatlas.final` 「HA 기말」 — 진짜 앱 옆에 따로 깔린다 |
@@ -50,7 +50,7 @@ GAI3008 기말 제출판 · Zheng Bowen · 태그 `v2.0`
 `main` 에 새로 넣은 기능(홈 화면 위젯 · 베이블레이드 X 도구 · 탭 자리 등)은 커밋을 옮겨 이 분기에도 넣었습니다.
 옮긴 커밋은 제목이 「main 에서 옮김」 또는 「main 의 새 기능을 기말 분기에도」로 시작합니다.
 
-**키에 대해:** 계정 동기화(Supabase) 설정 `config/supabase.json` 은 `v2.0` 에 없습니다.
+**키에 대해:** 계정 동기화(Supabase) 설정 `config/supabase.json` 은 `v2.0.1` 에 없습니다.
 이 분기의 옛 커밋에는 이 파일이 남아 있습니다.
 들어 있는 값은 앱 안에 넣도록 만든 공개용 anon key 이고, 비밀번호나 관리자 키가 아닙니다. 데이터는 서버의 권한 규칙(RLS)이 지킵니다.
 

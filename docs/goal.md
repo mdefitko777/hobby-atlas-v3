@@ -1,7 +1,7 @@
 # Hobby Atlas — 기말 계획 (docs/goal.md)
 
 이름: Zheng Bowen (개인 과제)
-상태: 완료 — 태그 v2.0 (2026-12-23). 결과 정리는 [README](../README.md), 제출 자료는 [docs/final/](final/)
+상태: 완료 — 태그 v2.0.1 (2026-12-23 · v2.0 뒤 발표 자료 한 줄 고침). 결과 정리는 [README](../README.md), 제출 자료는 [docs/final/](final/)
 
 ## 0. 중간고사 → 기말, 달라지는 것
 ① 중간고사 앱(hobbyDB v2, 저장소 gunpula-flutter)은 직접 고른 기체 24개와 키트 24개만 보여 주는 화면 프로토타입이었다. 기말 앱은 공식 사이트에서 매일 모으는 실제 상품 수천 개를 받아 보여 준다.
