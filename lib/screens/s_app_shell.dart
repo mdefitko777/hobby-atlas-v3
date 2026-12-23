@@ -116,7 +116,12 @@ List<CoachStep> get topRowSteps => [
     tr('아바타를 누르면 내 정보와 친구 그리고 설정을 열 수 있어요.'),
     target: const Key('shell-avatar'),
   ),
-  CoachStep.widget(const LevelChip(level: 1, small: true), tr('수집 레벨'), tr('상품을 많이 모으면 레벨이 올라가요.')),
+  CoachStep.widget(
+    const LevelChip(level: 1, small: true),
+    tr('수집 레벨'),
+    tr('상품을 많이 모으면 레벨이 올라가요.'),
+    target: const Key('shell-level'),
+  ),
   CoachStep(Icons.system_update_alt, tr('새 버전'), tr('새 버전이 나오면 이 아이콘이 생겨요.'), card: true),
   CoachStep.dot(Gp.danger, tr('빨간 점'), tr('친구 요청이 오면 빨간 점이 생기고 아바타를 눌러 답할 수 있어요.')),
   CoachStep(Icons.search, tr('검색'), tr('상품 이름이나 ID로 찾을 수 있어요.')),
@@ -579,17 +584,20 @@ class _AppShellState extends State<AppShell> {
       children: [
         avatar,
         const SizedBox(width: 6),
-        LevelButton(
-          key: ValueKey(_dataVersion), // 새 데이터면 다시 센다
-          loaders: widget.loaders,
-          // 레벨 시트의 작품 칸 → 그 도감 (건담 = 작품 도감, 그 밖 = 그 세대 · 작품 상품)
-          onOpen: (context, s) {
-            if (s.work case final w?) {
-              openPage(context, WorkGuideScreen(work: w, loaders: widget.loaders));
-            } else if (s.world case final w?) {
-              openWorldKits(context, w, widget.loaders);
-            }
-          },
+        KeyedSubtree(
+          key: const Key('shell-level'), // 안내 동그라미 자리
+          child: LevelButton(
+            key: ValueKey(_dataVersion), // 새 데이터면 다시 센다
+            loaders: widget.loaders,
+            // 레벨 시트의 작품 칸 → 그 도감 (건담 = 작품 도감, 그 밖 = 그 세대 · 작품 상품)
+            onOpen: (context, s) {
+              if (s.work case final w?) {
+                openPage(context, WorkGuideScreen(work: w, loaders: widget.loaders));
+              } else if (s.world case final w?) {
+                openWorldKits(context, w, widget.loaders);
+              }
+            },
+          ),
         ),
         PendingFriendAvatar(state: _top), // S-22 답 안 한 친구 소식 (빨간 점)
         const Spacer(),

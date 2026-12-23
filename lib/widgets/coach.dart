@@ -105,17 +105,27 @@ abstract final class Coach {
       if (ModalRoute.of(context)?.isCurrent == false) return; // 그 사이 다른 화면을 열었다
       _seen.add(tour.id);
       _save().ignore();
-      show(context, tour, count: tour.first);
+      show(context, tour, count: tour.first, pointedOnly: true);
     });
   }
 
-  /// 안내를 띄운다 ([count] 장까지, null = 전부). ? · 서랍 › 사용법이 부른다
-  static void show(BuildContext context, CoachTour tour, {int? count}) {
+  /// 안내를 띄운다 ([count] 장까지, null = 전부). ? · 서랍 › 사용법이 부른다.
+  /// [pointedOnly] = 처음 한 번: 지금 화면에서 동그라미 칠 단추가 있는 장만 골라 앞 [count] 장 (없으면 그냥 앞 [count] 장)
+  static void show(BuildContext context, CoachTour tour, {int? count, bool pointedOnly = false}) {
     if (showing) return;
-    final steps = count == null ? tour.steps : tour.steps.take(count).toList();
-    if (steps.isEmpty) return;
     // 동그라미 자리는 띄우기 전에 다 찾는다 (뜬 뒤에는 안내 판이 화면을 덮어 단추가 눌리지 않는다)
-    final rects = [for (final s in steps) _find(context, s)];
+    final all = [for (final s in tour.steps) (s, _find(context, s))];
+    var picked = all;
+    if (count != null) {
+      final pointed = [
+        for (final p in all)
+          if (p.$2 != null) p,
+      ];
+      picked = (pointedOnly && pointed.isNotEmpty ? pointed : all).take(count).toList();
+    }
+    if (picked.isEmpty) return;
+    final steps = [for (final p in picked) p.$1];
+    final rects = [for (final p in picked) p.$2];
     final overlay = Overlay.of(context, rootOverlay: true);
     final seenAll = _seen.add(tour.id);
     if (seenAll) _save().ignore();
@@ -132,15 +142,19 @@ abstract final class Coach {
     overlay.insert(_entry!);
   }
 
-  /// 화면에 보이고 눌리는 단추의 자리 (못 찾으면 null)
+  @visibleForTesting
+  static Rect? debugFind(BuildContext context, CoachStep s) => _find(context, s);
+
+  /// 화면에 보이고 눌리는 단추의 자리 (못 찾으면 null).
+  /// 같은 아이콘이 여럿이면 ? 와 가장 가까운 것 (위젯 나무에서 갈라지는 곳이 가장 깊은 것) — 나란히 보기에서
+  /// 왼쪽 목록의 ♡ 가 아니라 오른쪽 상세의 ♡ 를 잡게
   static Rect? _find(BuildContext context, CoachStep s) {
     if (s.card) return null;
     final view = View.maybeOf(context);
     if (view == null) return null;
-    final screen = Offset.zero & MediaQuery.sizeOf(context);
-    Rect? found;
+    final screen = Offset.zero & (view.physicalSize / view.devicePixelRatio); // 나란히 보기 칸의 MediaQuery 는 칸 크기라 쓰지 않는다
+    final hits = <(Element, Rect)>[];
     void visit(Element e) {
-      if (found != null) return;
       final w = e.widget;
       final hit = s.target != null ? w.key == s.target : (w is Icon && s.icon != null && w.icon == s.icon);
       if (hit) {
@@ -148,7 +162,7 @@ abstract final class Coach {
         if (ro is RenderBox && ro.attached && ro.hasSize && ro.size.width > 0) {
           final r = ro.localToGlobal(Offset.zero) & ro.size;
           if (screen.contains(r.center) && _onTop(ro, r.center, view.viewId)) {
-            found = r;
+            hits.add((e, r));
             return;
           }
         }
@@ -157,7 +171,35 @@ abstract final class Coach {
     }
 
     WidgetsBinding.instance.rootElement?.visitChildren(visit);
-    return found;
+    if (hits.length < 2) return hits.firstOrNull?.$2;
+    // ? 의 조상들 (깊이) → 각 후보가 처음 만나는 조상의 깊이가 클수록 가깝다
+    final depth = <Element, int>{};
+    final chain = <Element>[if (context is Element) context];
+    context.visitAncestorElements((e) {
+      chain.add(e);
+      return true;
+    });
+    for (final (i, e) in chain.indexed) {
+      depth[e] = chain.length - i;
+    }
+    int score(Element e) {
+      var best = 0;
+      e.visitAncestorElements((a) {
+        final d = depth[a];
+        if (d == null) return true;
+        best = d;
+        return false;
+      });
+      return best;
+    }
+
+    var pick = hits.first;
+    var top = score(pick.$1);
+    for (final h in hits.skip(1)) {
+      final sc = score(h.$1);
+      if (sc > top) (pick, top) = (h, sc);
+    }
+    return pick.$2;
   }
 
   /// 그 점을 누르면 이 위젯에 닿나 (아래 화면 · 접힌 칸 · 가려진 것은 아니다)
@@ -193,6 +235,7 @@ class _CoachLayerState extends State<_CoachLayer> {
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
     final hole = rect == null ? null : _Hole.around(rect);
+    final low = hole != null && hole.center.dy + hole.radius > size.height - pad.bottom - 72;
     return Material(
       type: MaterialType.transparency,
       child: GestureDetector(
@@ -213,10 +256,12 @@ class _CoachLayerState extends State<_CoachLayer> {
               )
             else
               ..._pointed(s, hole, size, pad),
+            // 동그라미가 아래쪽 단추(상세 아래 줄 · 탭 줄)면 넘기는 줄은 위로 — 단추를 덮지 않게
             Positioned(
               left: 8,
               right: 8,
-              bottom: pad.bottom + 8,
+              top: low ? pad.top + 8 : null,
+              bottom: low ? null : pad.bottom + 8,
               child: _Bar(
                 index: _i,
                 count: widget.steps.length,
@@ -333,6 +378,9 @@ class _ArrowPainter extends CustomPainter {
   bool shouldRepaint(_ArrowPainter old) => old.start != start || old.hole.center != hole.center;
 }
 
+/// 흰 글 아래 그림자 — 어둡게 한 사진 위에서도 읽히게
+const _shade = [Shadow(color: Colors.black, blurRadius: 8), Shadow(color: Colors.black54, blurRadius: 2)];
+
 /// 제목 + 문장 (어두운 바탕 위 흰 글)
 class _Words extends StatelessWidget {
   const _Words({required this.step, this.align = TextAlign.start});
@@ -346,14 +394,14 @@ class _Words extends StatelessWidget {
       Text(
         step.title,
         textAlign: align,
-        style: const TextStyle(color: Colors.white, fontSize: Gp.t19, fontWeight: FontWeight.w700),
+        style: const TextStyle(color: Colors.white, fontSize: Gp.t19, fontWeight: FontWeight.w700, shadows: _shade),
       ),
       const SizedBox(height: 6),
       Text(
         step.text,
         key: const Key('coach-text'),
         textAlign: align,
-        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: Gp.t14, height: 1.45),
+        style: const TextStyle(color: Colors.white, fontSize: Gp.t14, height: 1.45, shadows: _shade),
       ),
     ],
   );
