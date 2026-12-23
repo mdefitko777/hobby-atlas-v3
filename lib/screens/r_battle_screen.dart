@@ -57,7 +57,10 @@ import 'r_qr_wallet.dart' show addQrPhoto, openQrFull, openTicketFull;
 import 't_photo_screen.dart' show PhotoChoice, askPhotoSource, photoPicker;
 
 class BattleScreen extends StatefulWidget {
-  const BattleScreen({super.key});
+  const BattleScreen({super.key, this.startWithPhoto = false});
+
+  /// 홈 화면 위젯의 카메라 — 열리자마자 화면 찍어 상대 채우기
+  final bool startWithPhoto;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
@@ -330,6 +333,11 @@ class _BattleScreenState extends State<BattleScreen> {
           final data = snap.data!;
           if (!_restored) {
             _restore(data);
+            if (widget.startWithPhoto) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _fromPhoto(data);
+              });
+            }
           } else if (!mapEquals(mzCopiesOf(store), _had) || !setEquals(_hiddenOf(store), _hid)) {
             _had = mzCopiesOf(store);
             _hid = _hiddenOf(store);

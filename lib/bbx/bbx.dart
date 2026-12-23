@@ -4,6 +4,7 @@
 library;
 
 export 'audit.dart';
+export 'battle.dart';
 export 'catalog.dart';
 export 'combo.dart';
 export 'names.dart';

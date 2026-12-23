@@ -81,6 +81,7 @@ const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.map('bbx_manual_map'),
   DeviceSection.records('bbx_combos', newFirst: true),
   DeviceSection.records('bbx_decks'),
+  DeviceSection.records('bbx_battles', newFirst: true), // 베이 배틀 기록 (lib/bbx/battle.dart)
   DeviceSection.set('guide_manual_lit', intItems: true),
   DeviceSection.set('tag_owned'),
   DeviceSection.set('tag_liked'),

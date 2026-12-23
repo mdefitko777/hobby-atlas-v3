@@ -88,3 +88,43 @@ class VerifiedBadge extends StatelessWidget {
     );
   }
 }
+
+/// 베이 조합 아이콘 — 옆에서 본 팽이 (위 원판 · 아래 뾰족). Material 외곽선 아이콘과 같은 굵기 (24 칸에 2).
+/// 홈 화면 위젯의 그림(android res/drawable-nodpi/wg_bb_combo.png)도 같은 모양 — 2026-12-23 주인: 사진 말고 다른 아이콘과 같은 그림체로
+class BeyGlyph extends StatelessWidget {
+  BeyGlyph({super.key, this.size = 24, Color? color}) : color = color ?? Gp.ink;
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _BeyGlyphPainter(color));
+}
+
+class _BeyGlyphPainter extends CustomPainter {
+  _BeyGlyphPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 24;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2 * k
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawOval(Rect.fromCenter(center: Offset(12 * k, 8.5 * k), width: 20 * k, height: 6.4 * k), p);
+    canvas.drawPath(
+      Path()
+        ..moveTo(5 * k, 10.8 * k)
+        ..lineTo(12 * k, 21 * k)
+        ..lineTo(19 * k, 10.8 * k),
+      p,
+    );
+    canvas.drawLine(Offset(12 * k, 3 * k), Offset(12 * k, 5.3 * k), p);
+  }
+
+  @override
+  bool shouldRepaint(_BeyGlyphPainter old) => old.color != color;
+}

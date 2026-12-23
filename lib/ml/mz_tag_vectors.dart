@@ -70,15 +70,17 @@ Uint8List encodeVectors(String model, Map<String, Float32List> table) {
   }
 }
 
-/// 태그 그림 벡터 — [images] (태그 id → 그림 주소) 중 없는 것만 만들어 남긴다. [bytesOf] = 그림 바이트 (캐시)
+/// 태그 그림 벡터 — [images] (태그 id → 그림 주소) 중 없는 것만 만들어 남긴다. [bytesOf] = 그림 바이트 (캐시).
+/// [file] = 남길 파일 이름 (베이 블레이드 카메라는 bbx_blade_vectors.bin — lib/screens/t_bbx_camera.dart)
 Future<Map<String, Float32List>> ensureTagVectors(
   Map<String, String> images,
   Future<Uint8List?> Function(String url) bytesOf, {
   void Function(int done, int total)? onProgress,
+  String file = _file,
 }) async {
   final vs = VisualSearch.instance;
   final model = vs.modelId ?? 'debug';
-  final old = switch (await vs.readExtra(_file)) {
+  final old = switch (await vs.readExtra(file)) {
     final b? => decodeVectors(b),
     null => null,
   };
@@ -96,9 +98,9 @@ Future<Map<String, Float32List>> ensureTagVectors(
       if (v != null) table[e.key] = v;
     }
     done++;
-    if (done % 20 == 0) await vs.writeExtra(_file, encodeVectors(model, table));
+    if (done % 20 == 0) await vs.writeExtra(file, encodeVectors(model, table));
   }
-  if (todo.isNotEmpty) await vs.writeExtra(_file, encodeVectors(model, table));
+  if (todo.isNotEmpty) await vs.writeExtra(file, encodeVectors(model, table));
   onProgress?.call(todo.length, todo.length);
   return {for (final id in images.keys) id: ?table[id]};
 }

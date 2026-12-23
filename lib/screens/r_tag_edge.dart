@@ -13,14 +13,32 @@ import '../l10n/l10n.dart';
 import '../marks.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'r_mezastar_screen.dart' show TagGameCards;
+import '../api.dart';
+import 'r_mezastar_screen.dart' show tagGameTiles;
 import 'r_mezastar_tools.dart' show MzToolRow;
+import 't_bbx_tools.dart' show BbxToolRow, bbxEdgeTile;
 
-/// 앱 셸 전체를 감싼다. [enabled] = 포켓몬 채널 · 손잡이 켬 (앱 셸이 정한다)
+/// 앱 셸 전체를 감싼다. [enabled] = 포켓몬 · 베이블레이드 X 채널 중 하나 · 손잡이 켬 (앱 셸이 정한다).
+/// [tags] · [bey] = 판에 넣을 묶음 (2026-12-23: 베이블레이드 X 도구 줄도 — 메자스타와 같은 모양)
 class TagEdge extends StatefulWidget {
-  const TagEdge({super.key, required this.enabled, required this.child});
+  const TagEdge({
+    super.key,
+    required this.enabled,
+    required this.child,
+    this.tags = true,
+    this.bey = false,
+    this.loaders = const Loaders(),
+    this.insetLeft = 0,
+    this.insetRight = 0,
+  });
+
+  /// 넓은 화면 옆 탭 띠 너비 (설정 › 탭 자리) — 손잡이는 그 띠 안쪽 끝에 붙는다 (띠 위를 가리지 않게)
+  final double insetLeft, insetRight;
   final bool enabled;
   final Widget child;
+  final bool tags;
+  final bool bey;
+  final Loaders loaders;
 
   @override
   State<TagEdge> createState() => _TagEdgeState();
@@ -61,7 +79,7 @@ class _TagEdgeState extends State<TagEdge> {
           final panelW = math.min(320.0, box.maxWidth * 0.82);
           const hw = _TagEdgeHandle.width, hh = _TagEdgeHandle.height;
           double topOf(double ratio) => (ratio * box.maxHeight - hh / 2).clamp(0, box.maxHeight - hh);
-          final restX = left ? 0.0 : box.maxWidth - hw;
+          final restX = left ? widget.insetLeft : box.maxWidth - hw - widget.insetRight;
           final pos = _drag ?? Offset(restX, topOf(store.tagEdgeY));
           // 끄는 동안은 바로 따라가고, 놓으면 끝으로 미끄러진다
           final handleDur = _drag != null ? Duration.zero : dur;
@@ -90,6 +108,9 @@ class _TagEdgeState extends State<TagEdge> {
                 width: panelW,
                 child: _TagEdgePanel(
                   left: left,
+                  tags: widget.tags,
+                  bey: widget.bey,
+                  loaders: widget.loaders,
                   onClose: () => _setOpen(false),
                   // 도구 화면에서 돌아오면 판을 다시 연다 (홈으로 떨어지지 않게)
                   onReopen: () {
@@ -121,7 +142,7 @@ class _TagEdgeState extends State<TagEdge> {
                     }),
                     onPanEnd: (d) => _release(store, box.biggest, d.velocity.pixelsPerSecond),
                     onPanCancel: () => setState(() => _drag = _dragStart = null),
-                    child: _TagEdgeHandle(left: left, lifted: _drag != null),
+                    child: _TagEdgeHandle(left: left, lifted: _drag != null, beyOnly: !widget.tags && widget.bey),
                   ),
                 ),
             ],
@@ -155,9 +176,12 @@ class _TagEdgeState extends State<TagEdge> {
 
 /// 손잡이 — 화면 끝에 붙은 반쯤 둥근 칸 + 태그 아이콘. 붙은 쪽은 테두리 없이, 안쪽이 둥글다. 끄는 동안 살짝 떠 보인다
 class _TagEdgeHandle extends StatelessWidget {
-  const _TagEdgeHandle({this.left = false, this.lifted = false});
+  const _TagEdgeHandle({this.left = false, this.lifted = false, this.beyOnly = false});
   final bool left;
   final bool lifted;
+
+  /// 포켓몬 채널 없이 베이블레이드 X 만 — 손잡이 아이콘도 팽이
+  final bool beyOnly;
 
   static const width = 26.0;
   static const height = 64.0;
@@ -190,17 +214,31 @@ class _TagEdgeHandle extends StatelessWidget {
           ],
         ),
         // 아이콘만 포켓몬 채널 색 (도감 › 포켓몬 의 MEZASTAR · Frienda 칸과 같은 색) — 바탕은 조용히 그대로. 오류 빨강(Gp.danger)과 다르다
-        child: Icon(Icons.style_outlined, size: Gp.iS, color: Gp.channelColor('pokemon')),
+        child: beyOnly
+            ? Center(
+                child: BeyGlyph(size: Gp.iS, color: Gp.channelColor('beyblade')),
+              )
+            : Icon(Icons.style_outlined, size: Gp.iS, color: Gp.channelColor('pokemon')),
       ),
     );
   }
 }
 
-/// 판 — 제목 · ✕ + 태그 도감 입구 칸 (도감 › 포켓몬 의 태그 줄과 같은 칸)
+/// 판 — ✕ + 입구 칸 (메자스타 · 프렌다 · 베이블레이드 X, 도감의 칸과 같은 칸) + 도구 줄 (메자스타 · 베이)
 class _TagEdgePanel extends StatelessWidget {
-  const _TagEdgePanel({required this.onClose, this.onReopen, this.left = false});
+  const _TagEdgePanel({
+    required this.onClose,
+    this.onReopen,
+    this.left = false,
+    this.tags = true,
+    this.bey = false,
+    this.loaders = const Loaders(),
+  });
   final VoidCallback onClose;
   final VoidCallback? onReopen;
+  final bool tags;
+  final bool bey;
+  final Loaders loaders;
 
   /// 왼쪽에서 나오면 오른쪽 모서리가 둥글다
   final bool left;
@@ -224,19 +262,29 @@ class _TagEdgePanel extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      tr('태그 도감'),
-                      style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700),
-                    ),
-                  ),
+                  const Spacer(),
                   IconButton(tooltip: tr('닫기'), icon: const Icon(Icons.close), onPressed: onClose),
                 ],
               ),
             ),
-            TagGameCards(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), onPicked: onClose),
+            CategoryGrid(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                if (tags) ...tagGameTiles(context, onPicked: onClose),
+                if (bey) bbxEdgeTile(context, loaders: loaders, onPicked: onClose),
+              ],
+            ),
             // 메자스타 도구 (기계 앞에서 바로 QR · 기록)
-            MzToolRow(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), onPicked: onClose, onReturned: onReopen),
+            if (tags)
+              MzToolRow(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), onPicked: onClose, onReturned: onReopen),
+            // 베이 도구 (조합 · 기록 · 카메라)
+            if (bey)
+              BbxToolRow(
+                loaders: loaders,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                onPicked: onClose,
+                onReturned: onReopen,
+              ),
           ],
         ),
       ),
@@ -253,7 +301,9 @@ class TagEdgeIntroButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = Marks.of(context).store; // 손잡이를 고르면 다시 그려 단추를 뺀다
-    if (store.tagEdgeAsked || !store.myChannels.contains('pokemon')) return const SizedBox.shrink();
+    if (store.tagEdgeAsked || !(store.myChannels.contains('pokemon') || store.myChannels.contains('beyblade'))) {
+      return const SizedBox.shrink();
+    }
     return IconButton(
       key: const Key('tag-edge-intro'),
       tooltip: tr('태그 도감 손잡이'),

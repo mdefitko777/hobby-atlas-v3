@@ -1,4 +1,4 @@
-// 중국어 화면 — 묶음 "search" (아래 탭 · 찍어서 찾기 시트 · 채널 관리 · 홈 · 검색 도움말)
+// 중국어 화면 — 묶음 "search" (아래 탭 · 카메라 시트 · 채널 관리 · 홈 · 검색 도움말)
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hobby_atlas/l10n/l10n.dart';
@@ -12,17 +12,17 @@ void main() {
   setUp(() => L10n.debugSet(AppLang.zh));
   tearDown(() => L10n.debugSet(AppLang.ko));
 
-  testWidgets('찍어서 찾기 시트가 중국어로 나온다', (tester) async {
+  testWidgets('카메라 시트가 중국어로 나온다', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildGpTheme(),
         home: Scaffold(body: AddSheet(onPick: (_) {})),
       ),
     );
-    // 찍어서 = 카메라 · 바코드 · 사진으로 = 갤러리 · 캡처 (docs/terms.md 「찾기 · 화면」)
-    expect(find.text('拍照找'), findsOneWidget);
-    expect(find.text('扫条形码找'), findsOneWidget);
-    expect(find.text('用照片找'), findsOneWidget);
+    // 이름은 명사: 카메라 · 바코드 · 앨범 (docs/terms.md 「찾기 · 화면」, 2026-12-23)
+    expect(find.text('相机'), findsOneWidget);
+    expect(find.text('条形码'), findsOneWidget);
+    expect(find.text('相册'), findsOneWidget);
     expect(find.textContaining(RegExp(r'[가-힣]')), findsNothing);
   });
 

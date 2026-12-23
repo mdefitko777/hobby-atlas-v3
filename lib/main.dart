@@ -19,22 +19,31 @@ import 'data/catalog.dart';
 import 'data/class_demo_seed.dart';
 import 'data/user_store.dart';
 import 'detail_pane.dart';
+import 'home_widgets.dart';
 import 'l10n/l10n.dart';
 import 'marks.dart';
 import 'notifications/friend_alerts.dart';
 import 'notifications/notify_store.dart';
 import 'screens/s_app_shell.dart';
+import 'screens/y_whats_new.dart' show WhatsNew;
+import 'screens/y_widget_screen.dart' show WidgetEditScreen;
 import 'screens/w_first_run_screen.dart';
 import 'share/share_intake.dart';
 import 'sync/account.dart';
 import 'sync/purchase_server_sync.dart';
 import 'sync/supabase_backend.dart';
+import 'tab_side.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await L10n.load(); // 화면 언어 (기기 파일 하나 — 첫 화면부터 그 언어로)
   await GpMode.load(); // 밤 모드 (기기 파일 하나 — 첫 화면부터 그 색으로, 흰 번쩍임 없이)
+  await TabPlace.load(); // 넓은 화면 탭 자리 (설정 › 탭 자리)
+  WhatsNew.load().ignore(); // 새 기능을 읽었는지 (아바타 · 서랍 파란 점)
+  // 홈 화면 위젯 선택 창 이름을 앱 언어로 (언어를 바꾸면 다시)
+  HomeWidgets.pushLabels().ignore();
+  L10n.notifier.addListener(() => HomeWidgets.pushLabels().ignore());
   final meLoaded = UserStore.instance.load(); // 내 기록 (기기)
   Catalog.instance.ensureLoaded().ignore(); // 캐시 → 뒤에서 새 데이터 확인
   // 계정: Gunpula Supabase (config/supabase.json). 저장된 세션이 있으면 바로 받아 온다.
@@ -53,6 +62,31 @@ Future<void> main() async {
   // 기말 시연판만 (CLASS_DEMO): 메자스타 기록이 비어 있으면 예시를 넣는다 — lib/data/class_demo_seed.dart
   meLoaded.then((_) => seedClassDemo(UserStore.instance)).ignore();
   runApp(const HobbyAtlasApp());
+}
+
+/// 위젯을 놓을 때 · 위젯 설정에서 켜지는 입구 (android WidgetConfigActivity) — 앱 전체가 아니라 위젯 화면 하나만.
+/// 계정 · 동기화 · 알림은 켜지 않는다 (빨리 뜨게, 앱이 두 번 켜진 것처럼 돌지 않게)
+@pragma('vm:entry-point')
+Future<void> widgetConfigMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await L10n.load();
+  await GpMode.load();
+  final target = await HomeWidgets.configTarget();
+  if (target == null) {
+    await HomeWidgets.done();
+    return;
+  }
+  runApp(
+    MaterialApp(
+      title: 'Hobby Atlas',
+      debugShowCheckedModeBanner: false,
+      theme: buildGpTheme(),
+      locale: L10n.locale,
+      supportedLocales: L10n.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: WidgetEditScreen(target: target, config: true),
+    ),
+  );
 }
 
 class HobbyAtlasApp extends StatelessWidget {

@@ -620,7 +620,7 @@ class _HorizontalRow extends StatelessWidget {
 
 /// A-26 사용법의 "홈" 묶음 (서랍 › 사용법 — s_app_shell.dart)
 List<HelpItem> get homeHelp => [
-  HelpItem(Icons.photo_camera_outlined, tr('찍어서 찾기')),
+  HelpItem(Icons.photo_camera_outlined, tr('카메라')),
   HelpItem(Icons.tune, tr('필터')),
   HelpItem(Icons.bookmark_border, tr('구매함 (사진 왼쪽 위 리본 +)'), color: Gp.own),
   HelpItem(Icons.grid_view_outlined, tr('격자 · 목록 (전체 보기 안)')),

@@ -246,6 +246,39 @@ class MzToolRow extends StatelessWidget {
   final VoidCallback? onReturned;
   final EdgeInsets padding;
 
+  @override
+  Widget build(BuildContext context) => EdgeToolRow(
+    padding: padding,
+    onPicked: onPicked,
+    onReturned: onReturned,
+    items: [
+      (const Key('mz-tool-battle'), Icons.bolt_outlined, '배틀 추천', (_) => const BattleScreen()),
+      (const Key('mz-tool-rank'), Icons.leaderboard_outlined, '순위', (_) => const RankScreen()),
+      (const Key('mz-tool-log'), Icons.edit_note_outlined, '배틀 기록', (_) => const PlayLogScreen()),
+      (const Key('mz-tool-stats'), Icons.insights_outlined, '통계', (_) => const PlayStatsScreen()),
+      (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', (_) => const QrWalletScreen()),
+    ],
+  );
+}
+
+/// 도구 줄 한 칸: 열쇠 · 아이콘(IconData 또는 위젯 — 베이 조합은 BeyGlyph) · 이름(번역 전) ·
+/// 열 것 = 화면(WidgetBuilder) 또는 할 일(`Future<void> Function(BuildContext)` — 베이 카메라처럼 화면이 여럿)
+typedef EdgeTool = (Key key, Object icon, String label, Object open);
+
+/// 도구 줄 (메자스타 · 베이블레이드 X 같은 모양) — 아이콘 + 이름 칸이 고르게. 손잡이 판 · 홈 화면 위젯 시트가 쓴다
+class EdgeToolRow extends StatelessWidget {
+  const EdgeToolRow({
+    super.key,
+    required this.items,
+    this.onPicked,
+    this.onReturned,
+    this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter),
+  });
+  final List<EdgeTool> items;
+  final VoidCallback? onPicked;
+  final VoidCallback? onReturned;
+  final EdgeInsets padding;
+
   void _open(BuildContext context, Widget page) {
     final back = onReturned;
     if (back == null) return openPage(context, page);
@@ -253,54 +286,53 @@ class MzToolRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final items = [
-      (const Key('mz-tool-battle'), Icons.bolt_outlined, '배틀 추천', () => _open(context, const BattleScreen())),
-      (const Key('mz-tool-rank'), Icons.leaderboard_outlined, '순위', () => _open(context, const RankScreen())),
-      (const Key('mz-tool-log'), Icons.edit_note_outlined, '배틀 기록', () => _open(context, const PlayLogScreen())),
-      (const Key('mz-tool-stats'), Icons.insights_outlined, '통계', () => _open(context, const PlayStatsScreen())),
-      (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', () => _open(context, const QrWalletScreen())),
-    ];
-    return Padding(
-      padding: padding,
-      child: Row(
-        children: [
-          for (final (i, (key, icon, label, open)) in items.indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: Material(
-                color: Gp.panel,
+  Widget build(BuildContext context) => Padding(
+    padding: padding,
+    child: Row(
+      children: [
+        for (final (i, (key, icon, label, open)) in items.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Material(
+              color: Gp.panel,
+              borderRadius: BorderRadius.circular(Gp.radius),
+              child: InkWell(
+                key: key,
                 borderRadius: BorderRadius.circular(Gp.radius),
-                child: InkWell(
-                  key: key,
-                  borderRadius: BorderRadius.circular(Gp.radius),
-                  onTap: () {
-                    onPicked?.call();
-                    open();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Column(
-                      children: [
-                        Icon(icon, size: Gp.iL, color: Gp.accent),
-                        const SizedBox(height: 4),
-                        Text(
-                          tr(label),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
-                        ),
-                      ],
-                    ),
+                onTap: () {
+                  onPicked?.call();
+                  switch (open) {
+                    case final WidgetBuilder page:
+                      _open(context, page(context));
+                    case final Future<void> Function(BuildContext) run:
+                      run(context).ignore();
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(
+                    children: [
+                      SizedBox.square(
+                        dimension: Gp.iL,
+                        child: icon is IconData ? Icon(icon, size: Gp.iL, color: Gp.accent) : icon as Widget,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tr(label),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
 // ── R-13a 태그 고르기 ─────────────────────────────────────────────────────────────

@@ -23,6 +23,7 @@
 // 나눈 곳 (part): bbx_builder/name_panel · part_picker · stats_panel · saved_decks
 library;
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -43,8 +44,19 @@ part 'bbx_builder/stats_panel.dart';
 // ── 화면 ─────────────────────────────────────────────────────────────────────
 
 class BbxBuilderScreen extends StatefulWidget {
-  const BbxBuilderScreen({super.key, this.loaders = const Loaders()});
+  const BbxBuilderScreen({
+    super.key,
+    this.loaders = const Loaders(),
+    this.initialTab = 0,
+    this.initialParts = const {},
+  });
   final Loaders loaders;
+
+  /// 처음 탭 (0 만들기 · 1 저장 · 2 덱) — 도구 줄 · 홈 화면 위젯이 바로 연다
+  final int initialTab;
+
+  /// 처음 끼울 부품 (카메라로 맞힌 블레이드) — 있으면 열리자마자 다음 빈 칸 고르기를 띄운다
+  final Map<Slot, String> initialParts;
 
   @override
   State<BbxBuilderScreen> createState() => _BbxBuilderScreenState();
@@ -52,14 +64,17 @@ class BbxBuilderScreen extends StatefulWidget {
 
 class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
   late Future<BbxBuilderData> _future = widget.loaders.bbxBuilder(); // STATE: 베이 조합 데이터
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
   /// T-1 보유 부품만
   bool _ownedOnly = false;
 
   // 만들기 — 구성을 바꿔도 고른 부품은 칸마다 남겨 둔다 (다시 돌아오면 그대로)
-  BbxFrame _frame = BbxFrame.bx;
-  final Map<Slot, String> _parts = {};
+  late BbxFrame _frame = widget.initialParts.containsKey(Slot.mainBlade) ? BbxFrame.cx : BbxFrame.bx;
+  late final Map<Slot, String> _parts = {...widget.initialParts};
+
+  /// 카메라에서 왔을 때 한 번만 다음 칸 고르기
+  bool _autoPicked = false;
 
   /// 저장 목록에서 불러온 조합 (저장하면 그 자리에서 고친다)
   String? _editingId;
@@ -97,6 +112,13 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
           }
           final data = snap.data!;
           final inv = data.inventory(store);
+          if (!_autoPicked && widget.initialParts.isNotEmpty) {
+            _autoPicked = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final next = _nextEmpty(null, data.catalog);
+              if (mounted && next != null) _pick(next, data, inv);
+            });
+          }
           return Column(
             children: [
               SizedBox(
@@ -220,7 +242,42 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
     );
   }
 
+  /// [after] 다음의 빈 칸 (붙어 있는 래칫은 건너뜀). [after] 가 null 이면 처음부터
+  Slot? _nextEmpty(Slot? after, BbxCatalog cat) {
+    final combo = _draft(cat);
+    final integratedBit =
+        combo.arch.slots.contains(Slot.bit) && (cat.moldOf(_parts[Slot.bit] ?? '')?.integratedBit ?? false);
+    final slots = combo.arch.slots;
+    final from = after == null ? 0 : slots.indexOf(after) + 1;
+    for (final s in slots.skip(from)) {
+      if (s == Slot.ratchet && integratedBit) continue;
+      if (_parts[s] == null) return s;
+    }
+    return null;
+  }
+
+  /// 블레이드와 같이 나온 래칫 · 비트 (공식 상품 조합에서 많이 쓴 순) — 고르기 격자 맨 앞에
+  List<String> _common(Slot slot, BbxCatalog cat) {
+    if (slot != Slot.ratchet && slot != Slot.bit) return const [];
+    final blade = cat.moldOf(_parts[Slot.blade] ?? _parts[Slot.mainBlade] ?? _parts[Slot.metalBlade] ?? '')?.key;
+    final with_ = <String, int>{}, all = <String, int>{};
+    for (final c in cat.stockCombos) {
+      final m = cat.moldOf(c.parts[slot] ?? '')?.key;
+      if (m == null) continue;
+      all[m] = (all[m] ?? 0) + 1;
+      final b = cat.moldOf(c.parts[Slot.blade] ?? c.parts[Slot.mainBlade] ?? c.parts[Slot.metalBlade] ?? '')?.key;
+      if (blade != null && b == blade) with_[m] = (with_[m] ?? 0) + 1;
+    }
+    final keys = all.keys.toList()
+      ..sort((a, b) {
+        final w = (with_[b] ?? 0).compareTo(with_[a] ?? 0);
+        return w != 0 ? w : all[b]!.compareTo(all[a]!);
+      });
+    return keys.take(8).toList();
+  }
+
   Future<void> _pick(Slot slot, BbxBuilderData data, BbxInventory inv) async {
+    final wasEmpty = _parts[slot] == null;
     final picked = await showGpSheet<PartMold>(
       context,
       tall: true,
@@ -231,6 +288,7 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
         selectedMold: data.catalog.moldOf(_parts[slot] ?? '')?.key,
         ownedOnly: _ownedOnly,
         onOwnedOnly: (v) => setState(() => _ownedOnly = v),
+        common: _common(slot, data.catalog),
         breaks: (m) {
           final cat = data.catalog;
           final now = bbxRuleErrors(_draft(cat), cat).length;
@@ -243,6 +301,10 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
     // 보유한 색이 있으면 그 색(무게 · 사진이 내 것), 없으면 대표 색
     final id = picked.variantIds.where((v) => inv.variantCount(v) > 0).firstOrNull ?? picked.representativeId;
     setState(() => _parts[slot] = id);
+    // 처음 채운 칸이면 다음 빈 칸 고르기를 바로 (블레이드 → 래칫 → 비트)
+    if (!wasEmpty) return;
+    final next = _nextEmpty(slot, data.catalog);
+    if (next != null && mounted) await _pick(next, data, inv);
   }
 
   Future<void> _save(BbxCatalog cat) async {

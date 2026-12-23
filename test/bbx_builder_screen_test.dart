@@ -52,10 +52,16 @@ Future<void> _pump(WidgetTester tester, UserStore store) async {
   await tester.pumpAndSettle();
 }
 
-/// 칸을 눌러 시트에서 찾아 고르기
-Future<void> _choose(WidgetTester tester, Slot slot, String partId, {String? search}) async {
+/// 칸의 고르기 시트 열기 — 앞 칸을 처음 채우면 다음 빈 칸 시트가 저절로 열려 있다 (블레이드 → 래칫 → 비트)
+Future<void> _openSlot(WidgetTester tester, Slot slot) async {
+  if (find.byType(BottomSheet).evaluate().isNotEmpty) return;
   await tester.tap(find.byKey(Key('bbx-slot-${slot.json}')));
   await tester.pumpAndSettle();
+}
+
+/// 칸을 눌러 시트에서 찾아 고르기
+Future<void> _choose(WidgetTester tester, Slot slot, String partId, {String? search}) async {
+  await _openSlot(tester, slot);
   final mold = cat.moldOf(partId)!;
   await tester.enterText(
     find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)),
@@ -89,6 +95,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('남은 칸: 래칫 · 비트'), findsOneWidget);
+    // 블레이드를 처음 고르면 래칫 시트가 저절로 열린다
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('래칫')), findsWidgets);
 
     await _choose(tester, Slot.ratchet, r360, search: '3-60');
     await _choose(tester, Slot.bit, bitF, search: cat.moldOf(bitF)!.name('ko'));
@@ -116,9 +124,9 @@ void main() {
     await _pump(tester, store);
     await _choose(tester, Slot.blade, clockMirage);
 
-    // 래칫 시트: 3-60 은 지금 조합과 안 맞음(⊘), 9-65(단순 래칫)는 괜찮음
-    await tester.tap(find.byKey(const Key('bbx-slot-ratchet')));
-    await tester.pumpAndSettle();
+    // 래칫 시트 (블레이드를 고르면 저절로 열림): 3-60 은 지금 조합과 안 맞음(⊘), 9-65(단순 래칫)는 괜찮음
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await _openSlot(tester, Slot.ratchet);
     await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), '3-60');
     await tester.pumpAndSettle();
     final row360 = find.byKey(Key('bbx-pick-${cat.moldOf(r360)!.key}'));

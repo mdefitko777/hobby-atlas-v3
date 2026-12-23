@@ -16,6 +16,9 @@ mixin _AtlasLocal on ChangeNotifier {
   /// 3on3 덱 — comboIds 는 늘 3칸, 빈 칸은 ''. 기기에만
   final List<Deck> bbxDecks = [];
 
+  /// 베이 배틀 기록 (lib/bbx/battle.dart) — 새 판부터. 계정 기기끼리 맞춘다 (device_state bbx_battles)
+  final List<BbxBattle> bbxBattles = [];
+
   /// 구매함 메자스타 태그 · 프렌다 픽 (Gunpula atlas 의 인쇄 id `mz-intl:1-1-001@KR` · 픽 id `frienda:1-1-001`). 기기에만
   final Set<String> tagOwned = {};
 
@@ -153,6 +156,35 @@ mixin _AtlasLocal on ChangeNotifier {
     final before = bbxDecks.length;
     bbxDecks.removeWhere((d) => d.id == id);
     if (bbxDecks.length != before) _changed();
+  }
+
+  // ── 베이 배틀 기록 ──
+  BbxBattle? bbxBattle(String id) => bbxBattles.where((b) => b.id == id).firstOrNull;
+
+  /// 같은 id 면 고치고, 없으면 시각 순서 자리에 넣는다 (새 판이 앞)
+  void saveBbxBattle(BbxBattle b) {
+    final stamped = BbxBattle(
+      id: b.id,
+      at: b.at,
+      comboId: b.comboId,
+      win: b.win,
+      finish: b.finish,
+      foe: b.foe.trim(),
+      updatedAt: _now(),
+    );
+    bbxBattles.removeWhere((x) => x.id == b.id);
+    final i = bbxBattles.indexWhere((x) => x.at.isBefore(stamped.at));
+    i < 0 ? bbxBattles.add(stamped) : bbxBattles.insert(i, stamped);
+    _changed();
+  }
+
+  /// 지우기 → 지운 판 (되돌리기용)
+  BbxBattle? deleteBbxBattle(String id) {
+    final b = bbxBattle(id);
+    if (b == null) return null;
+    bbxBattles.remove(b);
+    _changed();
+    return b;
   }
 
   /// 되돌리기: 지우기 전 목록 그대로

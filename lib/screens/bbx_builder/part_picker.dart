@@ -129,7 +129,8 @@ class _FixedRow extends StatelessWidget {
   );
 }
 
-/// T-5 부품 고르기 시트
+/// T-5 부품 고르기 시트 — 사진 격자 (2026-12-23 주인: 메자스타처럼 큰 그림으로 고르기).
+/// 블레이드를 고른 뒤의 래칫 · 비트는 그 블레이드와 같이 나온 것([common])을 맨 앞에
 class _PartPickerSheet extends StatefulWidget {
   const _PartPickerSheet({
     required this.slot,
@@ -139,6 +140,7 @@ class _PartPickerSheet extends StatefulWidget {
     required this.onOwnedOnly,
     required this.breaks,
     this.selectedMold,
+    this.common = const [],
   });
   final Slot slot;
   final BbxCatalog catalog;
@@ -149,6 +151,9 @@ class _PartPickerSheet extends StatefulWidget {
   /// 이 부품을 끼우면 지금보다 규칙 오류가 늘어나나
   final bool Function(PartMold) breaks;
   final String? selectedMold;
+
+  /// 맨 앞에 둘 틀 key (많이 쓰는 조합 순)
+  final List<String> common;
 
   @override
   State<_PartPickerSheet> createState() => _PartPickerSheetState();
@@ -163,12 +168,17 @@ class _PartPickerSheetState extends State<_PartPickerSheet> {
     final inv = widget.inventory;
     final q = nameKey(_query);
     final all = widget.catalog.moldsFor(widget.slot);
+    final rank = {for (final (i, k) in widget.common.indexed) k: i};
     final molds = [
       for (final m in all)
         if ((!_ownedOnly || inv.ownedCount(m.key) > 0) &&
             (q.isEmpty || m.names.values.any((n) => nameKey(n).contains(q)) || nameKey(m.code).contains(q)))
           m,
     ];
+    // 같이 나온 것 먼저 (나머지는 원래 순서 — sort 는 안정적)
+    if (rank.isNotEmpty && q.isEmpty) {
+      mergeSort(molds, compare: (a, b) => (rank[a.key] ?? 999).compareTo(rank[b.key] ?? 999));
+    }
     final ownedN = all.where((m) => inv.ownedCount(m.key) > 0).length;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -206,9 +216,16 @@ class _PartPickerSheetState extends State<_PartPickerSheet> {
                       detail: _ownedOnly ? tr('도감에서 보유 부품을 켜면 여기 보여요') : '',
                       icon: Icons.search_off,
                     )
-                  : ListView.builder(
+                  : GridView.builder(
+                      padding: EdgeInsets.fromLTRB(12, 4, 12, MediaQuery.paddingOf(context).bottom + 16),
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 112,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 0.78,
+                      ),
                       itemCount: molds.length,
-                      itemBuilder: (context, i) => _PickRow(
+                      itemBuilder: (context, i) => _PickTile(
                         mold: molds[i],
                         catalog: widget.catalog,
                         owned: inv.ownedCount(molds[i].key) > 0,
@@ -225,8 +242,9 @@ class _PartPickerSheetState extends State<_PartPickerSheet> {
   }
 }
 
-class _PickRow extends StatelessWidget {
-  const _PickRow({
+/// 격자 칸 하나: 사진 · 이름. ⊘ 안 맞음(왼쪽 위) · 책갈피 보유(오른쪽 위) · 고른 것은 파란 테두리
+class _PickTile extends StatelessWidget {
+  const _PickTile({
     required this.mold,
     required this.catalog,
     required this.owned,
@@ -244,62 +262,66 @@ class _PickRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = catalog.variantFor(mold.key);
-    return InkWell(
-      key: Key('bbx-pick-${mold.key}'),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-        child: Row(
+    final name = mold.name(bbxNameLang);
+    return Semantics(
+      label: name,
+      button: true,
+      selected: selected,
+      child: InkWell(
+        key: Key('bbx-pick-${mold.key}'),
+        borderRadius: BorderRadius.circular(Gp.radius),
+        onTap: onTap,
+        child: Column(
           children: [
-            SizedBox.square(
-              dimension: 52,
-              child: AppImage(
-                v?.image ?? '',
-                fit: BoxFit.contain,
-                grayscale: !owned,
-                placeholder: mold.name(bbxNameLang),
-              ),
-            ),
-            const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    mold.name(bbxNameLang),
-                    style: TextStyle(fontWeight: FontWeight.w600, color: selected ? Gp.accent : Gp.ink),
-                  ),
-                  Text(
-                    _moldInfo(mold, v),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                  ),
-                ],
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Gp.soft,
+                  borderRadius: BorderRadius.circular(Gp.radius),
+                  border: Border.all(color: selected ? Gp.accent : Colors.transparent, width: 2),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: AppImage(v?.image ?? '', fit: BoxFit.contain, grayscale: !owned, placeholder: name),
+                    ),
+                    if (breaks)
+                      Positioned(
+                        // T-5b P05
+                        left: 0,
+                        top: 0,
+                        child: Tooltip(
+                          message: tr('지금 조합과 안 맞아요'),
+                          child: Icon(Icons.block, size: Gp.iS, color: Gp.danger),
+                        ),
+                      ),
+                    if (owned)
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Tooltip(
+                          message: tr('보유'),
+                          child: OwnedIcon(size: Gp.iS),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-            if (breaks)
-              Tooltip(
-                // T-5b P05
-                message: tr('지금 조합과 안 맞아요'),
-                child: Padding(
-                  padding: EdgeInsets.only(left: 6),
-                  child: Icon(Icons.block, size: Gp.iS, color: Gp.danger),
-                ),
+            const SizedBox(height: 4),
+            Text(
+              name,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: Gp.t11,
+                height: 1.2,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? Gp.accent : Gp.ink,
               ),
-            if (owned)
-              Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: Tooltip(
-                  message: tr('보유'),
-                  child: OwnedIcon(size: Gp.iM),
-                ),
-              ),
-            if (selected)
-              Padding(
-                padding: EdgeInsets.only(left: 6),
-                child: Icon(Icons.check, size: Gp.iM, color: Gp.accent),
-              ),
+            ),
           ],
         ),
       ),

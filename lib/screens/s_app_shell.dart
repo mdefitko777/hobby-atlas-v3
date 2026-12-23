@@ -66,9 +66,21 @@ import 'i_profile_screen.dart';
 import 'j_announcement_screen.dart';
 import 'm_friends_drawer.dart';
 import 'n_notifications_screen.dart';
+import 'r_battle_screen.dart' show BattleScreen;
+import 'r_rank_screen.dart' show RankScreen;
+import 'r_play_stats_screen.dart' show PlayStatsScreen;
+import 'r_mezastar_tools.dart' show MzToolRow;
+import 'r_play_log_screen.dart' show PlayLogScreen;
+import 'r_qr_wallet.dart' show QrWalletScreen;
 import 'r_tag_edge.dart';
 import 's_top_notice.dart';
+import 't_bbx_battle_screen.dart' show BbxBattleScreen, BbxStatsScreen;
+import 't_bbx_builder_screen.dart' show BbxBuilderScreen;
+import 't_bbx_camera.dart' show openBbxCamera;
+import 't_bbx_tools.dart' show BbxToolRow;
 import 'u_social.dart' show MyAvatar;
+import 'y_whats_new.dart' show WhatsNew;
+import '../tab_side.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.loaders = const Loaders(), this.notify});
@@ -164,9 +176,12 @@ class _AppShellState extends State<AppShell> {
     _me?.setMyChannels(ids); // 기기에 저장 (다음 실행 · 새 데이터를 받아 셸을 다시 만들 때도 그대로)
   }
 
+  void _onTabSide() => setState(() {});
+
   @override
   void initState() {
     super.initState();
+    TabPlace.notifier.addListener(_onTabSide); // 설정 › 탭 자리
     Catalog.instance.addListener(_onCatalog);
     LocalNotifier.taps.addListener(_onNotificationTap);
     _top.load().ignore();
@@ -213,6 +228,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    TabPlace.notifier.removeListener(_onTabSide);
     Catalog.instance.removeListener(_onCatalog);
     LocalNotifier.taps.removeListener(_onNotificationTap);
     ShareIntake.instance.incoming.removeListener(_onShared);
@@ -314,7 +330,71 @@ class _AppShellState extends State<AppShell> {
   void _onShared() {
     if (!mounted) return;
     final item = ShareIntake.instance.take();
+    if (item is SharedOpen) return _openTarget(item.target);
     if (item != null) openShared(context, item, loaders: widget.loaders, onGoSearch: _goSearch).ignore();
+  }
+
+  /// 홈 화면 위젯 (android HomeWidgets.kt) → 그곳. 앞에 열린 화면은 닫고 연다 (위젯을 누를 때마다 쌓이지 않게).
+  /// 넓은 화면의 오른쪽 칸도 비운다 — 시트 · 카메라 뒤에 지난 화면이 남지 않게
+  void _openTarget(String target) {
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    detailPaneKey.currentState?.popUntil((r) => r.isFirst);
+    final l = widget.loaders;
+    void page(Widget w) => openPage(context, w);
+    switch (target) {
+      case 'mz':
+        _toolSheet(MzToolRow(padding: EdgeInsets.zero, onPicked: () => Navigator.pop(context)));
+      case 'mz-battle':
+        page(const BattleScreen());
+      case 'mz-camera':
+        page(const BattleScreen(startWithPhoto: true));
+      case 'mz-qr':
+        page(const QrWalletScreen());
+      case 'mz-rank':
+        page(const RankScreen());
+      case 'mz-log':
+        page(const PlayLogScreen());
+      case 'mz-stats':
+        page(const PlayStatsScreen());
+      case 'bb':
+        _toolSheet(BbxToolRow(loaders: l, padding: EdgeInsets.zero, onPicked: () => Navigator.pop(context)));
+      case 'bb-combo':
+        page(BbxBuilderScreen(loaders: l));
+      case 'bb-saved':
+        page(BbxBuilderScreen(loaders: l, initialTab: 1));
+      case 'bb-camera':
+        openBbxCamera(context, loaders: l).ignore();
+      case 'bb-deck':
+        page(BbxBuilderScreen(loaders: l, initialTab: 2));
+      case 'bb-log':
+        page(BbxBattleScreen(loaders: l));
+      case 'bb-stats':
+        page(BbxStatsScreen(loaders: l));
+      case 'cam':
+        _openAdd();
+      case 'cam-camera':
+        openCamera(context, CameraMode.photo, loaders: l, onGoSearch: _goSearch, channel: _addChannel);
+      case 'cam-barcode':
+        openCamera(context, CameraMode.barcode, loaders: l, onGoSearch: _goSearch, channel: _addChannel);
+      case 'cam-album':
+        openAlbum(context, loaders: l, onGoSearch: _goSearch, channel: _addChannel);
+      case 'search':
+        _goSearch();
+    }
+  }
+
+  /// 1×1 위젯: 그 묶음의 도구 줄만 아래 시트로 (손잡이 판의 줄과 같은 것)
+  void _toolSheet(Widget row) => showGpSheet<void>(
+    context,
+    builder: (sheet) => SafeArea(
+      child: Padding(padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 16), child: row),
+    ),
+  );
+
+  /// 지금 탭의 채널 = 사진으로 찾기의 생김새 후보 기본 칩 (전체면 칩도 전체)
+  String? get _addChannel {
+    final tabChannel = _tabChannels[_tab];
+    return tabChannel == allChannelId ? null : tabChannel;
   }
 
   /// 처음 실행 때 한 번: 알림 권한(안드로이드 13+)
@@ -353,9 +433,7 @@ class _AppShellState extends State<AppShell> {
   );
 
   void _openAdd() {
-    // 지금 탭의 채널 = 사진으로 찾기의 생김새 후보 기본 칩 (전체면 칩도 전체)
-    final tabChannel = _tabChannels[_tab];
-    final channel = tabChannel == allChannelId ? null : tabChannel;
+    final channel = _addChannel;
     showGpSheet<void>(
       // S-4 P07
       context,
@@ -407,15 +485,24 @@ class _AppShellState extends State<AppShell> {
     final wide = shortLandscape;
     // 폴드 펼침 · 태블릿 · 넓은 창 → 반반 화면 (QQ 처럼, S-12)
     final twoPane = !shortLandscape && size.width >= twoPaneBreakpoint;
+    // 넓은 화면 탭 자리 (설정 › 탭 자리): 옆이면 위 줄(아바타 · 검색 · 알림)도 탭 띠로 옮긴다
+    final side = twoPane ? TabPlace.side : TabSide.bottom;
+    final railed = side != TabSide.bottom;
     final account = AccountScope.of(context); // 이름 첫 글자 · 친구 요청 수
     // S-1 P04 아바타 → 서랍(M). 서랍 머리를 한 번 더 누르면 내 정보(I)
-    final avatar = MyAvatar(
-      // 아바타 사진(I-3)이 있으면 사진, 없으면 첫 글자
-      fallback: 'A',
-      size: 34,
-      ringWidth: 2,
-      tooltip: tr('내 정보'),
-      onTap: () => _scaffold.currentState?.openDrawer(),
+    final avatar = ValueListenableBuilder<bool>(
+      // 새 기능을 아직 안 읽었으면 파란 점 — 서랍 › 새 기능 줄에도 같은 점
+      valueListenable: WhatsNew.unseen,
+      builder: (context, unseen, child) =>
+          Badge(isLabelVisible: unseen, smallSize: 9, backgroundColor: Gp.accent, child: child),
+      child: MyAvatar(
+        // 아바타 사진(I-3)이 있으면 사진, 없으면 첫 글자
+        fallback: 'A',
+        size: 34,
+        ringWidth: 2,
+        tooltip: tr('내 정보'),
+        onTap: () => _scaffold.currentState?.openDrawer(),
+      ),
     );
     final search = IconButton(
       // S-10 검색 덮개 (어느 탭에서나)
@@ -475,13 +562,15 @@ class _AppShellState extends State<AppShell> {
       ],
     );
     // 아바타 줄 + 그 아래 소식 띠 (친구 요청 · 새 버전) — 없으면 아바타 줄만
-    final header = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        topRow,
-        TopNoticeStrips(state: _top),
-      ],
-    );
+    final header = railed
+        ? TopNoticeStrips(state: _top) // 위 줄은 옆 탭 띠에
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              topRow,
+              TopNoticeStrips(state: _top),
+            ],
+          );
     Widget page(int i) => i == 0
         ? HomeScreen(
             // A
@@ -550,26 +639,49 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
     );
+    void pickTab(int i) => setState(() {
+      _setTab(i); // STATE: 탭 번호 → IndexedStack
+      _barShown = true;
+      _header.show(); // 같은 탭을 다시 눌러도 채널 바부터
+    });
+    // 옆 탭 띠: 위에 아바타 · 검색 · 알림, 가운데 카메라 + 탭 4개 — 왼쪽 칸에는 아래 탭 줄 · 카메라 단추가 없다
+    final rail = !railed
+        ? null
+        : _SideTabs(
+            index: _tab,
+            onSelect: pickTab,
+            onCamera: _openAdd,
+            top: [
+              avatar,
+              PendingFriendAvatar(state: _top),
+              const SizedBox(height: 4),
+              updateIcon,
+              const TagEdgeIntroButton(),
+              search,
+              bell,
+            ],
+          );
     final narrow = _NarrowLayout(
       body: body,
+      showBar: rail == null,
       barShown: _barShown,
-      bar: _BottomBar(
-        index: _tab,
-        onSelect: (i) => setState(() {
-          _setTab(i); // STATE: 탭 번호 → IndexedStack
-          _barShown = true;
-          _header.show(); // 같은 탭을 다시 눌러도 채널 바부터
-        }),
-      ),
+      bar: _BottomBar(index: _tab, onSelect: pickTab),
       camera: _CameraButton(onTap: _openAdd),
       onScroll: (shown) {
         if (shown != _barShown) setState(() => _barShown = shown); // STATE: 스크롤 방향 → 탭 바 숨김/표시
       },
     );
     // R-12 오른쪽 끝 태그 도감 손잡이 — 포켓몬 채널을 골랐고 켜 둔 기기만
-    final tagEdge = _myChannels.contains('pokemon') && Marks.of(context).store.tagEdgeOn;
+    // 손잡이 판: 포켓몬(메자스타 · 프렌다) · 베이블레이드 X 채널 중 하나라도 있으면
+    final edgeTags = _myChannels.contains('pokemon'), edgeBey = _myChannels.contains('beyblade');
+    final tagEdge = (edgeTags || edgeBey) && Marks.of(context).store.tagEdgeOn;
     return TagEdge(
+      insetLeft: side == TabSide.left ? _SideTabs.width : 0,
+      insetRight: side == TabSide.right ? _SideTabs.width : 0,
       enabled: tagEdge,
+      tags: edgeTags,
+      bey: edgeBey,
+      loaders: widget.loaders,
       child: Scaffold(
         key: _scaffold,
         extendBody: true, // 탭 바 뒤로 내용이 비쳐 보이게
@@ -664,7 +776,14 @@ class _AppShellState extends State<AppShell> {
                   ],
                 )
               : twoPane
-              ? SplitView(left: narrow, right: const DetailPaneView()) // S-12 반반 화면
+              ? SplitView(
+                  // S-12 반반 화면 (+ 고른 쪽 끝에 탭 띠)
+                  left: narrow,
+                  right: const DetailPaneView(),
+                  start: side == TabSide.left ? rail : null,
+                  end: side == TabSide.right ? rail : null,
+                  sideWidth: _SideTabs.width,
+                )
               : narrow,
         ),
       ),
@@ -680,7 +799,7 @@ class _CameraButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RaisedCircleButton(
-      tooltip: tr('찍어서 찾기'),
+      tooltip: tr('카메라'),
       size: _cameraSize,
       onTap: onTap,
       child: Icon(Icons.photo_camera_outlined, color: Gp.ink, size: Gp.iL),
@@ -691,9 +810,51 @@ class _CameraButton extends StatelessWidget {
 const _cameraSize = 52.0;
 const _barHeight = 62.0;
 
+/// 넓은 화면 옆 탭 띠 (설정 › 탭 자리 = 왼쪽 · 오른쪽) — 카메라 단추 + 탭 4개, 엄지가 닿는 가운데 높이에
+class _SideTabs extends StatelessWidget {
+  const _SideTabs({required this.index, required this.onSelect, required this.onCamera, this.top = const []});
+
+  /// 맨 위 (아바타 · 검색 · 알림 — 반반 화면에서 위 줄 대신)
+  final List<Widget> top;
+  final int index;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onCamera;
+
+  static const width = 84.0;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    key: const ValueKey('side-tabs'),
+    color: Gp.panel,
+    child: NavigationRail(
+      minWidth: width,
+      backgroundColor: Colors.transparent,
+      selectedIndex: index,
+      onDestinationSelected: onSelect,
+      groupAlignment: 0,
+      labelType: NavigationRailLabelType.all,
+      leading: Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: Column(
+          children: [
+            ...top,
+            if (top.isNotEmpty) const SizedBox(height: 20),
+            _CameraButton(onTap: onCamera),
+          ],
+        ),
+      ),
+      destinations: [
+        for (final t in _tabs)
+          NavigationRailDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: Text(tr(t.$3))),
+      ],
+    ),
+  );
+}
+
 /// 좁은 화면: 내용 + 바닥 탭 바 + 카메라 버튼(S-8 스크롤에 따라 위치 이동)
 class _NarrowLayout extends StatelessWidget {
   const _NarrowLayout({
+    this.showBar = true,
     required this.body,
     required this.bar,
     required this.camera,
@@ -701,6 +862,8 @@ class _NarrowLayout extends StatelessWidget {
     required this.onScroll,
   });
 
+  /// false = 탭이 옆 띠에 있다 (넓은 화면 · 설정 › 탭 자리) — 바닥 탭 바 · 카메라 단추 없이 내용만
+  final bool showBar;
   final Widget body;
   final Widget bar;
   final Widget camera;
@@ -709,6 +872,7 @@ class _NarrowLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!showBar) return body;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     const curve = Curves.easeOutCubic;
     const duration = Duration(milliseconds: 260);
@@ -834,7 +998,7 @@ class _BottomBar extends StatelessWidget {
   }
 }
 
-/// S-4 찍어서 찾기 시트: 사진으로 찾기 · 바코드 · 갤러리 → E 화면
+/// S-4 카메라 시트: 카메라 · 바코드 · 앨범 → E 화면 (이름은 명사로 — 2026-12-23 주인)
 class AddSheet extends StatelessWidget {
   const AddSheet({super.key, required this.onPick});
 
@@ -851,19 +1015,19 @@ class AddSheet extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.center_focus_strong_outlined),
-              title: Text(tr('찍어서 찾기')),
+              title: Text(tr('카메라')),
               subtitle: Text(tr('상자나 실물을 찍으면 후보를 보여 줘요')),
               onTap: () => onPick('photo'),
             ),
             ListTile(
               leading: const Icon(Icons.qr_code_scanner),
-              title: Text(tr('바코드로 찾기')),
+              title: Text(tr('바코드')),
               subtitle: Text(tr('상자 뒷면 바코드로 정확히 찾기')),
               onTap: () => onPick('barcode'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: Text(tr('사진으로 찾기')),
+              title: Text(tr('앨범')),
               subtitle: Text(tr('저장해 둔 사진 · 캡처로 찾기')),
               onTap: () => onPick('album'),
             ),

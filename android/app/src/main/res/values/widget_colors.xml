@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 색 — 밤 모드와 같다 (유리는 바탕 화면 색을 따라가므로) -->
+<resources>
+    <color name="widget_glass">#552C303C</color>
+    <color name="widget_edge">#46FFFFFF</color>
+    <color name="widget_mz">#FFFF9A80</color>
+    <color name="widget_bb">#FFC6B0FF</color>
+    <color name="widget_cam">#FF8CCCFF</color>
+</resources>

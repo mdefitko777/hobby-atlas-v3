@@ -34,6 +34,14 @@ final class SharedKitLink extends SharedItem {
   final String kitId;
 }
 
+/// 홈 화면 위젯을 눌렀다 (android HomeWidgets.kt) — 앱 셸이 그곳을 연다.
+/// mz · mz-battle · mz-camera · mz-qr · mz-log · bb · bb-combo · bb-saved · bb-camera · bb-log ·
+/// cam · cam-camera · cam-barcode · cam-album · search
+final class SharedOpen extends SharedItem {
+  const SharedOpen(this.target);
+  final String target;
+}
+
 /// MainActivity 가 보낸 것 `{type: image, path}` · `{type: text, text}` → 받은 것 하나 (모르는 모양이면 null)
 SharedItem? sharedItemFrom(Object? raw) {
   if (raw is! Map) return null;
@@ -43,6 +51,8 @@ SharedItem? sharedItemFrom(Object? raw) {
   if (type == 'image' && path is String && path.isNotEmpty) return SharedImage(path);
   final id = raw['id'];
   if (type == 'kit' && id is String && id.isNotEmpty) return SharedKitLink(id);
+  final target = raw['target'];
+  if (type == 'open' && target is String && target.isNotEmpty) return SharedOpen(target);
   if (type == 'text' && text is String && text.trim().isNotEmpty) {
     // 친구가 보낸 「이름 + 상품 링크」 글을 다시 공유받았으면 그 상품으로
     final linked = kitIdFromLink(text);
