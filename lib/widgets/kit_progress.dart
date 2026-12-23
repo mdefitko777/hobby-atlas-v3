@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import '../format.dart';
 import '../l10n/l10n.dart';
 import '../logic/collection_rules.dart' show ScanDupKind, scanDuplicate;
+import '../logic/form_rules.dart' show PreorderProblem, preorderProblem;
 import '../logic/preorder.dart';
 import '../marks.dart';
 import '../models.dart';
@@ -156,6 +157,14 @@ class _PreorderSheetState extends State<_PreorderSheet> {
     final a = normalizeArrival(_arrival.text);
     if (_arrival.text.trim().isNotEmpty && a.isEmpty) {
       showToast(widget.host, tr('도착 예정은 2026-12 또는 2026-12-15처럼 적어요'));
+      return;
+    }
+    final money = preorderProblem(_price.text, _deposit.text);
+    if (money != null) {
+      showToast(widget.host, switch (money) {
+        PreorderProblem.tooBig => tr('1,000만 원까지 적을 수 있어요'),
+        PreorderProblem.depositOverTotal => tr('예약금이 총액보다 많아요'),
+      });
       return;
     }
     final next = Preorder(

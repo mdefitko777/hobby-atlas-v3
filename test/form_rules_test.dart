@@ -85,4 +85,16 @@ void main() {
     expect(find.byKey(const Key('paid-field')), findsNothing);
     expect(store.entry('gu01')?['purchase_price'], 38000);
   });
+
+  test('예약 총액 · 예약금 — 구매가와 같은 상한, 예약금은 총액을 넘지 않음', () {
+    expect(preorderProblem('', ''), isNull);
+    expect(preorderProblem('14000', '3000'), isNull);
+    expect(preorderProblem('14000', ''), isNull);
+    expect(preorderProblem('', '3000'), isNull);
+    expect(preorderProblem('$maxPurchasePrice', ''), isNull);
+    expect(preorderProblem('${maxPurchasePrice + 1}', ''), PreorderProblem.tooBig);
+    expect(preorderProblem('1400300014000', ''), PreorderProblem.tooBig); // 지우지 않고 덧붙여 친 값
+    expect(preorderProblem('14000', '99999999999999999999999'), PreorderProblem.tooBig); // int 를 넘는 길이
+    expect(preorderProblem('14000', '15000'), PreorderProblem.depositOverTotal);
+  });
 }

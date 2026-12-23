@@ -19,3 +19,17 @@ PriceProblem? purchasePriceProblem(String text) {
   if (v > maxPurchasePrice) return PriceProblem.tooBig;
   return null;
 }
+
+enum PreorderProblem { tooBig, depositOverTotal }
+
+/// 예약 시트의 총액 · 예약금 칸 검사 — 빈 칸은 통과. 둘 다 내 구매가와 같은 상한
+/// (도착하면 총액이 그대로 내 구매가가 된다). 숫자만 받는 칸이라 너무 긴 숫자도 tooBig
+PreorderProblem? preorderProblem(String total, String deposit) {
+  for (final t in [total, deposit]) {
+    final p = purchasePriceProblem(t);
+    if (p != null) return PreorderProblem.tooBig;
+  }
+  final a = parsePurchasePrice(total), b = parsePurchasePrice(deposit);
+  if (a != null && b != null && a > 0 && b > a) return PreorderProblem.depositOverTotal;
+  return null;
+}
