@@ -32,6 +32,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         // 되살아난 때는 예전 링크 · 공유를 다시 열지 않는다 (새 링크 · 공유는 onNewIntent 로 온다)
         pending = if (restored) null else readShare(intent)
+        WidgetChannel.attach(this, flutterEngine, configId = null) {} // 서랍 › 위젯 (lib/home_widgets.dart)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hobbyatlas/share").also { ch ->
             ch.setMethodCallHandler { call, result ->
                 when (call.method) {

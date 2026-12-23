@@ -14,7 +14,7 @@
 // │ 번호 │ Flutter 위젯명                     │ 비즈니스 명칭(한글)                    │ 원칙(P번호)   │
 // │ M-1  │ Drawer (아바타 · 홈 가장자리 밀기)    │ 서랍 열기 · 닫기(밖 누르기 · X)          │ P03 · P07     │
 // │ M-2  │ 위 고정 띠: 배경 사진 위 색 고리 아바타 · 이름 · Lv · › │ 내 프로필 요약 → 내 정보 (배경 = 내 정보와 같은 사진, 없으면 옅은 그라데이션) │ P04 │
-// │ M-3  │ 가운데 띠: 줄 목록 (아이콘 + 이름, 좋아요 · 구매함 · 예약은 줄 끝에 수) │ 좋아요 · 구매함 · 예약 → 컬렉션 탭 그 목록(수 = 그 목록의 내 것의 수) / 친구 · 공유 카드 (줄 목록만 움직인다) │ P06 · P07 │
+// │ M-3  │ 가운데 띠: 줄 목록 (아이콘 + 이름, 좋아요 · 구매함 · 예약은 줄 끝에 수) │ 좋아요 · 구매함 · 예약 → 컬렉션 탭 그 목록(수 = 그 목록의 내 것의 수) / 친구 · 공유 카드 · 위젯 · 새 기능(안 읽으면 파란 점) (줄 목록만 움직인다) │ P06 · P07 │
 // │ M-3b │ 친구 줄 끝 빨간 숫자 · 파란 점         │ 받은 친구 요청 + 같이 쓰는 도감 새 소식 · 지난번에 본 뒤 새 사진 │ P01 │
 // │ M-4  │ GpSearchBar (카메라 없는 모드)        │ 친구 검색 (친구 화면)                    │ P07 · P04     │
 // │ M-5  │ SuggestionsPanel (U-7) · 요청 줄      │ 알 수도 있는 친구(함께 아는 친구 n명) · 친구 요청 │ P07 · P05 │
@@ -53,6 +53,8 @@ import 'q_friend_sheets.dart';
 import 'u_books.dart';
 import 'u_social.dart';
 import 'v_share_sheet.dart' show openCollectionShare;
+import 'y_whats_new.dart' show WhatsNew, openWhatsNew;
+import 'y_widget_screen.dart' show openWidgets;
 import '../level.dart';
 
 /// 친구별 지난번에 친구 화면을 본 뒤 새 사진 수
@@ -313,6 +315,20 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
                 plain(Icons.ios_share),
                 tr('공유 카드'),
                 () => openCollectionShare(host, loaders: widget.loaders),
+              ),
+              // 2026-12-23 주인: 홈 화면 위젯 설정 · 이번에 생긴 것 (읽기 전에는 파란 점)
+              _row('widgets', plain(Icons.widgets_outlined), tr('위젯'), () => openWidgets(host)),
+              ValueListenableBuilder<bool>(
+                valueListenable: WhatsNew.unseen,
+                builder: (context, unseen, _) => _row(
+                  'news',
+                  plain(Icons.campaign_outlined),
+                  tr('새 기능'),
+                  () => openWhatsNew(host),
+                  trailing: unseen
+                      ? Badge(key: const ValueKey('drawer-news-new'), backgroundColor: Gp.accent, smallSize: 9)
+                      : null,
+                ),
               ),
             ],
           );

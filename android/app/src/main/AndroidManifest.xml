@@ -84,31 +84,40 @@
             <!-- 링크는 MainActivity.kt 가 받아 넘긴다 — Flutter 가 주소를 화면 경로(/kit/…)로 바로 열지 않게 -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
-        <!-- 홈 화면 위젯 (HomeWidgets.kt): 메자스타 · 베이블레이드 X · 카메라 × 2×1 · 1×1 -->
-        <receiver android:name=".MezastarFourWidget" android:exported="false" android:label="@string/widget_mz">
+        <!-- 홈 화면 위젯 (HomeWidgets.kt): 메자스타 · 베이블레이드 X · 카메라 — 묶음마다 하나, 끌어서 아무 크기로 -->
+        <receiver android:name=".MezastarWidget" android:exported="false" android:label="@string/widget_mz">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mz_four"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mz"/>
         </receiver>
-        <receiver android:name=".MezastarOneWidget" android:exported="false" android:label="@string/widget_mz">
+        <receiver android:name=".BeyWidget" android:exported="false" android:label="@string/widget_bb">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mz_one"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bb"/>
         </receiver>
-        <receiver android:name=".BeyFourWidget" android:exported="false" android:label="@string/widget_bb">
+        <receiver android:name=".CameraWidget" android:exported="false" android:label="@string/widget_cam">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bb_four"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cam"/>
         </receiver>
-        <receiver android:name=".BeyOneWidget" android:exported="false" android:label="@string/widget_bb">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bb_one"/>
-        </receiver>
-        <receiver android:name=".CameraFourWidget" android:exported="false" android:label="@string/widget_cam">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cam_four"/>
-        </receiver>
-        <receiver android:name=".CameraOneWidget" android:exported="false" android:label="@string/widget_cam">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cam_one"/>
-        </receiver>
+        <!-- 1×1 위젯을 누르면 바탕 화면 위에 뜨는 선택 창 (WidgetMenuActivity.kt) — 최근 앱에 남지 않는다 -->
+        <activity
+            android:name=".WidgetMenuActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/WidgetMenuTheme"/>
+        <!-- 위젯을 놓을 때 · 위젯 설정: 보일 기능 고르기 (WidgetConfigActivity.kt, Flutter 화면 하나) -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/NormalTheme"/>
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
+        </activity>
         <!-- 앱 업데이트: 받은 APK 를 설치 창에 넘기는 통로 (res/xml/filepaths.xml) -->
         <provider
             android:name="sk.fourq.otaupdate.OtaUpdateFileProvider"

@@ -5,7 +5,7 @@ import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/detail_pane.dart';
 import 'package:hobby_atlas/level.dart';
 import 'package:hobby_atlas/marks.dart';
-import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagGameCards;
+import 'package:hobby_atlas/widgets.dart' show CategoryGrid; // 판의 태그 도감 칸 (2026-12-23 부터 TagGameCards 대신)
 import 'package:hobby_atlas/screens/r_tag_edge.dart';
 import 'package:hobby_atlas/theme.dart';
 
@@ -37,7 +37,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('tag-edge-handle')));
     await _settle(tester);
-    expect(find.byType(TagGameCards), findsOneWidget);
+    expect(find.byType(CategoryGrid), findsOneWidget);
     expect(find.byKey(const Key('tag-edge-handle')), findsNothing, reason: '열려 있는 동안 손잡이는 숨는다');
 
     await tester.tap(find.byIcon(Icons.close));
@@ -83,7 +83,7 @@ void main() {
 
     await tester.tap(handle);
     await _settle(tester);
-    expect(tester.getTopLeft(find.byType(TagGameCards)).dx, lessThan(100), reason: '판이 왼쪽에서 나온다');
+    expect(tester.getTopLeft(find.byType(CategoryGrid)).dx, lessThan(100), reason: '판이 왼쪽에서 나온다');
     await tester.tap(find.byIcon(Icons.close));
     await _settle(tester);
 
@@ -106,7 +106,7 @@ void main() {
     await tester.pumpWidget(_app(store, const TagEdge(enabled: true, child: Scaffold(body: Text('shell')))));
     await tester.fling(find.byKey(const Key('tag-edge-handle')), const Offset(-60, 0), 1500);
     await _settle(tester);
-    expect(find.byType(TagGameCards), findsOneWidget);
+    expect(find.byType(CategoryGrid), findsOneWidget);
     expect(store.tagEdgeLeft, isFalse);
   });
 

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 칸 하나 = 누를 곳. 아이콘은 칸이 크면 34dp 까지, 작으면 칸에 맞춰 줄어든다 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/slot"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:background="?android:attr/selectableItemBackgroundBorderless">
+    <ImageView
+        android:id="@+id/slot_icon"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_margin="6dp"
+        android:adjustViewBounds="true"
+        android:maxWidth="34dp"
+        android:maxHeight="34dp"
+        android:scaleType="fitCenter"/>
+</FrameLayout>

@@ -67,16 +67,19 @@ import 'j_announcement_screen.dart';
 import 'm_friends_drawer.dart';
 import 'n_notifications_screen.dart';
 import 'r_battle_screen.dart' show BattleScreen;
+import 'r_rank_screen.dart' show RankScreen;
+import 'r_play_stats_screen.dart' show PlayStatsScreen;
 import 'r_mezastar_tools.dart' show MzToolRow;
 import 'r_play_log_screen.dart' show PlayLogScreen;
 import 'r_qr_wallet.dart' show QrWalletScreen;
 import 'r_tag_edge.dart';
 import 's_top_notice.dart';
-import 't_bbx_battle_screen.dart' show BbxBattleScreen;
+import 't_bbx_battle_screen.dart' show BbxBattleScreen, BbxStatsScreen;
 import 't_bbx_builder_screen.dart' show BbxBuilderScreen;
 import 't_bbx_camera.dart' show openBbxCamera;
 import 't_bbx_tools.dart' show BbxToolRow;
 import 'u_social.dart' show MyAvatar;
+import 'y_whats_new.dart' show WhatsNew;
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.loaders = const Loaders(), this.notify});
@@ -342,8 +345,12 @@ class _AppShellState extends State<AppShell> {
         page(const BattleScreen(startWithPhoto: true));
       case 'mz-qr':
         page(const QrWalletScreen());
+      case 'mz-rank':
+        page(const RankScreen());
       case 'mz-log':
         page(const PlayLogScreen());
+      case 'mz-stats':
+        page(const PlayStatsScreen());
       case 'bb':
         _toolSheet(BbxToolRow(loaders: l, padding: EdgeInsets.zero, onPicked: () => Navigator.pop(context)));
       case 'bb-combo':
@@ -352,8 +359,12 @@ class _AppShellState extends State<AppShell> {
         page(BbxBuilderScreen(loaders: l, initialTab: 1));
       case 'bb-camera':
         openBbxCamera(context, loaders: l).ignore();
+      case 'bb-deck':
+        page(BbxBuilderScreen(loaders: l, initialTab: 2));
       case 'bb-log':
         page(BbxBattleScreen(loaders: l));
+      case 'bb-stats':
+        page(BbxStatsScreen(loaders: l));
       case 'cam':
         _openAdd();
       case 'cam-camera':
@@ -471,13 +482,19 @@ class _AppShellState extends State<AppShell> {
     final twoPane = !shortLandscape && size.width >= twoPaneBreakpoint;
     final account = AccountScope.of(context); // 이름 첫 글자 · 친구 요청 수
     // S-1 P04 아바타 → 서랍(M). 서랍 머리를 한 번 더 누르면 내 정보(I)
-    final avatar = MyAvatar(
-      // 아바타 사진(I-3)이 있으면 사진, 없으면 첫 글자
-      fallback: 'A',
-      size: 34,
-      ringWidth: 2,
-      tooltip: tr('내 정보'),
-      onTap: () => _scaffold.currentState?.openDrawer(),
+    final avatar = ValueListenableBuilder<bool>(
+      // 새 기능을 아직 안 읽었으면 파란 점 — 서랍 › 새 기능 줄에도 같은 점
+      valueListenable: WhatsNew.unseen,
+      builder: (context, unseen, child) =>
+          Badge(isLabelVisible: unseen, smallSize: 9, backgroundColor: Gp.accent, child: child),
+      child: MyAvatar(
+        // 아바타 사진(I-3)이 있으면 사진, 없으면 첫 글자
+        fallback: 'A',
+        size: 34,
+        ringWidth: 2,
+        tooltip: tr('내 정보'),
+        onTap: () => _scaffold.currentState?.openDrawer(),
+      ),
     );
     final search = IconButton(
       // S-10 검색 덮개 (어느 탭에서나)
