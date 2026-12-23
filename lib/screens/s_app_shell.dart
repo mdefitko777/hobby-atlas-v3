@@ -487,7 +487,7 @@ class _AppShellState extends State<AppShell> {
     final twoPane = !shortLandscape && size.width >= twoPaneBreakpoint;
     // 넓은 화면 탭 자리 (설정 › 탭 자리): 옆이면 위 줄(아바타 · 검색 · 알림)도 탭 띠로 옮긴다
     final side = twoPane ? TabPlace.side : TabSide.bottom;
-    final railed = side != TabSide.bottom;
+    final railed = side.rail;
     final account = AccountScope.of(context); // 이름 첫 글자 · 친구 요청 수
     // S-1 P04 아바타 → 서랍(M). 서랍 머리를 한 번 더 누르면 내 정보(I)
     final avatar = ValueListenableBuilder<bool>(
@@ -662,9 +662,9 @@ class _AppShellState extends State<AppShell> {
               bell,
             ],
           );
-    final narrow = _NarrowLayout(
-      body: body,
-      showBar: rail == null,
+    // 아래 탭 바 + 카메라를 얹은 틀 — 좁은 화면은 내용 전체, 넓은 화면은 고른 칸(왼쪽 · 오른쪽 · 둘 다)에
+    Widget barred(Widget child) => _NarrowLayout(
+      body: child,
       barShown: _barShown,
       bar: _BottomBar(index: _tab, onSelect: pickTab),
       camera: _CameraButton(onTap: _openAdd),
@@ -672,6 +672,7 @@ class _AppShellState extends State<AppShell> {
         if (shown != _barShown) setState(() => _barShown = shown); // STATE: 스크롤 방향 → 탭 바 숨김/표시
       },
     );
+    final narrow = side == TabSide.bottom ? barred(body) : body;
     // R-12 오른쪽 끝 태그 도감 손잡이 — 포켓몬 채널을 골랐고 켜 둔 기기만
     // 손잡이 판: 포켓몬(메자스타 · 프렌다) · 베이블레이드 X 채널 중 하나라도 있으면
     final edgeTags = _myChannels.contains('pokemon'), edgeBey = _myChannels.contains('beyblade');
@@ -777,14 +778,18 @@ class _AppShellState extends State<AppShell> {
                   ],
                 )
               : twoPane
-              ? SplitView(
-                  // S-12 반반 화면 (+ 고른 쪽 끝에 탭 띠)
-                  left: narrow,
-                  right: const DetailPaneView(),
-                  start: side == TabSide.left ? rail : null,
-                  end: side == TabSide.right ? rail : null,
-                  sideWidth: _SideTabs.width,
-                )
+              ? switch (side) {
+                  // S-12 반반 화면 — 탭 줄은 설정 › 탭 자리대로
+                  TabSide.bottomFull => barred(SplitView(left: body, right: const DetailPaneView())),
+                  TabSide.bottomRight => SplitView(left: body, right: barred(const DetailPaneView())),
+                  _ => SplitView(
+                    left: narrow,
+                    right: const DetailPaneView(),
+                    start: side == TabSide.left ? rail : null,
+                    end: side == TabSide.right ? rail : null,
+                    sideWidth: _SideTabs.width,
+                  ),
+                }
               : narrow,
         ),
       ),
@@ -892,7 +897,6 @@ class _SideTabs extends StatelessWidget {
 /// 좁은 화면: 내용 + 바닥 탭 바 + 카메라 버튼(S-8 스크롤에 따라 위치 이동)
 class _NarrowLayout extends StatelessWidget {
   const _NarrowLayout({
-    this.showBar = true,
     required this.body,
     required this.bar,
     required this.camera,
@@ -900,8 +904,6 @@ class _NarrowLayout extends StatelessWidget {
     required this.onScroll,
   });
 
-  /// false = 탭이 옆 띠에 있다 (넓은 화면 · 설정 › 탭 자리) — 바닥 탭 바 · 카메라 단추 없이 내용만
-  final bool showBar;
   final Widget body;
   final Widget bar;
   final Widget camera;
@@ -910,7 +912,6 @@ class _NarrowLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!showBar) return body;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     const curve = Curves.easeOutCubic;
     const duration = Duration(milliseconds: 260);

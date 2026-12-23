@@ -71,31 +71,38 @@ class TogglePill extends StatelessWidget {
       selected: active,
       child: GestureDetector(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: active ? color.withValues(alpha: 0.07) : Gp.panel,
-            borderRadius: BorderRadius.circular(Gp.rSmall),
-            border: Border.all(color: active ? color : Gp.line, width: active ? 1.3 : 1),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(active ? activeIcon : icon, size: Gp.iM, color: active ? color : Gp.ink),
-              const SizedBox(width: 5),
-              Flexible(
-                // 좁은 화면에서는 말줄임
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600),
-                ),
+        // 좁은 칸(폴드 반반 화면 + 옆 탭 띠)에서도 글자를 자르지 않는다 — 안쪽 여백을 줄이고, 그래도 모자라면 글자를 조금 작게
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final tight = box.maxWidth < 110;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: height,
+              padding: EdgeInsets.symmetric(horizontal: tight ? 6 : 12),
+              decoration: BoxDecoration(
+                color: active ? color.withValues(alpha: 0.07) : Gp.panel,
+                borderRadius: BorderRadius.circular(Gp.rSmall),
+                border: Border.all(color: active ? color : Gp.line, width: active ? 1.3 : 1),
               ),
-            ],
-          ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(active ? activeIcon : icon, size: Gp.iM, color: active ? color : Gp.ink),
+                  SizedBox(width: tight ? 3 : 5),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );

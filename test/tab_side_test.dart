@@ -14,6 +14,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-tab-side-right')));
     await tester.pump();
     expect(TabPlace.side, TabSide.right);
+    await tester.tap(find.byKey(const ValueKey('settings-tab-side-bottomFull')));
+    await tester.pump();
+    expect(TabPlace.side, TabSide.bottomFull);
+    await tester.tap(find.byKey(const ValueKey('settings-tab-side-bottomRight')));
+    await tester.pump();
+    expect(TabPlace.side, TabSide.bottomRight);
     TabPlace.debugSet(TabSide.bottom);
   });
 
