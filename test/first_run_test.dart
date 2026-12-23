@@ -80,4 +80,45 @@ void main() {
     await tester.pump();
     expect(find.text('셸'), findsOneWidget);
   });
+
+  testWidgets('처음 설치: 채널 고르기(건담 · 베이 · 포켓몬 체크) → 시작 → 받는 중이면 받기 화면 → 셸', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = Catalog.instance;
+    c.debugFirstRun(on: true, files: 2, bytes: 1024 * 1024);
+    List<String>? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildGpTheme(),
+        home: FirstRunGate(catalog: c, onChannels: (ids) => saved = ids, builder: (_) => const Text('셸')),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('채널'), findsOneWidget);
+    expect(find.byKey(const Key('first-run-progress')), findsOneWidget); // 고르는 동안에도 받는다
+    for (final id in ['gundam', 'beyblade', 'pokemon']) {
+      expect(
+        find.descendant(of: find.byKey(ValueKey('pick-channel-$id')), matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('pick-channel-lego')), matching: find.byIcon(Icons.check)),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('pick-channel-beyblade'))); // 빼기
+    await tester.tap(find.byKey(const ValueKey('pick-channel-lego'))); // 더하기
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('first-run-start')));
+    await tester.pump();
+    expect(saved, ['gundam', 'pokemon', 'lego']); // 채널 목록 순서
+    expect(find.text('데이터 받는 중'), findsOneWidget);
+
+    c.debugFirstRun(on: false);
+    await tester.pump();
+    expect(find.text('셸'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

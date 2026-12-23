@@ -116,7 +116,13 @@ class HobbyAtlasApp extends StatelessWidget {
       ),
       // 처음 설치(캐시 없음)면 셸 대신 받는 화면 (V). 새 데이터를 받으면 셸은 그대로 두고 탭 화면만 다시 불러온다
       // (s_app_shell.dart _onCatalog — 셸을 새로 만들면 지금 탭 · 검색어 · 서랍 · 연 시트가 사라졌다)
-      home: FirstRunGate(catalog: Catalog.instance, builder: (context) => const AppShell()),
+      home: FirstRunGate(
+        catalog: Catalog.instance,
+        // 처음 설치: 채널 고르기 → 내 채널 (받기는 그 채널로 이어서 맞춘다)
+        onChannels: UserStore.instance.setMyChannels,
+        initialChannels: UserStore.instance.myChannels,
+        builder: (context) => const AppShell(),
+      ),
     );
   }
 }
