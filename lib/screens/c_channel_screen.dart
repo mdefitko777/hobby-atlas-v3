@@ -174,6 +174,7 @@ class ChannelBar extends StatelessWidget {
             ),
           ),
           IconButton(
+            key: const Key('channel-manage'), // 안내 동그라미 자리
             tooltip: tr('채널 관리'),
             icon: ChannelGlyph(), // C-2 P07
             onPressed: () => Navigator.of(context).push(

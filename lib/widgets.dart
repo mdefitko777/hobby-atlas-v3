@@ -19,10 +19,11 @@
 //   routes        GpSlideRoute · ReduceMotionTransitions (휴대폰의 「애니메이션 제거」면 화면 넘김 없이)
 //   kit_progress  예약(PreorderRow · showPreorderSheet · 도착 → 구매함) · 바코드 겹침 경고 (조립 상태는 화면에 두지 않는다)
 //   share_card    공유 카드 그림 (CollectionShareCard · GuideShareCard · captureCard)
-//   help          HelpButton · HelpItem · HelpSheet · HelpPage (? = 이 화면 아이콘 뜻 · 서랍 › 사용법 = 모든 화면 한 쪽)
+//   help          HelpButton · HelpPage (? = 이 화면 안내 · 서랍 › 사용법 = 모든 화면 한 쪽)
 // 숫자 · 날짜 글자(lib/format.dart)도 같이 내보낸다.
 export 'format.dart';
 export 'widgets/buttons.dart';
+export 'widgets/coach.dart';
 export 'widgets/dark_pattern_demo.dart';
 export 'widgets/feedback.dart';
 export 'widgets/guide_filter_sheet.dart';

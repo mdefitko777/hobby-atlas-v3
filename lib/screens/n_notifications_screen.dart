@@ -66,24 +66,14 @@ extension on NoticeType {
     NoticeType.friend => Icons.people_outline,
     NoticeType.request => Icons.person_add_alt_1_outlined,
   };
-
-  /// ? 도움말 한 줄
-  String get helpLabel => switch (this) {
-    NoticeType.release => tr('발매 (내 채널 · 좋아요한 상품)'),
-    NoticeType.reserve => tr('PB 예약 · 재판매 · 예약 도착'), // derive/notifications.dart: isPbWindow · isRestock · isPreorder
-    NoticeType.price => tr('가격 변경 (일본 정가)'), // 국내 시세가 아니라 공식 엔화 정가 (feed_rules.dart 'price')
-    NoticeType.announce => tr('예고 · 라이브'), // 비공식 소식도 이 묶음
-    NoticeType.friend => tr('친구 소식'),
-    NoticeType.request => tr('친구 요청'),
-  };
 }
 
-/// N-10 ? 도움말 — 사진 귀퉁이 아이콘 · 밀기 · ⚙ (화면 위 긴 안내 대신). 열 때마다 만든다 (화면 언어가 바뀔 수 있다)
-List<HelpItem> get notificationsHelp => [
-  for (final t in NoticeType.values) HelpItem(t.icon, t.helpLabel),
-  HelpItem(Icons.swipe_left_outlined, tr('왼쪽으로 밀면 지우기')),
-  HelpItem(Icons.settings_outlined, tr('알림 설정 (내 채널 소식만 · 알림 규칙)')),
-];
+/// N-10 알림 안내 — 사진 귀퉁이 아이콘 · 밀기 · ⚙. 열 때마다 만든다 (화면 언어가 바뀔 수 있다)
+CoachTour get notificationsTour => CoachTour('notifications', tr('알림'), [
+  CoachStep(Icons.campaign_outlined, tr('아이콘'), tr('사진 귀퉁이 아이콘으로 어떤 소식인지 알 수 있어요.'), card: true),
+  CoachStep(Icons.swipe_left_outlined, tr('지우기'), tr('왼쪽으로 밀면 알림을 지울 수 있어요.'), card: true),
+  CoachStep(Icons.settings_outlined, tr('알림 설정'), tr('내 채널 소식만 받거나 알림 규칙을 정할 수 있어요.')),
+]);
 
 /// N-3 알림 사진 칸 한 변
 const _thumb = 52.0;
@@ -360,7 +350,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 onPressed: () => openNotifySettings(context, notify: _store),
                 icon: const Icon(Icons.settings_outlined),
               ),
-              HelpButton(title: tr('알림'), items: notificationsHelp), // N-10
+              HelpButton(tour: notificationsTour), // N-10
               const SizedBox(width: 6),
             ],
           ),

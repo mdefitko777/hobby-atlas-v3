@@ -842,7 +842,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
         // 수집 n / m 은 두지 않는다 (2026-11-20 주인: 도감 화면에 숫자 · 진행 없이 — 칸의 ♡ · 리본으로)
         title: BarTitle(widget.game == TagGame.mezastar ? '${widget.game.label} ${_region.id}' : widget.game.label),
         actions: [
-          HelpButton(title: widget.game.label, items: tagHelp()),
+          HelpButton(tour: tagTour(widget.game.label)),
           const SizedBox(width: 6),
         ], // R-10
       ),
@@ -1866,23 +1866,22 @@ class _TagCollectionSectionState extends State<TagCollectionSection> {
   }
 }
 
-/// R-10 ? 도움말 — 칸 색 (상품 도감 칸과 같은 그림) · 누르기 · 찾기 줄 아이콘
-List<HelpItem> tagHelp() => [
-  HelpItem.widget(tierHelpCell(CellTier.none), tr('그림 그대로 = 아직 (칸은 늘 컬러)')),
-  HelpItem.widget(tierHelpCell(CellTier.liked), tr('♡ = 좋아요')),
-  HelpItem.widget(tierHelpCell(CellTier.owned), tr('리본 = 구매함')),
-  HelpItem(Icons.bookmark_add_outlined, tr('칸 왼쪽 위 리본 = 구매함 켜고 끄기'), color: Gp.own),
-  HelpItem(Icons.favorite_border, tr('칸 왼쪽 아래 ♡ = 좋아요 켜고 끄기'), color: Gp.accent),
-  HelpItem(Icons.touch_app_outlined, tr('칸 누르기 = 태그 상세 (좋아요 · 구매함 버튼)')),
-  HelpItem(Icons.lock_clock, tr('자물쇠 시계 = 지금 못 구함 — 태그 상세에서 한 장씩, 탄 이름 옆에서 탄 전체')),
-  HelpItem(Icons.visibility_outlined, tr('눈 = 지금 못 구하는 태그 보기 · 숨기기')),
-  HelpItem(Icons.zoom_out_map, tr('상세의 그림 누르기 = 크게 보기 (앞 · 뒤)')),
-  HelpItem(Icons.open_in_new, tr('공식 페이지 (브라우저)')),
-  HelpItem(Icons.download_outlined, tr('탄 이름 옆 ⬇ = 태그 리스트 저장 · 리스트 그림 누르기 = 크게 보기')),
-  HelpItem(Icons.tune, tr('필터 (상품 필터와 같은 상태 줄 · 별 · 등급 · 타입)')),
-  HelpItem(Icons.grid_view_outlined, tr('격자로 보기')),
-  HelpItem(Icons.view_list_outlined, tr('목록으로 보기 (줄 오른쪽 ♡ · 리본)')),
-];
+/// R-10 태그 도감 안내 — 칸 색 (상품 도감 칸과 같은 그림) · 누르기 · 찾기 줄 아이콘 · 지갑 · 한 판 기록
+CoachTour tagTour(String title) => CoachTour('tag-atlas', title, [
+  CoachStep.widget(tierHelpCell(CellTier.none), tr('칸 그림'), tr('칸 그림은 늘 컬러이고 표시로 모은 정도를 알 수 있어요.')),
+  CoachStep(Icons.bookmark_add_outlined, tr('칸 리본'), tr('칸 왼쪽 위 리본을 눌러 구매함을 켜고 끌 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.favorite_border, tr('칸 하트'), tr('칸 왼쪽 아래 하트를 눌러 좋아요를 켜고 끌 수 있어요.'), color: Gp.accent),
+  CoachStep(Icons.touch_app_outlined, tr('칸'), tr('칸을 누르면 태그 정보를 크게 볼 수 있어요.'), card: true),
+  CoachStep(Icons.lock_clock, tr('자물쇠 시계'), tr('지금은 구할 수 없는 태그예요.'), card: true),
+  CoachStep(Icons.visibility_outlined, tr('눈'), tr('지금 구할 수 없는 태그를 보이거나 숨길 수 있어요.')),
+  CoachStep(Icons.zoom_out_map, tr('큰 그림'), tr('상세에서 그림을 누르면 앞뒤를 크게 볼 수 있어요.'), card: true),
+  CoachStep(Icons.open_in_new, tr('공식 페이지'), tr('공식 페이지를 브라우저로 열 수 있어요.')),
+  CoachStep(Icons.download_outlined, tr('태그 리스트'), tr('탄 이름 옆 화살표로 태그 리스트를 저장할 수 있어요.')),
+  CoachStep(Icons.tune, tr('필터'), tr('별과 등급 그리고 타입으로 태그를 줄여 보세요.')),
+  CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('태그를 격자나 목록으로 볼 수 있어요.')),
+  CoachStep(Icons.account_balance_wallet_outlined, tr('지갑'), tr('태그의 QR을 찍어 지갑에 모아 둘 수 있어요.')),
+  CoachStep(Icons.edit_note, tr('한 판 기록'), tr('한 판이 끝나면 쓴 태그와 결과를 적어 보세요.')),
+]);
 
 /// 지금 화면 언어로 읽히는 이름인가 — 데이터에 일본어(가나 · 한자)뿐인 변형 · 그림 · 지역 이름은 감춘다
 /// (한국어 화면에 가나 · 한자 없음, 중국어 화면에 가나 · 한글 없음 — docs/writing/data-names.md 태그 변형)

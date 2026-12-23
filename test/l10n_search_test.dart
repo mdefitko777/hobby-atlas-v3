@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hobby_atlas/l10n/l10n.dart';
-import 'package:hobby_atlas/screens/a_home_screen.dart' show currentMonthTitle, homeHelp;
-import 'package:hobby_atlas/screens/b_search_screen.dart' show searchHelp;
+import 'package:hobby_atlas/screens/a_home_screen.dart' show currentMonthTitle, homeSteps;
+import 'package:hobby_atlas/screens/b_search_screen.dart' show searchTour;
 import 'package:hobby_atlas/screens/c_channel_screen.dart';
 import 'package:hobby_atlas/screens/s_app_shell.dart' show AddSheet;
 import 'package:hobby_atlas/theme.dart';
@@ -40,11 +40,11 @@ void main() {
   });
 
   test('홈 · 검색 도움말과 이번 달 줄 제목이 언어를 따라간다', () {
-    expect(homeHelp.map((i) => i.text), contains('网格 · 列表（查看全部里）'));
-    expect(searchHelp().map((i) => i.text), contains('搜索结果按机体分组'));
+    expect(homeSteps.map((s) => s.text), contains('在查看全部里可以切换网格和列表。'));
+    expect(searchTour.steps.map((s) => s.text), contains('可以把同一机体的商品收在一行里看。'));
     expect(currentMonthTitle, endsWith('月发售'));
     L10n.debugSet(AppLang.ko);
-    expect(searchHelp().map((i) => i.text), contains('검색 결과를 기체별로 묶기'));
+    expect(searchTour.steps.map((s) => s.text), contains('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.'));
     expect(currentMonthTitle, endsWith('월 발매'));
   });
 }

@@ -157,7 +157,7 @@ void main() {
       addTearDown(() => GpMode.debugSet(false));
       // 모양 줄(속 빈 동그라미 = 예고)은 색이 회색과 같은 한 벌이라 색 세는 데서 뺀다
       List<Color> dotColors() => [
-        for (final h in calendarHelp)
+        for (final h in calendarTour.steps)
           if (h.dot && !h.hollow) h.color!,
       ];
       double ratio(Color a, Color b) {
@@ -180,7 +180,7 @@ void main() {
       // 모양 줄은 새 색을 들이지 않는다 — 속 빈 동그라미도 그 밖(회색) 한 벌 (2026-11-22 주인: 색은 그대로)
       expect(
         [
-          for (final h in calendarHelp)
+          for (final h in calendarTour.steps)
             if (h.dot && h.hollow) h.color,
         ],
         [Gp.muted],

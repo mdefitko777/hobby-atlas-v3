@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../data/gundam_atlas.dart' show episodesLabel, roleLabels;
 import '../../l10n/l10n.dart';
-import '../../level.dart' show tierHelpItems;
+import '../../level.dart' show tierHelpCell;
 import '../../logic/data_labels.dart';
 import '../../logic/short_names.dart' show shortWorkName;
 import '../../logic/collection_rules.dart' show bestStatus;
@@ -48,6 +48,12 @@ class _WorkGuideScreenState extends State<WorkGuideScreen> {
   /// G-9 찾기 글자 · 도감 필터 (시트 재료는 GundamGuide 가 지금 작품들로 채운다)
   late String _query = widget.initialQuery;
   late final _ctrl = GuideFilterController()..filter = widget.initialFilter?.copy() ?? GuideFilter();
+
+  @override
+  void initState() {
+    super.initState();
+    Coach.firstRun(context, workGuideTour); // 처음 작품 도감을 열 때 앞 몇 장
+  }
 
   @override
   void dispose() {
@@ -615,17 +621,19 @@ class _KitLine extends StatelessWidget {
   }
 }
 
-/// G-2 사용법의 작품 도감 묶음 — 칸 표시(늘 컬러) + 묶음 목록 · 머리 줄 · 기체 시트 아이콘
-List<HelpItem> workGuideHelp() => [
-  ...tierHelpItems(),
-  HelpItem(Icons.bookmark_border, tr('구매함 (칸 왼쪽 위 리본 +)'), color: Gp.own),
-  HelpItem.group(tr('아이콘')),
-  guideDirHelp,
-  HelpItem(Icons.ios_share, tr('공유 카드 (그림으로 공유 · 저장)')),
-  HelpItem(Icons.tune, tr('도감 필터')),
-  HelpItem(Icons.grid_view_outlined, tr('모아 보기')),
-  HelpItem(Icons.format_list_numbered, tr('화수별로 보기')),
-  HelpItem(Icons.bookmark_add_outlined, tr('손으로 켜기 (상품 없이)'), color: Gp.own),
-  HelpItem(Icons.add_a_photo_outlined, tr('내 사진 (사진 인증)'), color: Gp.own),
-  HelpItem(Icons.flag_outlined, tr('없는 상품 제보')),
-];
+/// G-2 작품 도감 안내 — 칸 표시(늘 컬러) + 묶음 목록 · 머리 줄 · 기체 시트 아이콘
+CoachTour get workGuideTour => CoachTour('work-guide', tr('작품 도감'), [
+  CoachStep.widget(tierHelpCell(CellTier.none), tr('칸 색'), tr('칸 그림은 늘 컬러이고 표시로 모은 정도를 알 수 있어요.')),
+  CoachStep.widget(tierHelpCell(CellTier.liked), tr('좋아요'), tr('하트가 있는 칸은 갖고 싶은 칸이에요.')),
+  CoachStep.widget(tierHelpCell(CellTier.owned), tr('구매함'), tr('리본이 있는 칸은 이미 가진 칸이에요.')),
+  CoachStep(Icons.bookmark_border, tr('칸 리본'), tr('칸 왼쪽 위 리본을 눌러 구매함을 켜고 끌 수 있어요.'), color: Gp.own),
+  guideDirStep,
+  CoachStep(Icons.ios_share, tr('공유 카드'), tr('내 도감을 그림으로 저장하거나 공유해 보세요.')),
+  CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 보고 싶은 칸만 남겨 보세요.')),
+  CoachStep(Icons.grid_view_outlined, tr('모아 보기'), tr('칸을 작게 모아 한눈에 볼 수 있어요.')),
+  CoachStep(Icons.format_list_numbered, tr('화수별로 보기'), tr('애니메이션 화수 순서로 기체를 볼 수 있어요.')),
+  CoachStep(Icons.bookmark_add_outlined, tr('손으로 켜기'), tr('상품이 없어도 가진 칸으로 직접 켤 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.add_a_photo_outlined, tr('내 사진'), tr('직접 찍은 사진으로 사진 인증을 해 보세요.'), color: Gp.own),
+  CoachStep(Icons.flag_outlined, tr('없는 상품 제보'), tr('빠진 상품이 있으면 제보해 주세요.')),
+  CoachStep(Icons.touch_app_outlined, tr('칸'), tr('칸을 누르면 같은 종류의 상품을 모두 볼 수 있어요.'), card: true),
+]);

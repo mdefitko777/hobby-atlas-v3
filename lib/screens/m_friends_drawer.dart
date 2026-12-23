@@ -451,6 +451,7 @@ class _FriendsPageState extends State<FriendsPage> {
   @override
   void initState() {
     super.initState();
+    Coach.firstRun(context, friendsTour); // 처음 친구 화면을 열 때 앞 몇 장
     final a = AccountScope.read(context);
     _seenBefore = a.store.social.friendsSeenAt;
     if (!a.signedIn) return;
@@ -787,15 +788,14 @@ class _SpecialFeedState extends State<SpecialFeed> {
   }
 }
 
-/// M 사용법의 "친구" 묶음 (서랍 › 사용법)
-List<HelpItem> friendsHelp() => [
-  HelpItem(Icons.person_add_alt_1_outlined, tr('아이디로 친구 추가')),
-  HelpItem(Icons.person_add_alt_outlined, tr('받은 친구 요청')),
-  HelpItem.dot(Gp.accent, tr('지난번에 본 뒤 새 사진')),
-  HelpItem(Icons.star_rounded, tr('특별 관심 (친구 화면 아래 ★에 소식)'), color: Gp.star),
-  // 같이 쓰는 도감 규칙 — 카드(u_books)에서 옮겨 왔다 (2026-12-12 주인: 카드에는 글 없이)
-  HelpItem(Icons.style_outlined, tr('도감 같이 쓰기: 둘이 같은 메자스타 도감에 구매함 · 좋아요를 표시해요')),
-  HelpItem(Icons.merge_type, tr('시작할 때 두 사람 표시를 합쳐요 — 둘 다 표시한 칸은 구매함이 남아요')),
-  HelpItem(Icons.history, tr('한 칸은 마지막으로 바꾼 사람 것이 남고, 친구가 표시한 칸에는 이름이 보여요')),
-  HelpItem(Icons.logout, tr('언제든 그만둘 수 있어요 — 그만둬도 내 기기의 표시는 그대로예요')),
-];
+/// M 친구 안내 (서랍 › 사용법) — 같이 쓰는 도감 규칙은 카드(u_books)에서 옮겨 왔다 (2026-12-12 주인: 카드에는 글 없이)
+CoachTour get friendsTour => CoachTour('friends', tr('친구'), [
+  CoachStep(Icons.person_add_alt_1_outlined, tr('친구 추가'), tr('친구 ID로 친구를 추가할 수 있어요.')),
+  CoachStep(Icons.person_add_alt_outlined, tr('받은 요청'), tr('받은 친구 요청에 답할 수 있어요.')),
+  CoachStep.dot(Gp.accent, tr('새 사진'), tr('이 표시는 지난번에 본 뒤 올라온 새 사진이에요.')),
+  CoachStep(Icons.star_rounded, tr('특별 관심'), tr('별을 켜면 그 친구 소식을 따로 모아 볼 수 있어요.'), color: Gp.star),
+  CoachStep(Icons.style_outlined, tr('도감 같이 쓰기'), tr('둘이 같은 메자스타 도감에 좋아요와 구매함을 표시해요.'), card: true),
+  CoachStep(Icons.merge_type, tr('합치기'), tr('시작할 때 두 사람 표시를 합치고 둘 다 표시한 칸은 구매함이 남아요.'), card: true),
+  CoachStep(Icons.history, tr('이름'), tr('친구가 표시한 칸에는 친구 이름이 보여요.'), card: true),
+  CoachStep(Icons.logout, tr('그만두기'), tr('언제든 그만둘 수 있고 내 기기의 표시는 그대로 남아요.'), card: true),
+]);

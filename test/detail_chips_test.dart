@@ -97,7 +97,7 @@ void main() {
     expect(marketIcon, isNot(Icons.north_east));
     expect(_in(_chips, find.byIcon(Icons.north_east)), findsNothing);
     expect(find.byIcon(Icons.north_east), findsWidgets); // 아래 고정 바 「공식」
-    expect(detailHelp.where((h) => h.icon == marketIcon), hasLength(1));
+    expect(detailTour.steps.where((h) => h.icon == marketIcon), hasLength(1));
   });
 
   for (final lang in AppLang.values) {

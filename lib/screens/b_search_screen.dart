@@ -719,15 +719,13 @@ class SentenceCandidates extends StatelessWidget {
   }
 }
 
-/// B-11 사용법의 "검색" 묶음 (서랍 › 사용법 — s_app_shell.dart)
-List<HelpItem> searchHelp() => [
-  HelpItem(Icons.search, tr('검색 (위 줄 · 어느 탭에서나)')),
-  HelpItem(Icons.photo_camera_outlined, tr('카메라 · 바코드 · 앨범')),
-  HelpItem(Icons.tune, tr('필터 (좋아요 · 구매함 · 발매 예정 · 나라 · 종류 · 작품 · 라인 · 기간 · 가격) — 전체 · 종류 · 세대 · 검색 결과 공통')),
-  HelpItem(Icons.grid_view_outlined, tr('격자로 보기')),
-  HelpItem(Icons.bookmark_border, tr('구매함 (사진 왼쪽 위 리본 +)'), color: Gp.own),
-  HelpItem(Icons.view_list_outlined, tr('목록으로 보기')),
-  HelpItem(Icons.account_tree_outlined, tr('검색 결과를 기체별로 묶기')),
-  HelpItem(Icons.manage_search, tr('설명으로 찾기 예')),
-  HelpItem(Icons.toys_outlined, tr('레고 채널: 레고 범위 (최근 정식 세트 · 전부)')),
-];
+/// B-11 검색 안내 (처음 검색 탭을 열 때 · 서랍 › 사용법)
+CoachTour get searchTour => CoachTour('search', tr('검색'), [
+  CoachStep(Icons.search, tr('검색'), tr('어느 탭에서나 위 줄에서 바로 찾을 수 있어요.')),
+  CoachStep(Icons.photo_camera_outlined, tr('카메라'), tr('카메라나 바코드 그리고 앨범 사진으로 상품을 찾을 수 있어요.')),
+  CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
+  CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('결과를 격자나 목록으로 볼 수 있어요.')),
+  CoachStep(Icons.account_tree_outlined, tr('기체별로 묶기'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
+  CoachStep(Icons.manage_search, tr('설명으로 찾기'), tr('「빨간 자쿠」처럼 생김새를 적어도 찾을 수 있어요.'), card: true),
+  CoachStep(Icons.toys_outlined, tr('레고 범위'), tr('레고 채널에서는 최근 정식 세트만 볼지 전부 볼지 고를 수 있어요.')),
+]);

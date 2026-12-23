@@ -379,7 +379,7 @@ class _BattleScreenState extends State<BattleScreen> {
           if (_scroll.hasClients) _scroll.jumpTo(0);
         }),
       ),
-      HelpButton(title: tr('배틀 추천'), items: _help()),
+      HelpButton(tour: _tour()),
       const SizedBox(width: 6),
     ],
   );
@@ -1497,28 +1497,28 @@ class _BattleScreenState extends State<BattleScreen> {
     ];
   }
 
-  List<HelpItem> _help() => [
-    HelpItem(Icons.flag_outlined, tr('3 대 3 은 가장 높은 등급 상대가 쓰러지면 끝나요 — 빨리 이기는 조합이 위')),
-    HelpItem(Icons.favorite, tr('♥ 숫자 = 못 이길 때 그 상대에게 남는 HP')),
-    HelpItem(Icons.star_border, tr('★ 를 켜면 등급이 가장 높은 상대만 노려요')),
-    HelpItem(Icons.bar_chart, tr('총피해 = 남은 HP 로 자르지 않고 다 더한 피해 (상대가 셋이면 셋의 합)')),
-    HelpItem(Icons.bedtime, tr('숫자 = 치는 턴, 달 = 한 번도 안 치는 태그 — 안 치는 태그만 다른 조합은 피해가 같아서 하나로 묶어요')),
-    HelpItem(Icons.touch_app_outlined, tr('카드를 누르면 도감 정보와 주는 피해, ＋ · － 로 가진 장 수를 바꿔요 (2장이면 두 번 나올 수 있어요)')),
-    HelpItem(Icons.bolt_outlined, tr('친 태그는 다음 턴에 쉬고, 그다음 턴에 다시 칠 수 있어요')),
-    HelpItem(Icons.support_outlined, tr('서포트는 처음 1/3, 상대를 쓰러뜨릴 때마다 2/4 · 3/5 — 실패하면 공격 +10 (계획은 +10 으로)')),
-    HelpItem(Icons.people_outline, tr('둘이서: 왼쪽 = 나, 오른쪽 = 같이 하는 사람 · 룰렛은 둘 중 높은 쪽 · 서포트 없음 · 보스 HP 는 추정')),
-    HelpItem(Icons.swap_vert, tr('가운데 꺾은줄: 파랑 = 우리가 먼저, 빨강 = 상대가 먼저')),
-    HelpItem(Icons.format_list_numbered, tr('순위: 빨리 이기는 팀 → 많이 쓰러뜨리는 팀 → 총피해가 큰 팀')),
-    HelpItem(Icons.looks_3_outlined, tr('주황 숫자 = 앞 턴에 못 끝냈을 때 치는 태그')),
-    HelpItem(Icons.gps_off, tr('빗나감 · 급소를 누르면 남은 턴을 다시 짜요 — 급소 ×2 는 플레이어가 잰 어림값')),
-    HelpItem(Icons.casino_outlined, tr('판 중에 나온 룰렛 칸을 누르면 그 턴까지는 그대로 두고 남은 턴을 다시 짜요')),
-    HelpItem(Icons.calculate_outlined, tr('깎인 숫자나 기술을 누르면 위력 · 공격 · 방어 · 타입으로 왜 이만큼인지 보여요')),
-    HelpItem(Icons.track_changes, tr('상대 HP 막대를 누르고 실제로 깎인 만큼 적으면 계산이 맞춰져요')),
-    HelpItem(Icons.check_box_outlined, tr('네모 두 개를 고르면 A · B 비교')),
-    HelpItem(Icons.bookmark_border, tr('추천 옆 리본을 켜면 구매함에 있는 태그만으로 짜요')),
-    HelpItem(Icons.auto_awesome_outlined, tr('메가진화 · 다이맥스 · Z기술은 한 판에 한 번 — Z기술은 룰렛 대신 공격 약 +60')),
-    HelpItem(Icons.info_outline, tr('피해 계산은 비공식 추정이에요 — 기술 위력은 기계에 안 나와서 본편 게임 값을 써요')),
-  ];
+  CoachTour _tour() => CoachTour('battle', tr('배틀 추천'), [
+    CoachStep(Icons.format_list_numbered, tr('순서'), tr('빨리 이기는 조합이 위에 있고 그다음은 많이 쓰러뜨리는 조합이에요.'), card: true),
+    CoachStep(Icons.flag_outlined, tr('3 대 3'), tr('가장 높은 등급 상대가 쓰러지면 판이 끝나요.'), card: true),
+    CoachStep(Icons.favorite, tr('남은 HP'), tr('하트 숫자는 못 이길 때 상대에게 남는 HP예요.'), card: true),
+    CoachStep(Icons.star_border, tr('별'), tr('별을 켜면 등급이 가장 높은 상대만 노려요.')),
+    CoachStep(Icons.bar_chart, tr('총피해'), tr('총피해는 상대 셋에게 준 피해를 모두 더한 값이에요.'), card: true),
+    CoachStep(Icons.bedtime, tr('턴 숫자'), tr('숫자는 그 태그가 치는 턴이고 달은 한 번도 치지 않는 태그예요.'), card: true),
+    CoachStep(Icons.touch_app_outlined, tr('카드'), tr('카드를 누르면 도감 정보와 주는 피해를 보고 가진 장 수도 바꿀 수 있어요.'), card: true),
+    CoachStep(Icons.bolt_outlined, tr('쉬는 턴'), tr('친 태그는 다음 턴에 쉬고 그다음 턴에 다시 칠 수 있어요.'), card: true),
+    CoachStep(Icons.support_outlined, tr('서포트'), tr('서포트는 처음 한 번 그리고 상대를 쓰러뜨릴 때마다 다시 나와요.'), card: true),
+    CoachStep(Icons.people_outline, tr('둘이서'), tr('둘이 할 때는 왼쪽이 나이고 오른쪽이 같이 하는 사람이에요.'), card: true),
+    CoachStep(Icons.swap_vert, tr('꺾은줄'), tr('파란 줄은 우리가 먼저 치고 빨간 줄은 상대가 먼저 쳐요.'), card: true),
+    CoachStep(Icons.looks_3_outlined, tr('주황 숫자'), tr('앞 턴에 못 끝냈을 때 치는 태그예요.'), card: true),
+    CoachStep(Icons.gps_off, tr('빗나감 · 급소'), tr('누르면 남은 턴을 다시 짜 줘요.')),
+    CoachStep(Icons.casino_outlined, tr('룰렛 칸'), tr('판 중에 나온 룰렛 칸을 누르면 남은 턴을 다시 짜 줘요.'), card: true),
+    CoachStep(Icons.calculate_outlined, tr('깎인 숫자'), tr('숫자나 기술을 누르면 왜 이만큼 깎였는지 볼 수 있어요.'), card: true),
+    CoachStep(Icons.track_changes, tr('HP 막대'), tr('실제로 깎인 만큼 적으면 계산이 맞춰져요.'), card: true),
+    CoachStep(Icons.check_box_outlined, tr('A · B 비교'), tr('네모 두 개를 고르면 두 조합을 나란히 비교할 수 있어요.')),
+    CoachStep(Icons.bookmark_border, tr('리본'), tr('켜면 구매함에 있는 태그만으로 짜 줘요.')),
+    CoachStep(Icons.auto_awesome_outlined, tr('한 번만'), tr('메가진화와 다이맥스 그리고 Z기술은 한 판에 한 번만 쓸 수 있어요.'), card: true),
+    CoachStep(Icons.info_outline, tr('추정'), tr('피해 계산은 비공식 추정이라 실제와 조금 다를 수 있어요.'), card: true),
+  ]);
 }
 
 /// 계획 설명 줄 — 이긴 턴 · 쓰러뜨린 수 · 평균 깎은 HP · 우리 기절 · 굉장한 타입 · 없는 태그 (왜? 시트 · 테스트)

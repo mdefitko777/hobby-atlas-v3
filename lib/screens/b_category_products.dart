@@ -121,10 +121,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
           ],
         ),
         actions: [
-          HelpButton(
-            title: widget.title,
-            items: categoryProductsHelp(groupByUnit: widget.groupByUnit),
-          ), // B-23e
+          HelpButton(tour: categoryProductsTour(groupByUnit: widget.groupByUnit)), // B-23e
           const SizedBox(width: 6),
         ],
       ),
@@ -229,14 +226,12 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
 }
 
 /// B-23e 분류 상품 ? — 검색 결과와 같은 아이콘
-List<HelpItem> categoryProductsHelp({bool groupByUnit = false}) => [
-  HelpItem(Icons.tune, tr('필터 (좋아요 · 구매함 · 발매 예정 · 종류 · 작품 · 라인 · 기간 · 가격)')),
-  HelpItem(Icons.grid_view_outlined, tr('격자로 보기')),
-  HelpItem(Icons.view_list_outlined, tr('목록으로 보기')),
-  HelpItem(Icons.swap_vert, tr('정렬: 최신 · 발매일 · 가격')),
-  HelpItem(Icons.segment, trf('위 줄 = 세부 시리즈 (HGUC · HGCE … · {pb})', {'pb': tr(pbChoice)})),
-  if (groupByUnit) HelpItem(Icons.account_tree_outlined, tr('기체별로 묶기')),
-  HelpItem.group(tr('상품 사진 위')),
-  HelpItem(Icons.favorite_border, tr('좋아요 (사진 왼쪽 아래)'), color: Gp.accent),
-  HelpItem(Icons.bookmark_border, tr('구매함 (사진 왼쪽 위 리본 +)'), color: Gp.own),
-];
+CoachTour categoryProductsTour({bool groupByUnit = false}) => CoachTour('category-products', tr('분류 상품'), [
+  CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
+  CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('상품을 격자나 목록으로 볼 수 있어요.')),
+  CoachStep(Icons.swap_vert, tr('정렬'), tr('최신순이나 발매일순 또는 가격순으로 바꿀 수 있어요.')),
+  CoachStep(Icons.segment, tr('세부 시리즈'), tr('위 줄에서 HGUC나 HGCE 같은 세부 시리즈를 고를 수 있어요.')),
+  if (groupByUnit) CoachStep(Icons.account_tree_outlined, tr('기체별로 묶기'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
+  CoachStep(Icons.favorite_border, tr('좋아요'), tr('사진 왼쪽 아래 하트를 눌러 갖고 싶은 상품을 모아 보세요.'), color: Gp.accent),
+  CoachStep(Icons.bookmark_border, tr('구매함'), tr('사진 왼쪽 위 리본을 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
+]);

@@ -64,8 +64,8 @@ void main() {
   });
 
   test('도움말 · 친구 · 계정 오류 글', () {
-    expect(collectionHelp().map((i) => i.text), contains('回收站（30 天内可恢复）'));
-    expect(friendsHelp().map((i) => i.text), contains('用 ID 加好友'));
+    expect(collectionTour.steps.map((s) => s.text), contains('删除的商品 30 天内可以恢复。'));
+    expect(friendsTour.steps.map((s) => s.text), contains('可以用好友 ID 添加好友。'));
     expect(friendlyError(const RpcException('P0001', 'already friends')), '已经是好友了');
     expect(authMessage(null, 'only request this after 42 seconds', '429'), '42 秒后可以再发送');
     L10n.debugSet(AppLang.ko);

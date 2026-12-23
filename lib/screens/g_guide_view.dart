@@ -45,7 +45,7 @@ import 'guide/guide_parts.dart';
 import 'guide/gundam_guide.dart';
 import 'guide/world_guide.dart';
 
-import 'guide/work_guide_screen.dart' show workGuideHelp;
+import 'guide/work_guide_screen.dart' show workGuideTour;
 
 export 'guide/work_guide_screen.dart' show WorkGuideScreen;
 
@@ -140,9 +140,5 @@ class _ChannelPicker extends StatelessWidget {
   }
 }
 
-/// G-2 사용법의 도감 묶음들 (서랍 › 사용법 — s_app_shell.dart): (제목, 줄). 칸 머리의 ? 를 여기로 모았다
-List<(String, List<HelpItem>)> guideHelpSections() => [
-  (tr('작품 도감'), workGuideHelp()),
-  (tr('베이'), bbxGuideHelp()),
-  (tr('도감'), worldGuideHelp()),
-];
+/// G-2 도감 안내들 (서랍 › 사용법 — s_app_shell.dart). 칸 머리의 ? 를 여기로 모았다
+List<CoachTour> guideTours() => [workGuideTour, bbxGuideTour, worldGuideTour];

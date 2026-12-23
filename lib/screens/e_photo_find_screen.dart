@@ -330,7 +330,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
       appBar: AppBar(
         title: Text(shared ? tr('공유로 찾기') : tr('사진으로 찾기')),
         actions: [
-          HelpButton(title: shared ? tr('공유로 찾기') : tr('사진으로 찾기'), items: photoFindHelp()), // E-17
+          HelpButton(tour: photoFindTour()), // E-17
           const SizedBox(width: 6),
         ],
       ),
@@ -521,19 +521,20 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
   }
 }
 
-/// E-17 ? 도움말 — 글자 조각 아이콘 · 줄 오른쪽 아이콘
-List<HelpItem> photoFindHelp() => [
-  HelpItem(Icons.touch_app_outlined, tr('누르면 끄기 · 길게 = 이름으로 찾기')),
-  for (final k in OcrKind.values)
-    if (_TokenChip._icon(k) case final icon?) HelpItem(icon, _TokenChip._label(k), color: Gp.accent),
-  HelpItem(Icons.link, tr('공유로 받은 주소 (100%)')),
-  HelpItem.widget(LikedIcon(size: Gp.iL, filled: false, color: Gp.muted), tr('좋아요')),
-  HelpItem.widget(OwnedIcon(size: Gp.iL, filled: false, color: Gp.muted), tr('구매함')),
-  HelpItem(Icons.add_photo_alternate_outlined, tr('이 사진을 구매함 상품에 넣기')),
-  HelpItem(Icons.image_search, tr('생김새가 비슷한 상품 (기기 안 모델 · 처음 한 번 받기 · 사진은 밖으로 안 나감)')),
-  HelpItem(Icons.crop, tr('찾을 부분 고르기 (물건만 틀에 넣으면 생김새를 더 잘 찾아요)')),
-  HelpItem(Icons.delete_outline, tr('받아 둔 생김새 모델 지우기')),
-];
+/// E-17 사진으로 찾기 안내 — 글자 조각 · 줄 오른쪽 아이콘
+CoachTour photoFindTour() => CoachTour('photo-find', tr('사진으로 찾기'), [
+  CoachStep(Icons.touch_app_outlined, tr('글자 조각'), tr('사진에서 읽은 글자를 누르면 끄고 길게 누르면 그 이름으로 찾아요.'), card: true),
+  CoachStep(Icons.link, tr('공유 주소'), tr('공유로 받은 주소는 그 상품을 바로 찾아 줘요.'), card: true),
+  CoachStep(Icons.image_search, tr('비슷한 상품'), tr('생김새가 비슷한 상품을 기기 안에서 찾아 주고 사진은 밖으로 나가지 않아요.')),
+  CoachStep(Icons.crop, tr('찾을 부분'), tr('물건만 틀에 넣으면 생김새를 더 잘 찾을 수 있어요.')),
+  CoachStep(Icons.add_photo_alternate_outlined, tr('사진 넣기'), tr('이 사진을 구매함 상품의 내 사진으로 넣을 수 있어요.')),
+  CoachStep.widget(
+    OwnedIcon(size: Gp.iL, filled: false, color: Gp.muted),
+    tr('좋아요 · 구매함'),
+    tr('결과 줄 오른쪽에서 바로 좋아요나 구매함을 누를 수 있어요.'),
+  ),
+  CoachStep(Icons.delete_outline, tr('모델 지우기'), tr('받아 둔 생김새 모델을 지워 공간을 비울 수 있어요.')),
+]);
 
 /// E-15 공유로 받은 글 (세 줄까지)
 class _SharedTextBox extends StatelessWidget {
@@ -578,15 +579,6 @@ class _TokenChip extends StatelessWidget {
     OcrKind.model => Icons.tag,
     OcrKind.bbx => Icons.toys_outlined,
     OcrKind.word => null,
-  };
-
-  static String _label(OcrKind k) => switch (k) {
-    OcrKind.jan => tr('JAN (바코드 숫자)'),
-    OcrKind.grade => tr('등급'),
-    OcrKind.scale => tr('스케일'),
-    OcrKind.model => tr('형식번호'),
-    OcrKind.bbx => tr('베이 부품 번호'),
-    OcrKind.word => tr('단어'),
   };
 
   @override

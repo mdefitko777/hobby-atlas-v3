@@ -9,7 +9,7 @@ import 'package:hobby_atlas/notifications/feed_rules.dart';
 import 'package:hobby_atlas/notifications/local_notifier.dart';
 import 'package:hobby_atlas/notifications/notify_models.dart';
 import 'package:hobby_atlas/notifications/notify_store.dart';
-import 'package:hobby_atlas/screens/h_calendar_screen.dart' show calendarHelp;
+import 'package:hobby_atlas/screens/h_calendar_screen.dart' show calendarTour;
 import 'package:hobby_atlas/screens/n_notifications_screen.dart';
 import 'package:hobby_atlas/screens/notify_condition_sheet.dart' show conditionLabel;
 
@@ -74,7 +74,9 @@ void main() {
     expect(LocalNotifier.channels['catalog']!.id, 'catalog_updates'); // id 는 그대로
     expect(notifyRuleLabel('restock'), '再贩');
     expect(notifyRuleLabels['restock'], '재판매', reason: '저장 · 비교 값은 한국어 그대로');
-    expect([for (final h in calendarHelp) h.text], everyElement(isNot(matches(_hangul))));
+    expect([
+      for (final h in calendarTour.steps) ...[h.title, h.text],
+    ], everyElement(isNot(matches(_hangul))));
   });
 
   testWidgets('중국어: 알림 화면 글 (모두 읽음 · 탭 · 날짜 묶음)', (tester) async {

@@ -50,7 +50,7 @@ const guideDirKey = ValueKey('guide-dir');
 const guideDirHandleKey = ValueKey('guide-dir-handle');
 
 /// 묶음 목록 읽는 법 한 줄 (검색 탭 종류 · 세대 ? 와 같은 말)
-HelpItem get guideDirHelp => HelpItem(Icons.menu_open, tr('왼쪽 묶음을 누르면 그 묶음의 칸만 · 밀어서 펴고 접기'));
+CoachStep get guideDirStep => CoachStep(Icons.menu_open, tr('묶음'), tr('왼쪽 묶음을 누르면 그 묶음의 칸만 보이고 밀어서 펴고 접을 수 있어요.'));
 
 /// 도감 칸 한 개 (기체 · 베이) — TierCell(늘 컬러) + 인증 배지 · 리본 · ♡. 숫자 꼬리표는 두지 않는다 (2026-11-20 주인).
 /// 그림 위 왼쪽 위 리본 + = 구매함 넣기 · 빼기 · 왼쪽 아래 ♡ = 좋아요 (상품 카드와 같은 MarkOverlay). 구매함이면 민트 테두리 + 리본 ✓.

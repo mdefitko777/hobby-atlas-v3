@@ -25,6 +25,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'd_kit_detail_screen.dart';
 import 'f_collection_screen.dart' show CollectionJump;
+import 'i_profile_screen.dart' show friendProfileSteps;
 
 void openFriendCollection(
   BuildContext context,
@@ -123,7 +124,7 @@ class _FriendCollectionScreenState extends State<FriendCollectionScreen> {
       appBar: AppBar(
         title: Text(trf('{name}의 컬렉션', {'name': f.name})),
         actions: [
-          HelpButton(title: tr('친구 컬렉션'), items: friendCollectionHelp()), // L-6
+          HelpButton(tour: friendCollectionTour()), // L-6
           const SizedBox(width: 6),
         ],
       ),
@@ -313,9 +314,11 @@ class _FriendCollectionScreenState extends State<FriendCollectionScreen> {
   }
 }
 
-/// L-6 ? 도움말 — 줄 앞 꼬리표 (겹침 표시)
-List<HelpItem> friendCollectionHelp() => [
-  HelpItem.widget(TagPill(tr('나도 구매함')), tr('내 구매함에도 있는 상품')),
-  HelpItem.widget(TagPill(tr('내 좋아요')), tr('내가 좋아요한 상품 (선물 참고)')),
-  HelpItem.widget(TagPill(tr('내 좋아요'), strong: true), tr('친구가 이미 구매한 내 좋아요 — 중복 구매 주의')),
-];
+/// L-6 친구 컬렉션 안내 — 줄 앞 꼬리표 (겹침 표시) + 친구 보기
+CoachTour friendCollectionTour() => CoachTour('friend-collection', tr('친구 컬렉션'), [
+  ...friendProfileSteps().take(4),
+  CoachStep.widget(TagPill(tr('나도 구매함')), tr('나도 구매함'), tr('이 표시는 나도 가진 상품이에요.')),
+  CoachStep.widget(TagPill(tr('내 좋아요')), tr('내 좋아요'), tr('이 표시는 내가 갖고 싶은 상품이라 선물할 때 참고해 보세요.')),
+  CoachStep.widget(TagPill(tr('내 좋아요'), strong: true), tr('중복 주의'), tr('친구가 이미 산 내 좋아요 상품은 중복 구매에 주의하세요.')),
+  friendProfileSteps().last,
+]);

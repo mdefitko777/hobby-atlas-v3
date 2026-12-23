@@ -145,8 +145,11 @@ class _WorldGuideState extends State<WorldGuide> {
 /// 포켓몬 묶음 목록 맨 위 '태그' 줄 (MEZASTAR · Frienda 입구)
 const _tagGroup = '태그';
 
-/// G-2 사용법의 세계관 도감 묶음 — 묶음 목록 · 칸
-List<HelpItem> worldGuideHelp() => [guideDirHelp, HelpItem(Icons.chevron_right, tr('칸을 누르면 그 상품 전부'))];
+/// G-2 세계관 도감 안내 — 묶음 목록 · 칸
+CoachTour get worldGuideTour => CoachTour('world-guide', tr('도감'), [
+  guideDirStep,
+  CoachStep(Icons.chevron_right, tr('칸'), tr('칸을 누르면 같은 종류의 상품을 모두 볼 수 있어요.'), card: true),
+]);
 
 /// G-7a 세계관 묶음 → 그 묶음 상품 (도감 칸 · 레벨 시트의 칸이 같이 쓴다)
 void openWorldKits(BuildContext context, World world, Loaders loaders) =>

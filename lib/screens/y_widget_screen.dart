@@ -6,7 +6,7 @@
 // │ Y-1  │ WidgetPreview (바탕 화면 위 유리 판)  │ 위젯 미리 보기 (4×1 · 1×1 · 2×1 · 2×2)   │ P07 · P08     │
 // │ Y-2  │ _ToolTile (색 바탕 아이콘 + 순서 숫자) │ 기능 고르기 (묶음별)                     │ P07           │
 // │ Y-3  │ WidgetsPage                        │ 홈 화면에 놓인 위젯 · 새로 놓기            │ P07 · P09     │
-// │ Y-4  │ WidgetHowTo                        │ 손으로 놓는 법 (런처가 바로 놓기를 못 하면)  │ P09           │
+// │ Y-4  │ widgetTour                         │ 손으로 놓는 법 (런처가 바로 놓기를 못 하면)  │ P09           │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 import 'package:flutter/material.dart';
 
@@ -353,14 +353,7 @@ class _WidgetsPageState extends State<WidgetsPage> with WidgetsBindingObserver {
 
   Future<void> _add(WidgetGroup g) async {
     final ok = _canPin && await HomeWidgets.pin(g);
-    if (!ok && mounted) {
-      showGpSheet<void>(
-        context,
-        builder: (_) => const SafeArea(
-          child: Padding(padding: EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 16), child: WidgetHowTo()),
-        ),
-      );
-    }
+    if (!ok && mounted) Coach.show(context, widgetTour); // 앱에서 바로 놓지 못하는 런처 → 손으로 놓는 법
   }
 
   @override
@@ -370,14 +363,7 @@ class _WidgetsPageState extends State<WidgetsPage> with WidgetsBindingObserver {
       appBar: AppBar(
         title: BarTitle(tr('위젯')),
         // 놓는 법은 ? 안에 (화면에는 위젯 그림만 — 2026-12-23 주인: 글자가 너무 많다)
-        actions: [
-          HelpButton.sheet(
-            title: tr('위젯'),
-            builder: (_) => const SafeArea(
-              child: Padding(padding: EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 16), child: WidgetHowTo()),
-            ),
-          ),
-        ],
+        actions: [HelpButton(tour: widgetTour)],
       ),
       body: placed == null
           ? const Center(child: CircularProgressIndicator())
@@ -471,20 +457,12 @@ class HowToStep extends StatelessWidget {
   );
 }
 
-/// Y-4 위젯 놓는 법 · 고치는 법
-class WidgetHowTo extends StatelessWidget {
-  const WidgetHowTo({super.key});
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      HowToStep(const Icon(Icons.touch_app_outlined), tr('홈 화면 빈 곳 길게 누르기')),
-      HowToStep(const Icon(Icons.widgets_outlined), tr('위젯 › Hobby Atlas')),
-      HowToStep(const Icon(Icons.checklist), tr('보일 기능 고르기')),
-      HowToStep(const Icon(Icons.open_in_full), tr('모서리를 끌어 크기 바꾸기')),
-      HowToStep(const Icon(Icons.ads_click), tr('1×1 은 누르면 고르는 창')),
-      HowToStep(const Icon(Icons.edit_outlined), tr('바꾸기: 위젯 길게 누르기 › 설정')),
-    ],
-  );
-}
+/// Y-4 위젯 놓는 법 · 고치는 법 (? · 고정 단추가 안 될 때)
+CoachTour get widgetTour => CoachTour('widgets', tr('위젯'), [
+  CoachStep(Icons.touch_app_outlined, tr('홈 화면'), tr('홈 화면 빈 곳을 길게 누르세요.'), card: true),
+  CoachStep(Icons.widgets_outlined, tr('위젯 고르기'), tr('위젯 목록에서 Hobby Atlas를 고르세요.'), card: true),
+  CoachStep(Icons.checklist, tr('기능 고르기'), tr('위젯에 보일 기능을 고를 수 있어요.'), card: true),
+  CoachStep(Icons.open_in_full, tr('크기'), tr('모서리를 끌어 크기를 바꿀 수 있어요.'), card: true),
+  CoachStep(Icons.ads_click, tr('1×1'), tr('1×1 위젯은 누르면 고르는 창이 떠요.'), card: true),
+  CoachStep(Icons.edit_outlined, tr('바꾸기'), tr('위젯을 길게 눌러 설정에서 바꿀 수 있어요.'), card: true),
+]);
