@@ -326,9 +326,11 @@ class _AppShellState extends State<AppShell> {
     if (item != null) openShared(context, item, loaders: widget.loaders, onGoSearch: _goSearch).ignore();
   }
 
-  /// 홈 화면 위젯 (android HomeWidgets.kt) → 그곳. 앞에 열린 화면은 닫고 연다 (위젯을 누를 때마다 쌓이지 않게)
+  /// 홈 화면 위젯 (android HomeWidgets.kt) → 그곳. 앞에 열린 화면은 닫고 연다 (위젯을 누를 때마다 쌓이지 않게).
+  /// 넓은 화면의 오른쪽 칸도 비운다 — 시트 · 카메라 뒤에 지난 화면이 남지 않게
   void _openTarget(String target) {
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    detailPaneKey.currentState?.popUntil((r) => r.isFirst);
     final l = widget.loaders;
     void page(Widget w) => openPage(context, w);
     switch (target) {
