@@ -618,10 +618,10 @@ class _HorizontalRow extends StatelessWidget {
   }
 }
 
-/// A-26 사용법의 "홈" 묶음 (서랍 › 사용법 — s_app_shell.dart)
-List<HelpItem> get homeHelp => [
-  HelpItem(Icons.photo_camera_outlined, tr('카메라')),
-  HelpItem(Icons.tune, tr('필터')),
-  HelpItem(Icons.bookmark_border, tr('구매함 (사진 왼쪽 위 리본 +)'), color: Gp.own),
-  HelpItem(Icons.grid_view_outlined, tr('격자 · 목록 (전체 보기 안)')),
+/// A-26 홈 안내 (처음 홈을 열 때 · 서랍 › 사용법) — 위 줄 안내([topRowSteps])가 앞에
+List<CoachStep> get homeSteps => [
+  CoachStep(Icons.photo_camera_outlined, tr('카메라'), tr('카메라로 상품을 찾을 수 있어요.')),
+  CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
+  CoachStep(Icons.bookmark_border, tr('구매함'), tr('사진 왼쪽 위 리본을 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('전체 보기에서 격자와 목록을 바꿀 수 있어요.')),
 ];

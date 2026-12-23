@@ -1098,16 +1098,16 @@ class _EventRow extends StatelessWidget {
   }
 }
 
-/// H-12 점 뜻 (서랍 › 사용법의 "캘린더" 묶음 — s_app_shell.dart). 순서는 [_Mark] 와 같게.
-/// 마지막 두 줄이 모양 뜻도 보여 준다 — 같은 회색인데 꽉 찬 점 = 발매, 속 빈 동그라미 = 예고 (2026-11-22 주인)
-List<HelpItem> get calendarHelp => [
-  HelpItem(Icons.tune, tr('필터')),
-  HelpItem(Icons.keyboard_arrow_down, tr('한 달 보기 (누르거나 아래로 밀기)')),
-  HelpItem.dot(_Mark.mine.color, tr('좋아요 · 예약한 상품의 발매')),
-  HelpItem.dot(_Mark.pbClose.color, tr('PB 예약 마감 (내 일정)')),
-  HelpItem.dot(_Mark.preorder.color, tr('예약 도착 (내 일정)')),
-  HelpItem.dot(_Mark.resale.color, tr('재판매 (내 일정)')),
-  HelpItem.dot(_Mark.bought.color, tr('구매한 날 (내 일정)')),
-  HelpItem.dot(_Mark.other.color, tr('그 밖의 발매')), // 내 것이 아닌 발매 · 구매함 상품의 발매(이미 지난 일)
-  HelpItem.dot(_Mark.other.color, tr('예고 · 라이브'), hollow: true), // 비공식 소식도 이 모양
-];
+/// H-12 캘린더 안내 — 필터 · 한 달 보기 · 점 뜻 (모양: 꽉 찬 점 = 발매, 속 빈 동그라미 = 예고 — 2026-11-22 주인)
+CoachTour get calendarTour => CoachTour('calendar', tr('캘린더'), [
+  CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 보고 싶은 일정만 남겨 보세요.')),
+  CoachStep(Icons.keyboard_arrow_down, tr('한 달 보기'), tr('누르거나 아래로 밀면 한 달을 한눈에 볼 수 있어요.')),
+  CoachStep.dot(_Mark.other.color, tr('점 모양'), tr('꽉 찬 점은 발매일이고 속이 빈 동그라미는 예고예요.'), hollow: true),
+  CoachStep.dot(_Mark.mine.color, tr('내 발매'), tr('좋아요나 예약한 상품이 나오는 날은 이 색이에요.')),
+  CoachStep.dot(_Mark.pbClose.color, tr('PB 마감'), tr('프리미엄 반다이 예약이 끝나는 날은 이 색이에요.')),
+  CoachStep.dot(_Mark.preorder.color, tr('예약 도착'), tr('예약한 상품이 도착하는 날은 이 색이에요.')),
+  CoachStep.dot(_Mark.resale.color, tr('재판매'), tr('다시 파는 날은 이 색이에요.')),
+  CoachStep.dot(_Mark.bought.color, tr('구매한 날'), tr('상품을 산 날은 이 색이에요.')),
+  CoachStep.dot(_Mark.other.color, tr('그 밖의 발매'), tr('내 것이 아닌 상품의 발매는 회색이에요.')),
+  CoachStep(Icons.touch_app_outlined, tr('날짜'), tr('날짜를 누르면 그날 나오는 상품을 볼 수 있어요.'), card: true),
+]);

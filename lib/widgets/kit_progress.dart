@@ -13,17 +13,15 @@ import '../models.dart';
 import '../theme.dart';
 import 'buttons.dart';
 import 'feedback.dart';
-import 'help.dart';
+import 'coach.dart';
 import 'icons.dart';
 import 'sections.dart';
 import 'sheets.dart';
 
 // ── 예약 ──
-/// ? 도움말 줄 — 예약 · 도착 · 재판매 (컬렉션 · 상세가 같이 쓴다). 조립 상태는 화면에서 뺐다 (2026-11-20, 기록은 남김)
-List<HelpItem> kitProgressHelp({bool restock = false}) => [
-  HelpItem(preorderIcon, tr('예약'), color: Gp.reserve),
-  HelpItem(arrivedIcon, tr('도착했어요 → 구매함으로'), color: Gp.reserve),
-  if (restock) HelpItem(restockIcon, tr('재판매 소식'), color: Gp.resale),
+/// 안내 장 — 예약 (컬렉션 · 상세가 같이 쓴다). 조립 상태는 화면에서 뺐다 (2026-11-20, 기록은 남김)
+List<CoachStep> kitProgressSteps() => [
+  CoachStep(preorderIcon, tr('예약'), tr('예약한 상품은 도착하면 구매함으로 옮길 수 있어요.'), color: Gp.reserve),
 ];
 
 /// 예약 한 줄 요약: "프리미엄 반다이 · 8,800원 · 2026.12 도착 · 미결제"

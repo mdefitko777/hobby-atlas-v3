@@ -63,9 +63,9 @@ void main() {
   });
 
   test('상품 상세 도움말은 열 때의 언어로', () {
-    expect(detailHelp.first.text, '喜欢（想要的）');
+    expect(detailTour.steps.first.text, '点爱心收集想要的商品吧。');
     L10n.debugSet(AppLang.ko);
-    expect(detailHelp.first.text, '좋아요 (갖고 싶은 것)');
+    expect(detailTour.steps.first.text, '하트를 눌러 갖고 싶은 상품을 모아 보세요.');
   });
 
   testWidgets('설명서 · 설정 도움말: 중국어', (tester) async {

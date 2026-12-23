@@ -40,6 +40,12 @@ Color _finishColor(BbxFinish f) => switch (f) {
 
 // ── 배틀 기록 ──────────────────────────────────────────────────────────────────
 
+/// T-14 배틀 기록 안내
+CoachTour get bbxBattleTour => CoachTour('bbx-battle', tr('배틀 기록'), [
+  CoachStep(Icons.edit_note_outlined, tr('배틀 기록'), tr('배틀 결과를 적으면 조합마다 승률을 볼 수 있어요.'), card: true),
+  CoachStep(Icons.insights_outlined, tr('통계'), tr('통계를 누르면 기간마다 승률을 볼 수 있어요.')),
+]);
+
 class BbxBattleScreen extends StatefulWidget {
   const BbxBattleScreen({super.key, this.loaders = const Loaders()});
   final Loaders loaders;
@@ -66,6 +72,7 @@ class _BbxBattleScreenState extends State<BbxBattleScreen> {
       appBar: AppBar(
         title: BarTitle(tr('배틀 기록')),
         actions: [
+          HelpButton(tour: bbxBattleTour),
           ToolIcon(
             icon: Icons.insights_outlined,
             tip: tr('통계'),

@@ -52,13 +52,14 @@ import '../update/update_ui.dart';
 import '../widgets.dart';
 import 'a_home_screen.dart';
 import 'b_search_screen.dart';
-import 'b_category_browse.dart' show categoryBrowseHelp;
+import 'b_category_browse.dart' show categoryBrowseTour;
+import 'b_category_products.dart' show categoryProductsTour;
 import 'c_channel_screen.dart' show allChannelId;
 import 'd_kit_detail_screen.dart';
 import 'e_camera_screen.dart';
-import 'e_photo_find_screen.dart' show openShared;
+import 'e_photo_find_screen.dart' show openShared, photoFindTour;
 import 'f_collection_screen.dart';
-import 'g_guide_view.dart' show guideHelpSections;
+import 'g_guide_view.dart' show guideTours;
 import 'guide/work_guide_screen.dart' show WorkGuideScreen;
 import 'guide/world_guide.dart' show openWorldKits;
 import 'h_calendar_screen.dart';
@@ -69,17 +70,19 @@ import 'n_notifications_screen.dart';
 import 'r_battle_screen.dart' show BattleScreen;
 import 'r_rank_screen.dart' show RankScreen;
 import 'r_play_stats_screen.dart' show PlayStatsScreen;
+import 'r_mezastar_screen.dart' show tagTour;
 import 'r_mezastar_tools.dart' show MzToolRow;
 import 'r_play_log_screen.dart' show PlayLogScreen;
 import 'r_qr_wallet.dart' show QrWalletScreen;
 import 'r_tag_edge.dart';
 import 's_top_notice.dart';
-import 't_bbx_battle_screen.dart' show BbxBattleScreen, BbxStatsScreen;
-import 't_bbx_builder_screen.dart' show BbxBuilderScreen;
+import 't_bbx_battle_screen.dart' show BbxBattleScreen, BbxStatsScreen, bbxBattleTour;
+import 't_bbx_builder_screen.dart' show BbxBuilderScreen, bbxBuilderTour;
 import 't_bbx_camera.dart' show openBbxCamera;
 import 't_bbx_tools.dart' show BbxToolRow;
 import 'u_social.dart' show MyAvatar;
 import 'y_whats_new.dart' show WhatsNew;
+import 'y_widget_screen.dart' show widgetTour;
 import '../tab_side.dart';
 
 class AppShell extends StatefulWidget {
@@ -102,14 +105,23 @@ const _tabs = <(IconData, IconData, String)>[
   (Icons.auto_awesome_mosaic_outlined, Icons.auto_awesome_mosaic, '컬렉션'), // 좋아요 · 예약 · 구매함 · 도감 — 리본은 구매함 표시라 겹치지 않게
 ];
 
-/// S-19 위 줄 아이콘 뜻 (네 탭 공통)
-List<HelpItem> get _topRowHelp => [
-  HelpItem(Icons.account_circle_outlined, tr('내 정보 · 친구 · 공유 카드 · 사용법 · 설정')),
-  HelpItem.widget(const LevelChip(level: 1, small: true), tr('수집 레벨')),
-  HelpItem(Icons.system_update_alt, tr('새 버전 (있을 때만)')),
-  HelpItem.dot(Gp.danger, tr('친구가 보낸 요청 — 아바타를 누르면 답할 수 있어요')),
-  HelpItem(Icons.search, tr('검색')),
-  HelpItem(Icons.notifications_none, tr('알림 · 친구 요청')),
+/// 홈 안내 = 위 줄 + 홈 (처음 앱을 열 때 · 서랍 › 사용법)
+CoachTour get homeTour => CoachTour('home', tr('홈'), [...topRowSteps, ...homeSteps]);
+
+/// S-19 위 줄 안내 (네 탭 공통 — 홈 안내 앞에)
+List<CoachStep> get topRowSteps => [
+  CoachStep(
+    Icons.account_circle_outlined,
+    tr('아바타'),
+    tr('아바타를 누르면 내 정보와 친구 그리고 설정을 열 수 있어요.'),
+    target: const Key('shell-avatar'),
+  ),
+  CoachStep.widget(const LevelChip(level: 1, small: true), tr('수집 레벨'), tr('상품을 많이 모으면 레벨이 올라가요.')),
+  CoachStep(Icons.system_update_alt, tr('새 버전'), tr('새 버전이 나오면 이 아이콘이 생겨요.'), card: true),
+  CoachStep.dot(Gp.danger, tr('빨간 점'), tr('친구 요청이 오면 빨간 점이 생기고 아바타를 눌러 답할 수 있어요.')),
+  CoachStep(Icons.search, tr('검색'), tr('상품 이름이나 ID로 찾을 수 있어요.')),
+  CoachStep(Icons.notifications_none, tr('알림'), tr('새 소식과 친구 요청을 모아 볼 수 있어요.')),
+  CoachStep.widget(ChannelGlyph(), tr('채널 관리'), tr('채널을 더하거나 빼고 순서도 바꿀 수 있어요.'), target: const Key('channel-manage')),
 ];
 
 class _AppShellState extends State<AppShell> {
@@ -192,6 +204,7 @@ class _AppShellState extends State<AppShell> {
       _onNotificationTap(); // 앱이 꺼져 있을 때 알림을 눌러 켰으면
       _onShared(); // 공유로 켜졌으면
       _askNotifyOnce();
+      _coachTab(_tab); // 처음 켰으면 홈 안내
       askUpdateOnce(context); // 큰 업데이트면 한 번 묻기 (나중에 → ⬇ 아이콘만)
       watchUpdateOnResume(); // 켤 때 못 봤으면(오프라인) 돌아올 때 다시 ⬇ 확인
     });
@@ -258,6 +271,22 @@ class _AppShellState extends State<AppShell> {
       _header.show(); // 옮겨 간 탭은 어디까지 내려 있었는지 모른다 → 채널 바부터 보인다
     }
     _tab = i;
+    _coachTab(i);
+  }
+
+  /// 네 탭은 처음 열 때 그 탭 안내 앞 몇 장 (? 가 없는 탭 — 다시 보기는 서랍 › 사용법)
+  void _coachTab(int i) {
+    final tour = switch (i) {
+      0 => homeTour,
+      1 => searchTour,
+      2 => calendarTour,
+      3 => collectionTour,
+      _ => null,
+    };
+    if (tour == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Coach.firstRun(context, tour);
+    });
   }
 
   void _onUserStore() {
@@ -417,17 +446,25 @@ class _AppShellState extends State<AppShell> {
   void _openHelp() => openPage(
     context,
     HelpPage(
-      sections: [
-        (tr('위 줄'), _topRowHelp),
-        (tr('홈'), homeHelp),
-        (tr('검색'), searchHelp()),
-        (tr('종류'), categoryBrowseHelp(era: false)),
-        (tr('세대'), categoryBrowseHelp(era: true)),
-        (tr('캘린더'), calendarHelp),
-        (tr('컬렉션'), collectionHelp()),
-        ...guideHelpSections(),
-        (tr('친구'), [...friendsHelp(), ...friendProfileHelp()]),
-        (tr('내 정보'), profileHelp()),
+      tours: [
+        homeTour,
+        searchTour,
+        categoryBrowseTour(era: false),
+        categoryBrowseTour(era: true),
+        calendarTour,
+        collectionTour,
+        ...guideTours(),
+        categoryProductsTour(groupByUnit: true),
+        detailTour,
+        photoFindTour(),
+        tagTour(tr('메자스타')),
+        bbxBuilderTour(),
+        bbxBattleTour,
+        friendsTour,
+        profileTour,
+        notificationsTour,
+        levelTour,
+        widgetTour,
       ],
     ),
   );
@@ -496,6 +533,7 @@ class _AppShellState extends State<AppShell> {
       builder: (context, unseen, child) =>
           Badge(isLabelVisible: unseen, smallSize: 9, backgroundColor: Gp.accent, child: child),
       child: MyAvatar(
+        key: const Key('shell-avatar'), // 안내 동그라미 자리
         // 아바타 사진(I-3)이 있으면 사진, 없으면 첫 글자
         fallback: 'A',
         size: 34,

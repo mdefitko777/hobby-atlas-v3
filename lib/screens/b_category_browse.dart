@@ -420,16 +420,22 @@ class _CategoryBrowseState extends State<_CategoryBrowse> {
   }
 }
 
-/// B-22 사용법의 종류 · 세대 묶음 — 묶음 목록 · 칸 · 필터
-List<HelpItem> categoryBrowseHelp({required bool era}) => [
-  HelpItem(Icons.menu_open, tr('왼쪽 묶음을 누르면 그 묶음의 칸만 · 밀어서 펴고 접기')),
-  if (era) ...[
-    HelpItem(Icons.auto_awesome_mosaic_outlined, tr('건담 = 시대별 작품 (공식 작품 로고)')),
-    HelpItem(Icons.layers_outlined, tr('포켓몬 세대 · Fate 작품 · 아머드 코어 작품 · 베이 라인 · 레고 테마')),
-  ] else ...[
-    HelpItem(Icons.category_outlined, tr('공식 라인 · 상품 종류마다 한 칸 (그림 = 공식 로고, 없으면 가장 새 상품 사진)')),
-    HelpItem(Icons.more_horiz, trf('{other} = 상품 {n}개가 안 되는 굿즈 종류', {'other': tr(lineOtherKey), 'n': lineMinGroup})),
-  ],
-  HelpItem(Icons.tune, tr('필터를 고르면 맞는 상품이 있는 칸만 · 연 화면도 그 필터로')),
-  HelpItem(Icons.chevron_right, tr('칸을 누르면 그 상품 전부')),
-];
+/// B-22 종류 · 세대 안내 — 묶음 목록 · 칸 · 필터
+CoachTour categoryBrowseTour({required bool era}) =>
+    CoachTour(era ? 'browse-era' : 'browse-kind', era ? tr('세대') : tr('종류'), [
+      CoachStep(Icons.menu_open, tr('묶음'), tr('왼쪽 묶음을 누르면 그 묶음의 칸만 보이고 밀어서 펴고 접을 수 있어요.')),
+      if (era) ...[
+        CoachStep(Icons.auto_awesome_mosaic_outlined, tr('시대'), tr('건담은 시대별 작품으로 나뉘고 칸 그림은 공식 작품 로고예요.'), card: true),
+        CoachStep(Icons.layers_outlined, tr('세대'), tr('포켓몬은 세대로 나뉘고 Fate와 아머드 코어는 작품으로 나뉘어요.'), card: true),
+      ] else ...[
+        CoachStep(Icons.category_outlined, tr('종류'), tr('공식 라인과 상품 종류마다 한 칸씩 있어요.'), card: true),
+        CoachStep(
+          Icons.more_horiz,
+          tr('기타'),
+          trf('상품이 몇 개 안 되는 굿즈 종류는 「{other}」 칸에 모여 있어요.', {'other': tr(lineOtherKey)}),
+          card: true,
+        ),
+      ],
+      CoachStep(Icons.tune, tr('필터'), tr('필터를 고르면 맞는 상품이 있는 칸만 남아요.')),
+      CoachStep(Icons.chevron_right, tr('칸'), tr('칸을 누르면 같은 종류의 상품을 모두 볼 수 있어요.'), card: true),
+    ]);

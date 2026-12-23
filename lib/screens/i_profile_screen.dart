@@ -143,6 +143,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _load();
+    if (widget.friend == null) Coach.firstRun(context, profileTour); // 처음 내 정보를 열 때 앞 몇 장
     if (widget.friend == null) {
       // 못 올린 사진이 있으면 다시 (서버에 사진 공유가 없으면 ⚠ 가 켜진다)
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1000,29 +1001,28 @@ class _TagSheetState extends State<_TagSheet> {
   }
 }
 
-/// I-15 사용법의 "내 정보" 묶음 (서랍 › 사용법)
-List<HelpItem> profileHelp() => [
-  HelpItem(Icons.ios_share, tr('공유 카드 (그림으로 공유 · 저장)')),
-  HelpItem(Icons.edit_outlined, tr('프로필 편집 (프로필 사진 · 배경 사진 · 이름 · 아이디 · 태그)')),
-  HelpItem(Icons.sell_outlined, tr('취향 태그')),
-  HelpItem.widget(LikedIcon(size: Gp.iL), tr('좋아요 수 → 컬렉션')),
-  HelpItem.widget(OwnedIcon(size: Gp.iL), tr('구매함 수 → 컬렉션')),
-  HelpItem(preorderIcon, tr('예약 금액 (결제 예정 합)')),
-  HelpItem(Icons.account_balance_wallet_outlined, tr('구매 금액 (총 지출 · 이번 달)')),
-  HelpItem(Icons.people_outline, tr('친구 (빨간 숫자 = 받은 친구 요청)')),
-  HelpItem(Icons.person_add_alt_1_outlined, tr('아이디로 친구 추가')),
-  HelpItem(Icons.content_copy_rounded, tr('내 아이디 복사')),
-  HelpItem(Icons.add_a_photo_outlined, tr('사진 넣기 (사진 벽)')),
-  HelpItem(Icons.group_outlined, tr('사진 공개 범위')),
-  HelpItem(Icons.lock_outline, tr('사진 공개 끔')),
-  HelpItem(Icons.warning_amber_rounded, tr('올리지 못한 사진 있음'), color: Gp.star),
-];
+/// I-15 내 정보 안내 (처음 내 정보를 열 때 · 서랍 › 사용법)
+CoachTour get profileTour => CoachTour('profile', tr('내 정보'), [
+  CoachStep(Icons.edit_outlined, tr('프로필 편집'), tr('프로필 사진과 배경 사진 그리고 이름을 바꿀 수 있어요.')),
+  CoachStep(Icons.sell_outlined, tr('한 줄 소개'), tr('내 취향 태그를 달면 친구에게도 보여요.')),
+  CoachStep(Icons.content_copy_rounded, tr('내 ID'), tr('내 ID를 눌러 복사할 수 있어요.')),
+  CoachStep.widget(LikedIcon(size: Gp.iL), tr('좋아요 · 구매함'), tr('숫자를 누르면 컬렉션에서 그 목록을 볼 수 있어요.')),
+  CoachStep(preorderIcon, tr('예약 금액'), tr('앞으로 낼 예약 금액을 모두 더해 보여 줘요.')),
+  CoachStep(Icons.account_balance_wallet_outlined, tr('구매 금액'), tr('지금까지 쓴 돈과 이번 달에 쓴 돈을 볼 수 있어요.')),
+  CoachStep(Icons.ios_share, tr('컬렉션 카드'), tr('내 컬렉션을 그림으로 저장하거나 공유해 보세요.')),
+  CoachStep(Icons.people_outline, tr('친구'), tr('빨간 숫자는 받은 친구 요청이에요.')),
+  CoachStep(Icons.person_add_alt_1_outlined, tr('친구 추가'), tr('친구 ID로 친구를 추가할 수 있어요.')),
+  CoachStep(Icons.add_a_photo_outlined, tr('내 사진'), tr('직접 찍은 사진을 넣어 사진 벽을 꾸며 보세요.')),
+  CoachStep(Icons.group_outlined, tr('공개 범위'), tr('사진을 볼 수 있는 친구를 정할 수 있어요.')),
+  CoachStep(Icons.lock_outline, tr('공개 끔'), tr('이 표시가 있으면 사진이 아무에게도 보이지 않아요.'), card: true),
+  CoachStep(Icons.warning_amber_rounded, tr('못 올린 사진'), tr('이 표시가 있으면 다시 올려야 할 사진이 있어요.'), color: Gp.star, card: true),
+]);
 
-/// I-15 사용법의 "친구 보기" 묶음
-List<HelpItem> friendProfileHelp() => [
-  HelpItem.widget(LikedIcon(size: Gp.iL), tr('친구의 좋아요')),
-  HelpItem.widget(OwnedIcon(size: Gp.iL), tr('친구의 구매함')),
-  HelpItem(Icons.auto_awesome_mosaic_outlined, tr('도감 비교')),
-  HelpItem(Icons.photo_library_outlined, tr('친구가 공개한 사진')),
-  HelpItem(Icons.person_remove_outlined, tr('친구 끊기')),
+/// I-15 친구 보기 안내 (친구 화면의 친구 컬렉션 안내와 같이 — 서랍 › 사용법)
+List<CoachStep> friendProfileSteps() => [
+  CoachStep.widget(LikedIcon(size: Gp.iL), tr('친구의 좋아요'), tr('친구가 갖고 싶은 상품을 볼 수 있어요.')),
+  CoachStep.widget(OwnedIcon(size: Gp.iL), tr('친구의 구매함'), tr('친구가 가진 상품을 볼 수 있어요.')),
+  CoachStep(Icons.auto_awesome_mosaic_outlined, tr('도감 비교'), tr('친구와 내 도감을 나란히 비교할 수 있어요.')),
+  CoachStep(Icons.photo_library_outlined, tr('친구 사진'), tr('친구가 공개한 사진을 볼 수 있어요.')),
+  CoachStep(Icons.person_remove_outlined, tr('친구 끊기'), tr('더 이상 친구로 두지 않을 수 있어요.')),
 ];

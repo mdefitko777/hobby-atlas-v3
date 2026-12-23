@@ -137,7 +137,7 @@ class LevelHelpButton extends StatelessWidget {
   const LevelHelpButton({super.key});
 
   @override
-  Widget build(BuildContext context) => HelpButton.sheet(title: tr('레벨 · 도감'), builder: (_) => const _LevelHelp());
+  Widget build(BuildContext context) => HelpButton(tour: levelTour, auto: false);
 }
 
 const _tierSample = 'assets/gp/units/g3000u00100.webp';
@@ -161,64 +161,17 @@ Widget tierSample(CellTier t, {double size = 32}) => SizedBox.square(
 /// 도감 칸 그림 한 개 (? 도움말 줄)
 Widget tierHelpCell(CellTier t) => tierSample(t);
 
-/// 도감 칸 표시 + 경험치 — 컬렉션 · 작품 도감의 ? 에 같이 넣는다
-List<HelpItem> tierHelpItems() => [
-  HelpItem.widget(tierHelpCell(CellTier.none), tr('그림 그대로 = 아직 (칸은 늘 컬러)')),
-  HelpItem.widget(tierHelpCell(CellTier.liked), tr('♡ = 좋아요 · 0')),
-  HelpItem.widget(tierHelpCell(CellTier.owned), tr('리본 = 구매함 · +10')),
-  HelpItem(Icons.grid_view_rounded, tr('도감 새 칸 · +5'), color: Gp.own),
-  HelpItem.widget(tierHelpCell(CellTier.photo), tr('내 사진 + 도는 고리 = 사진 인증 · +3')),
+/// 도감 칸 표시 + 경험치 — 레벨 ? 안내
+List<CoachStep> tierCoachSteps() => [
+  CoachStep.widget(tierHelpCell(CellTier.none), tr('그림 그대로'), tr('아직 모으지 않은 칸도 그림은 컬러로 보여요.')),
+  CoachStep.widget(tierHelpCell(CellTier.liked), tr('좋아요'), tr('하트는 레벨 점수에 들어가지 않아요.')),
+  CoachStep.widget(tierHelpCell(CellTier.owned), tr('구매함'), tr('리본 하나마다 10점이 올라가요.')),
+  CoachStep(Icons.grid_view_rounded, tr('새 칸'), tr('도감에 새 칸이 켜지면 5점이 올라가요.'), color: Gp.own, card: true),
+  CoachStep.widget(tierHelpCell(CellTier.photo), tr('사진 인증'), tr('내 사진을 넣으면 3점이 더 올라가요.')),
 ];
 
-class _LevelHelp extends StatelessWidget {
-  const _LevelHelp();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget row(Widget cell, String label, String xp) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          SizedBox.square(dimension: 40, child: cell),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(label, style: const TextStyle(fontSize: Gp.t14)),
-          ),
-          Text(
-            xp,
-            style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.accent),
-          ),
-        ],
-      ),
-    );
-    Widget tier(CellTier t) => tierSample(t, size: 40);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            row(tier(CellTier.liked), tr('♡ 좋아요'), '0'),
-            row(tier(CellTier.owned), tr('구매함'), '+10'),
-            row(Icon(Icons.grid_view_rounded, color: Gp.own, size: Gp.iL), tr('도감 새 칸'), '+5'),
-            row(tier(CellTier.photo), tr('사진 인증'), '+3'),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                for (final (i, lv) in const [1, 10, 20, 30, 40, 50].indexed) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: Center(child: LevelChip(level: lv, small: true)),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+/// 레벨 ? — 칸 표시와 점수
+CoachTour get levelTour => CoachTour('level', tr('레벨 · 도감'), [...tierCoachSteps()]);
 
 /// 왼쪽 위 아바타 옆 Lv — 누르면 레벨 시트
 class LevelButton extends StatefulWidget {

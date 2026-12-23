@@ -15,7 +15,7 @@ import 'package:hobby_atlas/models.dart';
 import 'package:hobby_atlas/screens/c_channel_screen.dart' show allChannelId;
 import 'package:hobby_atlas/screens/g_guide_view.dart';
 import 'package:hobby_atlas/screens/guide/guide_parts.dart';
-import 'package:hobby_atlas/screens/guide/work_guide_screen.dart' show workGuideHelp;
+import 'package:hobby_atlas/screens/guide/work_guide_screen.dart' show workGuideTour;
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart';
 import 'package:hobby_atlas/theme.dart';
 import 'package:hobby_atlas/widgets.dart';
@@ -185,13 +185,13 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    test('도움말 글: 흑백 · 불 꺼짐 · 컬러 단계 말이 없다', () {
-      final items = [...tierHelpItems(), ...workGuideHelp(), ...tagHelp()].map((i) => i.text).toList();
+    test('안내 글: 흑백 · 불 꺼짐 · 컬러 단계 말이 없다', () {
+      final items = [...tierCoachSteps(), ...workGuideTour.steps, ...tagTour('').steps].map((s) => s.text).toList();
       final texts = items.join(' ');
       for (final w in ['흑백', '불 꺼', '점등', '컬러 =']) {
         expect(texts, isNot(contains(w)));
       }
-      expect(items, containsAll(['♡ = 좋아요 · 0', '리본 = 구매함 · +10']));
+      expect(items, containsAll(['하트는 레벨 점수에 들어가지 않아요.', '리본 하나마다 10점이 올라가요.']));
     });
   });
 

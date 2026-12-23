@@ -113,13 +113,10 @@ void main() {
     expect(store.unreadCount(mine), 3); // AC 도
   });
 
-  test('? 도움말: 가격 알림은 일본 정가 변경 (앱에서 「시세」는 국내 시세만)', () {
-    // 알림 둘째 줄과 같은 말 (lib/notifications/feed_rules.dart 'price' → "가격 변경 ¥…")
-    final texts = [for (final h in notificationsHelp) h.text];
-    expect(texts, contains('가격 변경 (일본 정가)'));
+  test('? 안내: 알림 화면은 아이콘 · 밀어서 지우기 · 알림 설정 (앱에서 「시세」는 국내 시세만)', () {
+    final texts = [for (final h in notificationsTour.steps) h.text];
+    expect(texts, hasLength(3));
     expect(texts, everyElement(isNot(contains('시세'))));
-    // 🛍 예약 묶음 = PB 예약 기간 · 재판매 · 예약 도착 (lib/data/derive/notifications.dart)
-    expect(texts, contains('PB 예약 · 재판매 · 예약 도착'));
   });
 
   testWidgets('알림 화면: 모두 읽음 → 🔔 0, 되돌리기 → 다시 3', (tester) async {

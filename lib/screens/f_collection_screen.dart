@@ -783,11 +783,11 @@ class _TopRow extends StatelessWidget {
   }
 }
 
-/// F-13 사용법의 "컬렉션" 묶음 (서랍 › 사용법 — s_app_shell.dart). 도감 칸 · 아이콘은 도감 묶음에
-List<HelpItem> collectionHelp() => [
-  HelpItem(Icons.tune, tr('필터')),
-  HelpItem(Icons.swap_vert, tr('정렬 (산 날 · 구매가 · 발매일)')),
-  HelpItem(Icons.checklist, tr('편집 (골라서 지우기)')),
-  HelpItem(Icons.delete_outline, tr('휴지통 (30일 동안 복원)')),
-  ...kitProgressHelp(), // 예약 · 도착
-];
+/// F-13 컬렉션 안내 (처음 컬렉션 탭을 열 때 · 서랍 › 사용법). 도감 칸 · 아이콘은 도감 안내에
+CoachTour get collectionTour => CoachTour('collection', tr('컬렉션'), [
+  CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
+  CoachStep(Icons.swap_vert, tr('정렬'), tr('산 날이나 구매가 또는 발매일로 정렬할 수 있어요.')),
+  CoachStep(Icons.checklist, tr('편집'), tr('여러 개를 골라 한 번에 지울 수 있어요.')),
+  CoachStep(Icons.delete_outline, tr('휴지통'), tr('지운 상품은 30일 동안 되살릴 수 있어요.')),
+  ...kitProgressSteps(),
+]);

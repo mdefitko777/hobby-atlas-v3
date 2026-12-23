@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../api.dart';
 import '../../l10n/l10n.dart';
 import '../../logic/category_browse.dart' show isBeyLineWorld;
-import '../../level.dart' show tierHelpItems;
+import '../../level.dart' show tierHelpCell;
 import '../../marks.dart';
 import '../../models.dart';
 import '../../theme.dart';
@@ -28,6 +28,12 @@ const _allTops = '';
 
 class _BbxGuideState extends State<BbxGuide> {
   late Future<(List<BbxTop>, List<World>)> _future = _load();
+
+  @override
+  void initState() {
+    super.initState();
+    Coach.firstRun(context, bbxGuideTour); // 처음 베이 도감을 열 때
+  }
 
   /// 고른 줄 — '' = 베이 전부, 그 밖 = 블레이더 묶음 id
   String _pick = _allTops;
@@ -168,13 +174,12 @@ class _BbxGuideState extends State<BbxGuide> {
   );
 }
 
-/// G-2 사용법의 베이 도감 묶음 — 칸 표시 + 묶음 목록 · 조합 만들기
-List<HelpItem> bbxGuideHelp() => [
-  ...tierHelpItems(),
-  HelpItem.group(tr('아이콘')),
-  guideDirHelp,
-  HelpItem(Icons.build_outlined, tr('조합 만들기')),
-];
+/// G-2 베이 도감 안내 — 칸 표시 + 묶음 목록 · 조합 만들기
+CoachTour get bbxGuideTour => CoachTour('bbx-guide', tr('베이블레이드 X 도감'), [
+  CoachStep.widget(tierHelpCell(CellTier.owned), tr('칸 표시'), tr('하트는 갖고 싶은 부품이고 리본은 가진 부품이에요.')),
+  CoachStep(Icons.menu_open, tr('묶음'), tr('왼쪽 묶음을 누르면 그 묶음의 칸만 보여요.')),
+  CoachStep(Icons.build_outlined, tr('조합 만들기'), tr('가진 부품으로 나만의 조합을 만들어 보세요.')),
+]);
 
 class _TopSheet extends StatelessWidget {
   const _TopSheet({required this.top});

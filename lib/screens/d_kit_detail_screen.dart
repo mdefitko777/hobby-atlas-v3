@@ -343,7 +343,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                           onPressed: _share,
                           icon: Icon(Icons.share_outlined, size: Gp.iM, color: Gp.ink),
                         ),
-                        HelpButton(title: tr('상품 상세'), items: detailHelp, color: Gp.ink), // D-15
+                        HelpButton(tour: detailTour, color: Gp.ink), // D-15
                       ],
                     ),
                   ),
@@ -1135,19 +1135,19 @@ class _ManualLink extends StatelessWidget {
   );
 }
 
-/// D-15 ? 도움말 — 열 때마다 만든다 (고른 언어를 따라가게)
-List<HelpItem> get detailHelp => [
-  HelpItem(Icons.favorite_border, tr('좋아요 (갖고 싶은 것)')),
-  HelpItem(Icons.bookmark_add_outlined, tr('구매함'), color: Gp.own),
-  HelpItem(Icons.add, tr('길게 누르면 수량 (좋아요 = 갖고 싶은 수 · 구매함 = 보유 수)')),
-  HelpItem(Icons.content_copy_rounded, tr('상품명 복사')),
-  HelpItem(Icons.share_outlined, tr('이 상품 보내기 (받은 사람이 앱에서 바로 열기)')),
-  HelpItem(Icons.north_east, tr('공식 상품 페이지')),
-  HelpItem(marketIcon, tr('국내 시세 찾아보기'), color: Gp.accent),
-  HelpItem(paidIcon, tr('내 기록: 구매가 · 구매일 · 보관 장소 · 메모 (구매함)'), color: Gp.own),
-  HelpItem(Icons.assignment_outlined, tr('공식 정보 전체')),
-  HelpItem(Icons.menu_book_outlined, tr('공식 조립 설명서 (있는 상품만)')),
-  HelpItem(Icons.flag_outlined, tr('정보 오류 제보')),
-  HelpItem(Icons.add_a_photo_outlined, tr('내 사진 넣기 (구매함)')),
-  ...kitProgressHelp(restock: true),
-];
+/// D-15 상품 상세 안내 — 열 때마다 만든다 (고른 언어를 따라가게)
+CoachTour get detailTour => CoachTour('detail', tr('상품 상세'), [
+  CoachStep(Icons.favorite_border, tr('좋아요'), tr('하트를 눌러 갖고 싶은 상품을 모아 보세요.')),
+  CoachStep(Icons.bookmark_add_outlined, tr('구매함'), tr('리본을 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.add, tr('수량'), tr('하트나 리본을 길게 누르면 갖고 싶은 수와 가진 수를 적을 수 있어요.'), card: true),
+  CoachStep(Icons.content_copy_rounded, tr('상품명 복사'), tr('상품명을 눌러 복사할 수 있어요.')),
+  CoachStep(Icons.share_outlined, tr('공유'), tr('상품을 친구에게 보내면 받은 사람이 앱에서 바로 열 수 있어요.')),
+  CoachStep(Icons.north_east, tr('공식 페이지'), tr('공식 상품 페이지를 열 수 있어요.')),
+  CoachStep(marketIcon, tr('시세'), tr('국내 중고 시세를 찾아볼 수 있어요.'), color: Gp.accent),
+  CoachStep(paidIcon, tr('내 기록'), tr('산 상품은 구매가와 구매일 그리고 보관 장소를 적어 둘 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.assignment_outlined, tr('공식 정보'), tr('공식 정보를 모두 펼쳐 볼 수 있어요.')),
+  CoachStep(Icons.menu_book_outlined, tr('조립 설명서'), tr('공식 조립 설명서가 있는 상품은 바로 볼 수 있어요.')),
+  CoachStep(Icons.add_a_photo_outlined, tr('내 사진'), tr('산 상품에 직접 찍은 사진을 넣을 수 있어요.')),
+  ...kitProgressSteps(),
+  CoachStep(Icons.flag_outlined, tr('오류 제보'), tr('정보가 틀렸으면 제보해 주세요.')),
+]);
