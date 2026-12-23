@@ -2,6 +2,7 @@
 // 가짜 서버 + 가짜 로그인만 쓴다 (진짜 Supabase · 진짜 계정 없음).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hobby_atlas/dev_mode.dart';
 import 'package:hobby_atlas/api.dart';
 import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/detail_pane.dart';
@@ -119,6 +120,36 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '로그아웃'));
     await settle(tester);
     expect(auth.signedIn, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('설정 › 개발자: 버전 글자 7번이면 열리고(기말판은 비밀번호 없음) json-server · 상품 데이터 줄이 그 안에', (tester) async {
+    DevMode.debugSet(false);
+    addTearDown(() => DevMode.debugSet(false));
+    await show(tester, const SettingsScreen());
+    expect(find.byKey(const Key('settings-dev')), findsNothing);
+    expect(find.byKey(const Key('settings-json-server')), findsNothing); // 보통은 숨긴다
+    final label = find.byKey(const Key('version-label'));
+    await tester.scrollUntilVisible(label, 200);
+    await tester.ensureVisible(label);
+    await tester.pump();
+    for (var i = 0; i < DevMode.taps; i++) {
+      await tester.tap(label);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await settle(tester);
+    expect(DevMode.on, isTrue);
+    await tester.pump(const Duration(seconds: 4)); // 「열었어요」 토스트가 사라지게
+    await tester.scrollUntilVisible(find.byKey(const Key('settings-json-server')), 200);
+    expect(find.byKey(const Key('settings-dark-pattern')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('settings-dev-close')), 200);
+    expect(find.text('상품 데이터'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('settings-dev-close')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('settings-dev-close')));
+    await settle(tester);
+    expect(DevMode.on, isFalse);
+    expect(find.byKey(const Key('settings-json-server')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

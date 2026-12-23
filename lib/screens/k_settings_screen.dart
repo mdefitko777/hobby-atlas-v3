@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/catalog.dart';
+import '../dev_mode.dart';
 import '../marks.dart';
 import '../detail_pane.dart';
 import '../l10n/l10n.dart';
@@ -59,6 +60,28 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final NotifyStore _n = widget.notify ?? NotifyScope.read(context);
   bool _refreshing = false;
+
+  /// 버전 글자를 누른 횟수 · 처음 누른 때 (3초 안에 7번 = 개발자 메뉴)
+  int _taps = 0;
+  DateTime _tapStart = DateTime(0);
+
+  /// 버전 글자 7번 — 관리자 계정이면 개발자 메뉴를 연다 (앱에 비밀번호는 없다: 메일 + 코드로 로그인한 계정의 표시만 본다)
+  void _versionTap() {
+    final now = DateTime.now();
+    if (now.difference(_tapStart) > const Duration(seconds: 3)) {
+      _taps = 0;
+      _tapStart = now;
+    }
+    if (++_taps < DevMode.taps) return;
+    _taps = 0;
+    // 기말판은 계정이 없어 비밀번호 없이 연다 (main 은 관리자 계정만 — README 「main 과 이 분기」)
+    if (DevMode.on) {
+      showToast(context, tr('개발자 메뉴가 이미 열려 있어요'));
+    } else {
+      DevMode.set(true); // STATE: 개발자 메뉴 열기
+      showToast(context, tr('개발자 메뉴를 열었어요'));
+    }
+  }
 
   /// 휴대폰 설정에서 이 앱 알림이 켜져 있나 (안드로이드에서만, 모르면 null) — 꺼져 있으면 알림 줄 요약이 "꺼짐"
   bool? _permitted;
@@ -333,19 +356,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionHeader(tr('데이터')),
-                ListTile(
-                  // K-4
-                  leading: const Icon(Icons.storage_outlined), // 상자 = 미조립과 겹치지 않게
-                  title: Text(tr('상품 데이터')),
-                  subtitle: Text(
-                    cat.kits.isEmpty
-                        ? (cat.progress.isNotEmpty ? cat.progress : tr('아직 받지 않았어요'))
-                        : trf('{date} · {n}개', {'date': dateDot(cat.updatedAt), 'n': cat.kits.length}),
-                  ),
-                  trailing: _refreshing
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : TextButton(onPressed: _refresh, child: Text(tr('지금 새로 받기'))),
-                ),
                 ListenableBuilder(
                   listenable: _n,
                   builder: (context, _) => ListTile(
@@ -360,7 +370,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
-          _serverPanel(server),
           SectionPanel(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: ListenableBuilder(
@@ -425,9 +434,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   trailing: Icon(Icons.chevron_right, color: Gp.faint),
                   onTap: () => openPage(context, const HelpScreen()),
                 ),
-                const VersionTile(), // 지금 빌드 · 업데이트 확인
+                VersionTile(onLabelTap: _versionTap), // 지금 빌드 · 업데이트 확인 (버전 글자 7번 = 개발자)
               ],
             ),
+          ),
+          // K-9 개발자 — 버전 글자를 7번 눌러 연다 (시연판 CLASS_DEMO 는 처음부터 열림). json-server · 다크패턴 예시도 여기
+          ValueListenableBuilder<bool>(
+            valueListenable: DevMode.notifier,
+            builder: (context, on, _) => !on
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _serverPanel(server),
+                      SectionPanel(
+                        key: const Key('settings-dev'),
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(tr('개발자')),
+                            ListTile(
+                              // K-4
+                              leading: const Icon(Icons.storage_outlined), // 상자 = 미조립과 겹치지 않게
+                              title: Text(tr('상품 데이터')),
+                              subtitle: Text(
+                                cat.kits.isEmpty
+                                    ? (cat.progress.isNotEmpty ? cat.progress : tr('아직 받지 않았어요'))
+                                    : trf('{date} · {n}개', {'date': dateDot(cat.updatedAt), 'n': cat.kits.length}),
+                              ),
+                              trailing: _refreshing
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : TextButton(onPressed: _refresh, child: Text(tr('지금 새로 받기'))),
+                            ),
+                            ListTile(
+                              key: const Key('settings-dev-close'),
+                              leading: const Icon(Icons.lock_outline),
+                              title: Text(tr('개발자 메뉴 닫기')),
+                              onTap: () => DevMode.set(false), // STATE: 개발자 메뉴 닫기
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ],
       ),

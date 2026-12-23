@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hobby_atlas/dev_mode.dart';
 import 'package:hobby_atlas/data/purchase_repository.dart';
 import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/detail_pane.dart';
@@ -188,6 +189,8 @@ void main() {
   });
 
   testWidgets('설정 › json-server: Provider 로 받은 상태를 그리고, 틀린 주소는 Form 이 막는다', (tester) async {
+    DevMode.debugSet(true); // json-server 줄은 설정 › 개발자 안에 (시연판은 처음부터 열림)
+    addTearDown(() => DevMode.debugSet(false));
     tester.view.physicalSize = const Size(390, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
