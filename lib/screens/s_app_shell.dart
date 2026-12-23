@@ -485,6 +485,9 @@ class _AppShellState extends State<AppShell> {
     final wide = shortLandscape;
     // 폴드 펼침 · 태블릿 · 넓은 창 → 반반 화면 (QQ 처럼, S-12)
     final twoPane = !shortLandscape && size.width >= twoPaneBreakpoint;
+    // 넓은 화면 탭 자리 (설정 › 탭 자리): 옆이면 위 줄(아바타 · 검색 · 알림)도 탭 띠로 옮긴다
+    final side = twoPane ? TabPlace.side : TabSide.bottom;
+    final railed = side != TabSide.bottom;
     final account = AccountScope.of(context); // 이름 첫 글자 · 친구 요청 수
     // S-1 P04 아바타 → 서랍(M). 서랍 머리를 한 번 더 누르면 내 정보(I)
     final avatar = ValueListenableBuilder<bool>(
@@ -559,13 +562,15 @@ class _AppShellState extends State<AppShell> {
       ],
     );
     // 아바타 줄 + 그 아래 소식 띠 (친구 요청 · 새 버전) — 없으면 아바타 줄만
-    final header = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        topRow,
-        TopNoticeStrips(state: _top),
-      ],
-    );
+    final header = railed
+        ? TopNoticeStrips(state: _top) // 위 줄은 옆 탭 띠에
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              topRow,
+              TopNoticeStrips(state: _top),
+            ],
+          );
     Widget page(int i) => i == 0
         ? HomeScreen(
             // A
@@ -639,9 +644,23 @@ class _AppShellState extends State<AppShell> {
       _barShown = true;
       _header.show(); // 같은 탭을 다시 눌러도 채널 바부터
     });
-    // 넓은 화면 탭 자리 (설정 › 탭 자리): 옆이면 왼쪽 칸에는 아래 탭 줄 · 카메라 단추를 두지 않는다
-    final side = twoPane ? TabPlace.side : TabSide.bottom;
-    final rail = side == TabSide.bottom ? null : _SideTabs(index: _tab, onSelect: pickTab, onCamera: _openAdd);
+    // 옆 탭 띠: 위에 아바타 · 검색 · 알림, 가운데 카메라 + 탭 4개 — 왼쪽 칸에는 아래 탭 줄 · 카메라 단추가 없다
+    final rail = !railed
+        ? null
+        : _SideTabs(
+            index: _tab,
+            onSelect: pickTab,
+            onCamera: _openAdd,
+            top: [
+              avatar,
+              PendingFriendAvatar(state: _top),
+              const SizedBox(height: 4),
+              updateIcon,
+              const TagEdgeIntroButton(),
+              search,
+              bell,
+            ],
+          );
     final narrow = _NarrowLayout(
       body: body,
       showBar: rail == null,
@@ -793,7 +812,10 @@ const _barHeight = 62.0;
 
 /// 넓은 화면 옆 탭 띠 (설정 › 탭 자리 = 왼쪽 · 오른쪽) — 카메라 단추 + 탭 4개, 엄지가 닿는 가운데 높이에
 class _SideTabs extends StatelessWidget {
-  const _SideTabs({required this.index, required this.onSelect, required this.onCamera});
+  const _SideTabs({required this.index, required this.onSelect, required this.onCamera, this.top = const []});
+
+  /// 맨 위 (아바타 · 검색 · 알림 — 반반 화면에서 위 줄 대신)
+  final List<Widget> top;
   final int index;
   final ValueChanged<int> onSelect;
   final VoidCallback onCamera;
@@ -813,7 +835,13 @@ class _SideTabs extends StatelessWidget {
       labelType: NavigationRailLabelType.all,
       leading: Padding(
         padding: const EdgeInsets.only(top: 12, bottom: 8),
-        child: _CameraButton(onTap: onCamera),
+        child: Column(
+          children: [
+            ...top,
+            if (top.isNotEmpty) const SizedBox(height: 20),
+            _CameraButton(onTap: onCamera),
+          ],
+        ),
       ),
       destinations: [
         for (final t in _tabs)

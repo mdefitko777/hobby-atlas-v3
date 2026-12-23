@@ -17,6 +17,7 @@ import '../detail_pane.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'k_settings_screen.dart' show SettingsScreen;
 import 'y_widget_screen.dart';
 
 /// 이번 새 기능 판 — 바꾸면 모두에게 다시 파란 점이 뜬다
@@ -114,6 +115,16 @@ List<_Feature> _features(BuildContext context) {
         (const Icon(Icons.grid_view), tr('비슷한 블레이드 중에서 맞는 것을 골라요')),
         (const Icon(Icons.arrow_forward), tr('래칫 · 비트 고르는 칸이 차례로 열려요')),
       ],
+    ),
+    _Feature(
+      icon: const Icon(Icons.view_sidebar_outlined),
+      color: Gp.accent,
+      title: tr('펼친 화면에서 탭을 왼쪽 · 오른쪽에'),
+      steps: [
+        (const Icon(Icons.settings_outlined), tr('서랍 › 설정 › 탭 자리')),
+        (const Icon(Icons.pan_tool_outlined), tr('쓰는 손 쪽을 골라요 — 왼쪽 · 아래 · 오른쪽')),
+      ],
+      action: (tr('설정'), () => openPage(context, const SettingsScreen())),
     ),
   ];
 }
