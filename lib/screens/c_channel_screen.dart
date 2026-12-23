@@ -343,7 +343,34 @@ class _Grid extends StatelessWidget {
   }
 }
 
-enum _Badge { add, remove, none }
+/// 처음 열 때 채널 고르기 (W-0, lib/screens/w_first_run_screen.dart) — 채널 관리와 같은 칸.
+/// 고른 칸 = 진한 테두리 + ✓, 안 고른 칸 = 빈 동그라미
+class ChannelPickGrid extends StatelessWidget {
+  const ChannelPickGrid({super.key, required this.picked, required this.onToggle});
+  final Set<String> picked;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => _Grid(
+      cols: (box.maxWidth / 120).floor().clamp(3, 6),
+      children: [
+        for (final c in allChannels)
+          KeyedSubtree(
+            key: ValueKey('pick-channel-${c.id}'),
+            child: _ChannelTile(
+              channel: channelOf(c.id),
+              badge: picked.contains(c.id) ? _Badge.check : _Badge.empty,
+              highlighted: picked.contains(c.id),
+              onTap: () => onToggle(c.id),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+enum _Badge { add, remove, check, empty, none }
 
 class _ChannelTile extends StatelessWidget {
   const _ChannelTile({
@@ -359,6 +386,9 @@ class _ChannelTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool highlighted;
   final bool lifted;
+
+  /// 까만 동그라미 (− · ✓), 아니면 테두리만 (+ · 빈 칸)
+  bool get _filled => badge == _Badge.remove || badge == _Badge.check;
 
   @override
   Widget build(BuildContext context) {
@@ -402,14 +432,20 @@ class _ChannelTile extends StatelessWidget {
                 height: 18,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: badge == _Badge.add ? Colors.transparent : Gp.ink,
-                  border: Border.all(color: badge == _Badge.add ? Gp.faint : Gp.ink),
+                  color: _filled ? Gp.ink : Colors.transparent,
+                  border: Border.all(color: _filled ? Gp.ink : Gp.faint),
                 ),
-                child: Icon(
-                  badge == _Badge.add ? Icons.add : Icons.remove,
-                  size: 12,
-                  color: badge == _Badge.add ? Gp.muted : Colors.white,
-                ),
+                child: badge == _Badge.empty
+                    ? null
+                    : Icon(
+                        switch (badge) {
+                          _Badge.remove => Icons.remove,
+                          _Badge.check => Icons.check,
+                          _ => Icons.add,
+                        },
+                        size: 12,
+                        color: _filled ? Colors.white : Gp.muted,
+                      ),
               ),
             ),
           ),
