@@ -1,0 +1,12 @@
+GET /purchases 200 28.771 ms - 2
+GET /purchases 200 31.250 ms - 2
+POST /purchases 201 58.557 ms - 238
+POST /purchases 201 2.491 ms - 246
+POST /purchases 201 18.170 ms - 260
+POST /purchases 201 24.421 ms - 243
+POST /purchases 201 23.230 ms - 249
+POST /purchases 201 26.327 ms - 258
+GET /purchases 200 15.321 ms - 1640
+GET /purchases 200 20.821 ms - -
+GET /purchases 200 22.686 ms - -
+PATCH /purchases/3 200 25.926 ms - 260

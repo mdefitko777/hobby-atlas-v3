@@ -4,7 +4,7 @@ Zheng Bowen · 개인 과제 · 태그 `v2.0` (2026-12-23)
 
 목차: [1. 앱 소개](#1-앱-소개) · [2. 문제와 목적](#2-문제와-목적) · [3. 사용 기술](#3-사용-기술) · [4. 설계와 구현](#4-설계와-구현) · [5. 검증과 고찰](#5-검증과-고찰) · [6. 실행 방법](#6-실행-방법) · [7. 참고 자료와 AI 사용 기록](#7-참고-자료와-ai-사용-기록)
 
-제출 자료: [docs/goal.md](docs/goal.md) · [docs/menu.md](docs/menu.md) · [docs/progress.md](docs/progress.md) · [docs/final/](docs/final/) (실기기 · 리뷰 · 스토어 페이지 · 발표) · [AGENTS.md](AGENTS.md)
+제출 자료: [docs/goal.md](docs/goal.md) · [docs/menu.md](docs/menu.md) · [docs/progress.md](docs/progress.md) · [AGENTS.md](AGENTS.md) · [실기기](docs/final/실기기.md) · [사용자 리뷰](docs/final/리뷰.md) · [가상 스토어 페이지](docs/final/스토어.md) · [포트폴리오](docs/final/포트폴리오.md) · [발표 자료](docs/final/발표.md)
 
 ---
 
@@ -46,7 +46,7 @@ Zheng Bowen · 개인 과제 · 태그 `v2.0` (2026-12-23)
 | FutureBuilder 4상태 | `lib/screens/k_server_records.dart` (그 밖에 19곳) | 로딩 · 오류 + 다시 시도 · 빈 상태 · 데이터 |
 | **Provider** | `lib/main.dart` · `lib/marks.dart` · `lib/sync/purchase_server_sync.dart` | 내 기록 `UserStore`(ChangeNotifier)와 json-server 상태를 앱 맨 위에서 내려 준다. 상세에서 바꾸면 홈 · 컬렉션 · 월별 지출이 같이 바뀐다 |
 | **json-server** | `server/db.json` · `lib/data/purchase_repository.dart` | `GET · POST · PATCH · DELETE /purchases`. 설정에서 켤 때만 동작 |
-| 애니메이션 + 동작 줄이기 | `lib/widgets/routes.dart`(`GpSlideRoute`) · `lib/theme.dart`(`ReduceMotionTransitions`) | 상세가 오른쪽에서 밀려 들어와 "어디서 왔는지"를 잇는다. 휴대폰의 「애니메이션 제거」가 켜져 있으면 바로 바뀐다 |
+| 애니메이션 + 동작 줄이기 | `lib/widgets/routes.dart`(`GpSlideRoute` · `ReduceMotionTransitions`) · `lib/theme.dart` | 상세가 오른쪽에서 밀려 들어와 "어디서 왔는지"를 잇는다. 휴대폰의 「애니메이션 제거」가 켜져 있으면 바로 바뀐다 |
 | 다크패턴 예시 1개 | `lib/widgets/dark_pattern_demo.dart` | 미리 체크된 선택 — 나쁜 예와 정직한 예를 나란히. 처음에는 꺼짐 |
 | AI | 사진으로 찾기 `lib/ml/visual_search.dart` (휴대폰 안의 이미지 모델) · 개발은 Claude Code | 커밋의 `AI:` 줄 (아래 7장) |
 
@@ -112,8 +112,18 @@ flowchart LR
 
 ## 5. 검증과 고찰
 
-- **자동 테스트:** `flutter test` 전부 통과 (숫자는 [docs/progress.md](docs/progress.md)). 가짜 json-server로 GET · POST · PATCH · DELETE와 맞추기 규칙을 확인한다. 서버 기록 화면 4상태, Form 검사, 다크패턴 예시 기본값도 테스트한다.
-- **실기기:** Samsung Galaxy Z Fold6 (Android 16). 노트북 json-server를 USB(`adb reverse`)로 이었다. 앱에서 저장하면 `server/db.json`이 바뀌는 것을 확인했다. 사진과 순서는 [docs/final/실기기.md](docs/final/실기기.md).
+- **자동 테스트:** `flutter test` 1,225개 통과, `dart analyze` 문제 0. 가짜 json-server로 GET · POST · PATCH · DELETE와 맞추기 규칙을 확인한다. 서버 기록 화면 4상태, Form 검사, 다크패턴 예시 기본값도 테스트한다.
+- **실기기:** Samsung Galaxy Z Fold6 (Android 16). 노트북 json-server를 USB(`adb reverse`)로 이었다. 사진 · 순서 · 30초 영상은 [docs/final/실기기.md](docs/final/실기기.md).
+  - POST: 「구매함을 서버에도 저장」을 켜자 `POST /purchases 201` 여섯 번 ([서버 로그](docs/final/json-server-log.txt)).
+  - PATCH: 구매가 98,000 → 95,000 저장 → `PATCH /purchases/3 200`, `server/db.json` 값이 바뀜 ([저장 후 db.json](docs/final/db_after_patch.json)).
+
+  | 데이터 | 로딩 | 빈 상태 | 오류 + 다시 시도 |
+  |---|---|---|---|
+  | ![데이터](docs/final/screens/06_server_data.png) | ![로딩](docs/final/screens/06c_server_loading.png) | ![빈 상태](docs/final/screens/06d_server_empty.png) | ![오류](docs/final/screens/06b_server_error.png) |
+
+  | Form 검사 (틀린 값) | PATCH 뒤 상세 |
+  |---|---|
+  | ![폼 검사](docs/final/screens/03b_form_error.png) | ![PATCH 뒤](docs/final/screens/08_patch_saved.png) |
 - **사용자 리뷰:** [docs/final/리뷰.md](docs/final/리뷰.md) — 반영 · 보류 · 안 함과 그 까닭.
 - **다크패턴 비교 (미리 체크된 선택):**
   - 나쁜 예: 「친구에게 구매가 · 메모 공개 및 추천에 활용」이 처음부터 체크돼 있다. 글씨가 작고 흐리다.

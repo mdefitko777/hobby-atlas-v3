@@ -1,3 +1,70 @@
 {
-  "purchases": []
+  "purchases": [
+    {
+      "kitId": "rg-rg-1-144-4573102674661000",
+      "status": "owned",
+      "quantity": 1,
+      "purchasePrice": 72000,
+      "storage": "책장 2칸",
+      "note": null,
+      "boughtAt": "2026-09-14",
+      "updatedAt": "2026-12-23T05:01:01.474367Z",
+      "id": 1
+    },
+    {
+      "kitId": "mg-mg-1-100-4573102638205000",
+      "status": "owned",
+      "quantity": 1,
+      "purchasePrice": 65000,
+      "storage": "책장 2칸",
+      "note": "조립 끝",
+      "boughtAt": "2026-10-03",
+      "updatedAt": "2026-12-23T05:01:01.474393Z",
+      "id": 2
+    },
+    {
+      "kitId": "rg-rg-1-144-msn-04ff-4573102653864000",
+      "status": "owned",
+      "quantity": 1,
+      "purchasePrice": 95000,
+      "storage": "진열장",
+      "note": "사이드7 한정",
+      "boughtAt": "2026-10-26",
+      "updatedAt": "2026-12-23T05:03:18.123875Z",
+      "id": 3
+    },
+    {
+      "kitId": "hg-hg-1-144-4573102642387000",
+      "status": "owned",
+      "quantity": 1,
+      "purchasePrice": 24000,
+      "storage": "상자째 보관",
+      "note": null,
+      "boughtAt": "2026-11-15",
+      "updatedAt": "2026-12-23T05:01:01.474435Z",
+      "id": 4
+    },
+    {
+      "kitId": "hg-hg-1-144-4573102653963000",
+      "status": "owned",
+      "quantity": 1,
+      "purchasePrice": 23000,
+      "storage": "책장 1칸",
+      "note": "생일 선물",
+      "boughtAt": "2026-12-05",
+      "updatedAt": "2026-12-23T05:01:01.474454Z",
+      "id": 5
+    },
+    {
+      "kitId": "hg-hg-1-144-gq-4573102691903000",
+      "status": "owned",
+      "quantity": 1,
+      "purchasePrice": 27000,
+      "storage": "책상 위",
+      "note": "이번 주에 조립",
+      "boughtAt": "2026-12-20",
+      "updatedAt": "2026-12-23T05:01:01.474483Z",
+      "id": 6
+    }
+  ]
 }
