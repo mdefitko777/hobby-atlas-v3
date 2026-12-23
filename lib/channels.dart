@@ -34,13 +34,8 @@ const allChannels = <Channel>[
   // 2026-11-15). 한 기체 · 캐릭터 전용 이펙트(光の翼 · ver. A.N.I.M.E. 이펙트 세트 …)는 원래 채널에 남는다.
   // 닌텐도처럼 그림은 atlas-groups `channels.effects.image`, 처음 내 채널에는 없다
   Channel(id: 'effects', label: '이펙트'),
-  Channel(id: 'kamen_rider', label: '가면라이더', hasData: false),
-  Channel(id: 'evangelion', label: '에반게리온', hasData: false),
-  Channel(id: 'ultraman', label: '울트라맨', hasData: false),
-  Channel(id: 'dragon_ball', label: '드래곤볼', hasData: false),
-  Channel(id: 'one_piece', label: '원피스', hasData: false),
-  Channel(id: 'macross', label: '마크로스', hasData: false),
-  Channel(id: 'zoids', label: '조이드', hasData: false),
+  // 상품이 없던 채널(가면라이더 · 에반게리온 · 울트라맨 · 드래곤볼 · 원피스 · 마크로스 · 조이드)은 뺐다 (2026-12-23 주인:
+  // 실제로 없는 것은 지운다). Gunpula 에 상품이 생기면 그때 위에 한 줄 더한다
 ];
 
 /// 채널 대표 그림 — Gunpula atlas-groups.json `channels` 의 공식 그림 (Catalog 가 채운다). 없으면 위 기본 그림
