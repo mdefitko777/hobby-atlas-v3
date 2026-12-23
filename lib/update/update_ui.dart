@@ -248,9 +248,12 @@ Future<void> showPatchSheet(BuildContext context, {required String versionLabel,
 
 /// 설정 › 앱 › 버전 — 지금 빌드(· 패치 번호) + 누르면 업데이트 확인
 class VersionTile extends StatefulWidget {
-  const VersionTile({super.key, this.update, this.patch});
+  const VersionTile({super.key, this.update, this.patch, this.onLabelTap});
   final AppUpdate? update;
   final AppPatch? patch;
+
+  /// 버전 글자(작은 줄)를 누를 때 — 설정 › 개발자 메뉴 열기 (7번). 줄의 나머지는 업데이트 확인 그대로
+  final VoidCallback? onLabelTap;
 
   @override
   State<VersionTile> createState() => _VersionTileState();
@@ -305,7 +308,12 @@ class _VersionTileState extends State<VersionTile> {
         title: Text(tr('버전')),
         // 작은 글씨는 이름과 번호만 (2026-11-22 주인). 새 버전이 있다 · 받아 뒀다는 소식은
         // 설명 줄이 아니라 오른쪽 끝 글자로 옮겼다 — 지워 버리면 앱을 다시 열어야 하는 걸 모른다
-        subtitle: Text('Hobby Atlas · ${p.versionLabel}'),
+        subtitle: GestureDetector(
+          key: const Key('version-label'),
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onLabelTap,
+          child: Text('Hobby Atlas · ${p.versionLabel}'),
+        ),
         trailing: _checking
             ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
             // STATE: 새 APK 있음 → 그 번호 / 패치를 받아 둠 → 다시 열면 적용 / 그 밖엔 확인하기

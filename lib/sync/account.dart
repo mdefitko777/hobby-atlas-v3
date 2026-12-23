@@ -176,6 +176,9 @@ class Account extends ChangeNotifier {
   bool get signedIn => auth.signedIn;
   String get email => auth.email;
 
+  /// 관리자 계정 (설정 › 개발자 메뉴를 열 수 있다)
+  bool get isAdmin => auth.isAdmin;
+
   /// 친구가 찾는 아이디 (아직 없으면 '')
   String get handle => friends.me?.handle ?? '';
 

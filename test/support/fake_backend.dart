@@ -32,6 +32,11 @@ class FakeAuth extends ChangeNotifier implements AuthService {
   @override
   String get userId => _signedIn && email.isNotEmpty ? 'uid:$email' : '';
 
+  /// 관리자 표시 (서버의 app_metadata.role 대신)
+  bool admin = false;
+  @override
+  bool get isAdmin => _signedIn && admin;
+
   set signedIn(bool v) {
     _signedIn = v;
     notifyListeners();

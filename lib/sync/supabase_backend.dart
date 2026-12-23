@@ -135,6 +135,9 @@ class SupabaseAuthService extends ChangeNotifier implements AuthService {
   @override
   String get userId => _client?.auth.currentSession?.user.id ?? '';
 
+  @override
+  bool get isAdmin => _client?.auth.currentSession?.user.appMetadata['role'] == 'admin';
+
   GoTrueClient get _auth {
     final c = _client;
     if (c == null) throw AuthFailure(tr('계정 연결 설정이 없어요 (config/supabase.json)'));

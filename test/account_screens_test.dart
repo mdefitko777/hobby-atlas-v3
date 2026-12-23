@@ -2,6 +2,7 @@
 // 가짜 서버 + 가짜 로그인만 쓴다 (진짜 Supabase · 진짜 계정 없음).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hobby_atlas/dev_mode.dart';
 import 'package:hobby_atlas/api.dart';
 import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/detail_pane.dart';
@@ -119,6 +120,44 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '로그아웃'));
     await settle(tester);
     expect(auth.signedIn, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('설정 › 개발자: 버전 글자 7번 — 보통 계정은 못 열고, 관리자 계정만 연다', (tester) async {
+    DevMode.debugSet(false);
+    addTearDown(() => DevMode.debugSet(false));
+    await show(tester, const SettingsScreen());
+    final label = find.byKey(const Key('version-label'));
+    Future<void> tapSeven() async {
+      await tester.scrollUntilVisible(label, 200);
+      await tester.ensureVisible(label);
+      await tester.pump();
+      for (var i = 0; i < DevMode.taps; i++) {
+        await tester.tap(label);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await settle(tester);
+    }
+
+    await tapSeven();
+    expect(DevMode.on, isFalse);
+    expect(find.byKey(const Key('settings-dev')), findsNothing);
+    expect(find.text('상품 데이터'), findsNothing); // 보통 사용자에게는 숨긴다
+
+    auth.admin = true;
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 4)); // 토스트 · 누른 횟수 초기화
+    await tapSeven();
+    expect(DevMode.on, isTrue);
+    await tester.scrollUntilVisible(find.byKey(const Key('settings-dev')), 200);
+    expect(find.text('상품 데이터'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4)); // 「열었어요」 토스트가 사라지게
+    await tester.scrollUntilVisible(find.byKey(const Key('settings-dev-close')), 200);
+    await tester.tap(find.byKey(const Key('settings-dev-close')));
+    await settle(tester);
+    expect(DevMode.on, isFalse);
+    expect(find.byKey(const Key('settings-dev')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

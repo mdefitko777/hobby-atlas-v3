@@ -28,6 +28,7 @@ import 'screens/w_first_run_screen.dart';
 import 'share/share_intake.dart';
 import 'sync/account.dart';
 import 'sync/supabase_backend.dart';
+import 'dev_mode.dart';
 import 'tab_side.dart';
 import 'theme.dart';
 
@@ -36,6 +37,7 @@ Future<void> main() async {
   await L10n.load(); // 화면 언어 (기기 파일 하나 — 첫 화면부터 그 언어로)
   await GpMode.load(); // 밤 모드 (기기 파일 하나 — 첫 화면부터 그 색으로, 흰 번쩍임 없이)
   await TabPlace.load(); // 넓은 화면 탭 자리 (설정 › 탭 자리)
+  await DevMode.load(); // 설정 › 개발자 (관리자 계정 · 버전 글자 7번)
   WhatsNew.load().ignore(); // 새 기능을 읽었는지 (아바타 · 서랍 파란 점)
   // 홈 화면 위젯 선택 창 이름을 앱 언어로 (언어를 바꾸면 다시)
   HomeWidgets.pushLabels().ignore();

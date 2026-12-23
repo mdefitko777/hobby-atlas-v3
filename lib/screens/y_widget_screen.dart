@@ -367,7 +367,18 @@ class _WidgetsPageState extends State<WidgetsPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final placed = _placed;
     return Scaffold(
-      appBar: AppBar(title: BarTitle(tr('위젯'))),
+      appBar: AppBar(
+        title: BarTitle(tr('위젯')),
+        // 놓는 법은 ? 안에 (화면에는 위젯 그림만 — 2026-12-23 주인: 글자가 너무 많다)
+        actions: [
+          HelpButton.sheet(
+            title: tr('위젯'),
+            builder: (_) => const SafeArea(
+              child: Padding(padding: EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 16), child: WidgetHowTo()),
+            ),
+          ),
+        ],
+      ),
       body: placed == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -423,7 +434,6 @@ class _WidgetsPageState extends State<WidgetsPage> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                const Padding(padding: EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 0), child: WidgetHowTo()),
               ],
             ),
     );
@@ -469,12 +479,12 @@ class WidgetHowTo extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      HowToStep(const Icon(Icons.touch_app_outlined), tr('홈 화면 빈 곳을 길게 눌러요')),
-      HowToStep(const Icon(Icons.widgets_outlined), tr('「위젯」 › Hobby Atlas 에서 메자스타 · 베이블레이드 X · 카메라 중 하나를 골라요')),
-      HowToStep(const Icon(Icons.checklist), tr('보일 기능을 골라요 — 다른 묶음 기능도 같이 넣을 수 있어요')),
-      HowToStep(const Icon(Icons.open_in_full), tr('모서리를 끌면 크기가 바뀌어요 (1×1 · 2×1 · 4×1 · 2×2)')),
-      HowToStep(const Icon(Icons.ads_click), tr('1×1 은 누르면 고른 기능들이 바로 떠요')),
-      HowToStep(const Icon(Icons.edit_outlined), tr('바꾸려면 위젯을 길게 눌러 「설정」, 또는 서랍 › 위젯')),
+      HowToStep(const Icon(Icons.touch_app_outlined), tr('홈 화면 빈 곳 길게 누르기')),
+      HowToStep(const Icon(Icons.widgets_outlined), tr('위젯 › Hobby Atlas')),
+      HowToStep(const Icon(Icons.checklist), tr('보일 기능 고르기')),
+      HowToStep(const Icon(Icons.open_in_full), tr('모서리를 끌어 크기 바꾸기')),
+      HowToStep(const Icon(Icons.ads_click), tr('1×1 은 누르면 고르는 창')),
+      HowToStep(const Icon(Icons.edit_outlined), tr('바꾸기: 위젯 길게 누르기 › 설정')),
     ],
   );
 }
