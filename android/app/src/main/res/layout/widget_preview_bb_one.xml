@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 고르는 화면의 미리 보기 (widget_one 과 같은 모양) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:padding="14dp" android:scaleType="fitCenter" android:src="@drawable/wg_bb_combo"/>
+</FrameLayout>

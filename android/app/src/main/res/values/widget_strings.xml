@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 홈 화면 위젯 이름 (위젯 고르는 화면에 보인다) — 중국어는 values-zh -->
+<resources>
+    <string name="widget_mz">메자스타</string>
+    <string name="widget_bb">베이블레이드 X</string>
+    <string name="widget_cam">카메라</string>
+</resources>

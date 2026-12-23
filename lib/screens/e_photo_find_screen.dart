@@ -77,6 +77,8 @@ Future<void> openShared(
           builder: (_) => PhotoFindScreen(sharedText: text, loaders: loaders, onGoSearch: onGoSearch),
         ),
       );
+    case SharedOpen():
+      return; // 홈 화면 위젯 — 앱 셸이 연다 (s_app_shell.dart _openTarget)
     case SharedKitLink(:final kitId):
       // D-18 로 받은 링크 — 그 상품 상세 (카탈로그에 없으면 알림)
       final List<Kit> kits;
@@ -308,10 +310,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
       padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 8),
       child: Row(
         children: [
-          if (icon == null)
-            MiniSpinner(size: Gp.iS, color: Gp.accent)
-          else
-            Icon(icon, size: Gp.iS, color: Gp.faint),
+          if (icon == null) MiniSpinner(size: Gp.iS, color: Gp.accent) else Icon(icon, size: Gp.iS, color: Gp.faint),
           const SizedBox(width: 6),
           Expanded(
             child: Text(

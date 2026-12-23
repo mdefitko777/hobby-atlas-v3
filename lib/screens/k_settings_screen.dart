@@ -292,7 +292,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: Marks.of(context).store.channelSync,
                   onChanged: Marks.read(context).store.setChannelSync, // STATE: 채널 맞춰 보기 → 앱 셸
                 ),
-                if (Marks.of(context).store.myChannels.contains('pokemon'))
+                if (Marks.of(context).store.myChannels.contains('pokemon') ||
+                    Marks.of(context).store.myChannels.contains('beyblade'))
                   SwitchListTile(
                     // K-2c 화면 오른쪽 끝 태그 도감 손잡이 (r_tag_edge.dart) — 포켓몬 채널일 때만, 기기에만
                     key: const Key('settings-tag-edge'),

@@ -9,7 +9,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-// 공유로 받기 (lib/share/share_intake.dart): 다른 앱의 "공유 → Hobby Atlas" 로 온 사진 · 글, 상품 링크(VIEW)를 Flutter 로 넘긴다.
+// 공유로 받기 (lib/share/share_intake.dart): 다른 앱의 "공유 → Hobby Atlas" 로 온 사진 · 글, 상품 링크(VIEW),
+// 홈 화면 위젯을 누른 것(hobbyatlas://open/<곳>, HomeWidgets.kt)을 Flutter 로 넘긴다.
 // 사진은 앱 캐시(shared/)에 복사해 경로로, 글은 제목 + 본문 그대로.
 // 공유로 켜졌으면 Flutter 가 "initial" 로 꺼내 가고, 켜져 있을 때 온 공유는 "shared" 로 보낸다 (launchMode singleTask).
 class MainActivity : FlutterActivity() {
@@ -55,8 +56,10 @@ class MainActivity : FlutterActivity() {
         if (intent == null) return null
         val action = intent.action ?: return null
         if (action == Intent.ACTION_VIEW) {
-            val id = kitIdOf(intent.data)
+            val target = openTargetOf(intent.data)
+            val id = if (target == null) kitIdOf(intent.data) else null
             setIntent(Intent(Intent.ACTION_MAIN))
+            if (target != null) return mapOf("type" to "open", "target" to target)
             return id?.let { mapOf("type" to "kit", "id" to it) }
         }
         if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return null
@@ -73,6 +76,12 @@ class MainActivity : FlutterActivity() {
         // 같은 공유를 다시 열지 않게 (화면 회전 · 다시 그리기)
         setIntent(Intent(Intent.ACTION_MAIN))
         return item
+    }
+
+    /** 홈 화면 위젯 (HomeWidgets.kt): hobbyatlas://open/<곳> → 곳 (mz-battle · bb · cam-album …) */
+    private fun openTargetOf(uri: Uri?): String? {
+        if (uri == null || uri.scheme != "hobbyatlas" || uri.host != "open") return null
+        return uri.pathSegments.firstOrNull()?.takeIf { Regex("^[a-z][a-z-]{0,30}$").matches(it) }
     }
 
     /** hobbyatlas://kit/<id> · https://mdefitko777.github.io/Gunpula/app/open.html?kit=<id> → id */

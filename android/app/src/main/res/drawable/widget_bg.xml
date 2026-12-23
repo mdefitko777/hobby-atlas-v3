@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 홈 화면 위젯 바탕 (HomeWidgets.kt) — 둥근 흰 판, 밤 모드는 values-night 의 색 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_bg"/>
+    <corners android:radius="22dp"/>
+</shape>

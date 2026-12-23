@@ -49,7 +49,7 @@ final _hangul = RegExp(r'[가-힣]');
 const _noHit = '없는검색어';
 
 /// 눌러 보지 않는 툴팁 — 카메라 · 밖으로 나가는 링크 · 공유 (플러그인이 없는 테스트에서 멈춘다)
-final _skipTips = {'찍어서 찾기', '공식 상품 페이지', '공유', '공유 카드', '사진 추가'}.map(tr).toSet();
+final _skipTips = {'카메라', '공식 상품 페이지', '공유', '공유 카드', '사진 추가'}.map(tr).toSet();
 
 /// 한글이 남아도 되는 화면 글
 const _allowed = {

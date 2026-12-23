@@ -722,7 +722,7 @@ class SentenceCandidates extends StatelessWidget {
 /// B-11 사용법의 "검색" 묶음 (서랍 › 사용법 — s_app_shell.dart)
 List<HelpItem> searchHelp() => [
   HelpItem(Icons.search, tr('검색 (위 줄 · 어느 탭에서나)')),
-  HelpItem(Icons.photo_camera_outlined, tr('찍어서 찾기 (사진 · 바코드)')),
+  HelpItem(Icons.photo_camera_outlined, tr('카메라 · 바코드 · 앨범')),
   HelpItem(Icons.tune, tr('필터 (좋아요 · 구매함 · 발매 예정 · 나라 · 종류 · 작품 · 라인 · 기간 · 가격) — 전체 · 종류 · 세대 · 검색 결과 공통')),
   HelpItem(Icons.grid_view_outlined, tr('격자로 보기')),
   HelpItem(Icons.bookmark_border, tr('구매함 (사진 왼쪽 위 리본 +)'), color: Gp.own),

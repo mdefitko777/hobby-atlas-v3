@@ -369,23 +369,26 @@ class TagGameCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CategoryGrid(
     padding: padding,
-    children: [
-      for (final g in only == null ? TagGame.values : [only!])
-        CategoryTile(
-          image: tagGameCover(g),
-          // 다른 분류 칸과 같이: 로고는 그 브랜드 바탕색 위, 그림이 없으면 포켓몬 채널 색 위 아이콘
-          style: lineCoverStyles['pokemon']?[g.label],
-          color: Gp.channelColor('pokemon'),
-          icon: g == TagGame.mezastar ? Icons.style_outlined : Icons.catching_pokemon,
-          name: g.label,
-          onTap: () {
-            onPicked?.call();
-            openTagAtlas(context, g); // STATE: 입구 → R 태그 도감
-          },
-        ),
-    ],
+    children: tagGameTiles(context, only: only, onPicked: onPicked),
   );
 }
+
+/// 태그 게임 입구 칸들 — [TagGameCards] 와 손잡이 판(베이블레이드 X 칸과 한 격자)이 쓴다
+List<Widget> tagGameTiles(BuildContext context, {TagGame? only, VoidCallback? onPicked}) => [
+  for (final g in only == null ? TagGame.values : [only])
+    CategoryTile(
+      image: tagGameCover(g),
+      // 다른 분류 칸과 같이: 로고는 그 브랜드 바탕색 위, 그림이 없으면 포켓몬 채널 색 위 아이콘
+      style: lineCoverStyles['pokemon']?[g.label],
+      color: Gp.channelColor('pokemon'),
+      icon: g == TagGame.mezastar ? Icons.style_outlined : Icons.catching_pokemon,
+      name: g.label,
+      onTap: () {
+        onPicked?.call();
+        openTagAtlas(context, g); // STATE: 입구 → R 태그 도감
+      },
+    ),
+];
 
 /// 태그 게임 공식 그림 — atlas-groups.json line_covers.pokemon 에 게임 이름(MEZASTAR · Frienda)이 있으면, 없으면 빈 값(아이콘)
 String tagGameCover(TagGame g) => lineCovers['pokemon']?[g.label] ?? '';

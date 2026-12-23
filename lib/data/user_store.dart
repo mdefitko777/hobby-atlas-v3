@@ -19,6 +19,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../bbx/battle.dart' show BbxBattle;
 import '../bbx/combo.dart' show Combo, Deck;
 import '../channels.dart' show defaultMyChannels;
 import '../clock.dart';
@@ -184,6 +185,10 @@ class UserStore extends ChangeNotifier
     bbxDecks
       ..clear()
       ..addAll(jList(local['bbx_decks']).map(Deck.fromJson).nonNulls.map(_deck3));
+    bbxBattles
+      ..clear()
+      ..addAll(jList(local['bbx_battles']).map(BbxBattle.fromJson).nonNulls)
+      ..sort((a, b) => b.at.compareTo(a.at));
     tagOwned
       ..clear()
       ..addAll(jList(local['tag_owned']).whereType<String>());
@@ -257,6 +262,7 @@ class UserStore extends ChangeNotifier
       'recent_viewed': recentViewed,
       'bbx_combos': [for (final c in bbxCombos) c.toJson()],
       'bbx_decks': [for (final d in bbxDecks) d.toJson()],
+      if (bbxBattles.isNotEmpty) 'bbx_battles': [for (final b in bbxBattles) b.toJson()],
       'tag_owned': tagOwned.toList(),
       'tag_liked': tagLiked.toList(),
       if (tagCounts.isNotEmpty) 'tag_counts': {...tagCounts},

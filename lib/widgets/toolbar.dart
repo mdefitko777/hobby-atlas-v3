@@ -102,7 +102,7 @@ class GpSearchBar extends StatelessWidget {
               if (onCamera != null)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  tooltip: tr('찍어서 찾기'),
+                  tooltip: tr('카메라'),
                   icon: Icon(Icons.photo_camera_outlined, size: Gp.iM, color: Gp.ink),
                   onPressed: onCamera,
                 )
