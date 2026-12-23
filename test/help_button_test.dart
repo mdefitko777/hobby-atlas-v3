@@ -223,4 +223,26 @@ void main() {
     expect(find.text('1 / 13'), findsOneWidget);
     expect(find.text('좋아요'), findsWidgets);
   });
+
+  testWidgets('나란히 보기 — 상세의 ? 는 왼쪽 목록이 아니라 상세 안의 ♡ 에 동그라미', (tester) async {
+    tester.view.physicalSize = const Size(1080, 928);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildGpTheme(),
+        builder: (c, child) => MarksHost(
+          store: UserStore.memory(),
+          child: PaneHost(child: child!),
+        ),
+        home: AppShell(loaders: fakeLoaders),
+      ),
+    );
+    await _frames(tester);
+    await tester.tap(find.byType(ProductTile).first);
+    await _frames(tester);
+    final help = tester.element(find.byType(HelpButton));
+    final r = Coach.debugFind(help, detailTour.steps.first)!;
+    expect(r.center.dx, greaterThan(540)); // 오른쪽 칸 (상세)
+  });
 }
