@@ -21,7 +21,7 @@ import 'package:flutter/foundation.dart';
 
 import '../bbx/battle.dart' show BbxBattle;
 import '../bbx/combo.dart' show Combo, Deck;
-import '../channels.dart' show defaultMyChannels;
+import '../channels.dart' show allChannels, defaultMyChannels;
 import '../clock.dart';
 import '../format.dart' show dayKey, monthKey;
 import '../json_util.dart';
@@ -208,7 +208,12 @@ class UserStore extends ChangeNotifier
     // 키가 없으면(옛 파일) 처음 값. 빈 목록은 "채널 없음"으로 그대로 둔다.
     myChannels
       ..clear()
-      ..addAll(local['my_channels'] is List ? jList(local['my_channels']).whereType<String>() : defaultMyChannels);
+      ..addAll(
+        local['my_channels'] is List
+            // 앱에서 뺀 채널(상품이 없던 것)은 버린다 — 빈 채널 탭이 남지 않게
+            ? jList(local['my_channels']).whereType<String>().where((id) => allChannels.any((c) => c.id == id))
+            : defaultMyChannels,
+      );
     specialFriends
       ..clear()
       ..addAll(jList(local['special_friends']).whereType<String>());
