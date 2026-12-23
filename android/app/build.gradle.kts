@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -34,6 +35,15 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // 기말 시연판: flutter build apk --dart-define=CLASS_DEMO=true 로 묶으면 다른 앱(.final · 「HA 기말」)으로 깔린다 —
+        // 폰의 진짜 Hobby Atlas 를 덮거나 기록을 지우지 않고 나란히 둔다 (docs/final/실기기.md).
+        // Flutter 는 dart-define 을 base64 로 묶어 gradle 속성 dart-defines 로 넘긴다
+        val classDemo = ((project.findProperty("dart-defines") as String?) ?: "")
+            .split(",")
+            .filter { it.isNotEmpty() }
+            .any { String(Base64.getDecoder().decode(it)) == "CLASS_DEMO=true" }
+        if (classDemo) applicationIdSuffix = ".final"
+        manifestPlaceholders["appLabel"] = if (classDemo) "HA 기말" else "Hobby Atlas"
     }
 
     // 폰은 전부 arm64 — 플러그인(ML Kit · LiteRT)이 가져오는 x86_64 · armeabi-v7a 네이티브 라이브러리(약 40 MB)를 넣지 않는다

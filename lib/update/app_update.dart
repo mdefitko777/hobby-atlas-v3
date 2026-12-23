@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:ota_update/ota_update.dart';
 
+import '../data/class_demo_seed.dart' show classDemo;
 import '../data/blob_store.dart';
 import '../json_util.dart';
 import '../l10n/l10n.dart';
@@ -118,7 +119,8 @@ class AppUpdate extends ChangeNotifier {
   static final instance = AppUpdate._();
 
   /// 이 기기에서 업데이트를 할 수 있나 (안드로이드 + CI 가 만든 APK)
-  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android && appBuild > 0;
+  /// 기말 시연판(CLASS_DEMO)은 다른 앱이라 진짜 앱의 새 판을 받지 않는다
+  static bool get supported => !classDemo && !kIsWeb && defaultTargetPlatform == TargetPlatform.android && appBuild > 0;
 
   /// 받을 수 있는 새 빌드 (없으면 null)
   UpdateInfo? available;

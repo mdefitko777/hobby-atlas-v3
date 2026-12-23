@@ -16,6 +16,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'data/catalog.dart';
+import 'data/class_demo_seed.dart';
 import 'data/user_store.dart';
 import 'detail_pane.dart';
 import 'l10n/l10n.dart';
@@ -49,6 +50,8 @@ Future<void> main() async {
   ShareIntake.instance.start().ignore();
   // 구매함을 json-server 에도 (설정에서 켰을 때만 — 처음에는 꺼짐)
   PurchaseServerSync.instance.start(storeLoaded: meLoaded).ignore();
+  // 기말 시연판만 (CLASS_DEMO): 메자스타 기록이 비어 있으면 예시를 넣는다 — lib/data/class_demo_seed.dart
+  meLoaded.then((_) => seedClassDemo(UserStore.instance)).ignore();
   runApp(const HobbyAtlasApp());
 }
 
