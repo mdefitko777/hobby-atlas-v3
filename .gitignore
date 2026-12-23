@@ -46,3 +46,4 @@ app.*.map.json
 
 # Node 도구(tool/*.mjs) 의존성
 node_modules/
+config/supabase.json

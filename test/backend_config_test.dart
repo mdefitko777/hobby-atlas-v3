@@ -7,15 +7,10 @@ import 'package:hobby_atlas/sync/supabase_backend.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('config/supabase.json: Gunpula 프로젝트 주소 + anon key (공개용 값)', () async {
+  // 기말 제출 분기에는 config/supabase.json 이 없다 (README 「키에 대해」) — 없으면 계정 없이 돈다
+  test('config/supabase.json 이 없으면 빈 설정 → 계정 없이 쓴다', () async {
     final c = await BackendConfig.load();
-    expect(c.valid, isTrue);
-    expect(c.url, startsWith('https://'));
-    expect(c.url, endsWith('.supabase.co'));
-    // anon 역할의 JWT 여야 한다 (service_role 같은 비밀 key 가 들어가면 안 됨)
-    final payload = c.anonKey.split('.');
-    expect(payload.length, 3);
-    expect(String.fromCharCodes(_b64(payload[1])), contains('"role":"anon"'));
+    expect(c.valid, isFalse);
   });
 
   test('로그인 오류 → 한국어', () {
@@ -35,12 +30,4 @@ void main() {
   });
 
   test('앱이 컴파일된다', () => expect(const HobbyAtlasApp(), isNotNull));
-}
-
-List<int> _b64(String s) {
-  var t = s.replaceAll('-', '+').replaceAll('_', '/');
-  while (t.length % 4 != 0) {
-    t += '=';
-  }
-  return Uri.parse('data:application/octet-stream;base64,$t').data!.contentAsBytes();
 }

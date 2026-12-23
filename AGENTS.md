@@ -36,7 +36,7 @@
 ## 비밀
 - 옛 백업 JSON 의 `github_token` 은 읽자마자 버린다. 저장 · 로그 · 커밋 금지. 백업 파일은 저장소에 넣지 않는다.
 - `data/market_secrets.local.json` (Gunpula) 값은 출력하지 않는다.
-- Supabase 주소 · anon key 는 `config/supabase.json` 에 커밋한다 — 옛 앱 `app/sync-config.js` 와 같은 **공개용** 값이다 (데이터는 RLS + authenticated 전용 RPC 가 지킨다). `--dart-define=SUPABASE_URL=… --dart-define=SUPABASE_ANON_KEY=…` 를 주면 그 값이 먼저. service_role key 는 절대 넣지 않는다 (`test/backend_config_test.dart` 가 role=anon 인지 본다).
+- (기말 제출 분기 v3/final: `config/supabase.json` 은 빼 두었다 — README 「키에 대해」) Supabase 주소 · anon key 는 `config/supabase.json` 에 커밋한다 — 옛 앱 `app/sync-config.js` 와 같은 **공개용** 값이다 (데이터는 RLS + authenticated 전용 RPC 가 지킨다). `--dart-define=SUPABASE_URL=… --dart-define=SUPABASE_ANON_KEY=…` 를 주면 그 값이 먼저. service_role key 는 절대 넣지 않는다 (`test/backend_config_test.dart` 가 role=anon 인지 본다).
 - 로그인 세션(refresh token)은 `flutter_secure_storage` 에만. 로그 · `user.json` · 백업 파일 · 커밋에 남기지 않는다 (supabase `debug: false`).
 - 서명 키(keystore)와 비밀번호는 저장소 밖, GitHub Actions secrets 에만 둔다.
 

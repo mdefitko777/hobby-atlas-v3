@@ -7,6 +7,9 @@ Zheng Bowen · 개인 과제 · 태그 `v2.0` (2026-12-23)
 > **제출 방식에 대해:** 이 앱은 지금 실제로 매일 쓰는 사용자가 있다 (폰 2대). `main` 에 올리면 자동으로 새 버전이 만들어져 그 폰들로 바로 배포된다.
 > 그래서 기말 작업은 `main` 을 덮지 않고 `v3/final` 분기에 하고, 태그 `v2.0` 으로 제출한다.
 > 기말 시연판도 다른 앱 id(`com.mdefitko.hobbyatlas.final`, 이름 「HA 기말」)로 따로 깔려서, 실제 사용자의 앱과 기록을 건드리지 않는다.
+>
+> **키에 대해:** 계정 동기화(Supabase) 설정 `config/supabase.json` 은 `v2.0` 에서 뺐다. 기말 기능(json-server)과 시연판은 이 파일 없이 돈다 (로그인만 꺼진다).
+> 이 분기의 옛 커밋에는 이 파일이 남아 있다. 들어 있는 값은 앱 안에 넣도록 만든 공개용 anon key 이고, 비밀번호나 관리자 키가 아니다. 데이터는 서버의 권한 규칙(RLS)이 지킨다.
 
 제출 자료: [docs/goal.md](docs/goal.md) · [docs/menu.md](docs/menu.md) · [docs/progress.md](docs/progress.md) · [AGENTS.md](AGENTS.md) · [실기기](docs/final/실기기.md) · [사용자 리뷰](docs/final/리뷰.md) · [가상 스토어 페이지](docs/final/스토어.md) · [포트폴리오](docs/final/포트폴리오.md) · [발표 자료](docs/final/발표.md)
 
