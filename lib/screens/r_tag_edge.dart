@@ -28,7 +28,12 @@ class TagEdge extends StatefulWidget {
     this.tags = true,
     this.bey = false,
     this.loaders = const Loaders(),
+    this.insetLeft = 0,
+    this.insetRight = 0,
   });
+
+  /// 넓은 화면 옆 탭 띠 너비 (설정 › 탭 자리) — 손잡이는 그 띠 안쪽 끝에 붙는다 (띠 위를 가리지 않게)
+  final double insetLeft, insetRight;
   final bool enabled;
   final Widget child;
   final bool tags;
@@ -74,7 +79,7 @@ class _TagEdgeState extends State<TagEdge> {
           final panelW = math.min(320.0, box.maxWidth * 0.82);
           const hw = _TagEdgeHandle.width, hh = _TagEdgeHandle.height;
           double topOf(double ratio) => (ratio * box.maxHeight - hh / 2).clamp(0, box.maxHeight - hh);
-          final restX = left ? 0.0 : box.maxWidth - hw;
+          final restX = left ? widget.insetLeft : box.maxWidth - hw - widget.insetRight;
           final pos = _drag ?? Offset(restX, topOf(store.tagEdgeY));
           // 끄는 동안은 바로 따라가고, 놓으면 끝으로 미끄러진다
           final handleDur = _drag != null ? Duration.zero : dur;

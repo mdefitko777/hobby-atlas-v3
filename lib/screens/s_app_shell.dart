@@ -80,6 +80,7 @@ import 't_bbx_camera.dart' show openBbxCamera;
 import 't_bbx_tools.dart' show BbxToolRow;
 import 'u_social.dart' show MyAvatar;
 import 'y_whats_new.dart' show WhatsNew;
+import '../tab_side.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.loaders = const Loaders(), this.notify});
@@ -175,9 +176,12 @@ class _AppShellState extends State<AppShell> {
     _me?.setMyChannels(ids); // 기기에 저장 (다음 실행 · 새 데이터를 받아 셸을 다시 만들 때도 그대로)
   }
 
+  void _onTabSide() => setState(() {});
+
   @override
   void initState() {
     super.initState();
+    TabPlace.notifier.addListener(_onTabSide); // 설정 › 탭 자리
     Catalog.instance.addListener(_onCatalog);
     LocalNotifier.taps.addListener(_onNotificationTap);
     _top.load().ignore();
@@ -224,6 +228,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    TabPlace.notifier.removeListener(_onTabSide);
     Catalog.instance.removeListener(_onCatalog);
     LocalNotifier.taps.removeListener(_onNotificationTap);
     ShareIntake.instance.incoming.removeListener(_onShared);
@@ -629,17 +634,19 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
     );
+    void pickTab(int i) => setState(() {
+      _setTab(i); // STATE: 탭 번호 → IndexedStack
+      _barShown = true;
+      _header.show(); // 같은 탭을 다시 눌러도 채널 바부터
+    });
+    // 넓은 화면 탭 자리 (설정 › 탭 자리): 옆이면 왼쪽 칸에는 아래 탭 줄 · 카메라 단추를 두지 않는다
+    final side = twoPane ? TabPlace.side : TabSide.bottom;
+    final rail = side == TabSide.bottom ? null : _SideTabs(index: _tab, onSelect: pickTab, onCamera: _openAdd);
     final narrow = _NarrowLayout(
       body: body,
+      showBar: rail == null,
       barShown: _barShown,
-      bar: _BottomBar(
-        index: _tab,
-        onSelect: (i) => setState(() {
-          _setTab(i); // STATE: 탭 번호 → IndexedStack
-          _barShown = true;
-          _header.show(); // 같은 탭을 다시 눌러도 채널 바부터
-        }),
-      ),
+      bar: _BottomBar(index: _tab, onSelect: pickTab),
       camera: _CameraButton(onTap: _openAdd),
       onScroll: (shown) {
         if (shown != _barShown) setState(() => _barShown = shown); // STATE: 스크롤 방향 → 탭 바 숨김/표시
@@ -650,6 +657,8 @@ class _AppShellState extends State<AppShell> {
     final edgeTags = _myChannels.contains('pokemon'), edgeBey = _myChannels.contains('beyblade');
     final tagEdge = (edgeTags || edgeBey) && Marks.of(context).store.tagEdgeOn;
     return TagEdge(
+      insetLeft: side == TabSide.left ? _SideTabs.width : 0,
+      insetRight: side == TabSide.right ? _SideTabs.width : 0,
       enabled: tagEdge,
       tags: edgeTags,
       bey: edgeBey,
@@ -748,7 +757,14 @@ class _AppShellState extends State<AppShell> {
                   ],
                 )
               : twoPane
-              ? SplitView(left: narrow, right: const DetailPaneView()) // S-12 반반 화면
+              ? SplitView(
+                  // S-12 반반 화면 (+ 고른 쪽 끝에 탭 띠)
+                  left: narrow,
+                  right: const DetailPaneView(),
+                  start: side == TabSide.left ? rail : null,
+                  end: side == TabSide.right ? rail : null,
+                  sideWidth: _SideTabs.width,
+                )
               : narrow,
         ),
       ),
@@ -775,9 +791,42 @@ class _CameraButton extends StatelessWidget {
 const _cameraSize = 52.0;
 const _barHeight = 62.0;
 
+/// 넓은 화면 옆 탭 띠 (설정 › 탭 자리 = 왼쪽 · 오른쪽) — 카메라 단추 + 탭 4개, 엄지가 닿는 가운데 높이에
+class _SideTabs extends StatelessWidget {
+  const _SideTabs({required this.index, required this.onSelect, required this.onCamera});
+  final int index;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onCamera;
+
+  static const width = 84.0;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    key: const ValueKey('side-tabs'),
+    color: Gp.panel,
+    child: NavigationRail(
+      minWidth: width,
+      backgroundColor: Colors.transparent,
+      selectedIndex: index,
+      onDestinationSelected: onSelect,
+      groupAlignment: 0,
+      labelType: NavigationRailLabelType.all,
+      leading: Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: _CameraButton(onTap: onCamera),
+      ),
+      destinations: [
+        for (final t in _tabs)
+          NavigationRailDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: Text(tr(t.$3))),
+      ],
+    ),
+  );
+}
+
 /// 좁은 화면: 내용 + 바닥 탭 바 + 카메라 버튼(S-8 스크롤에 따라 위치 이동)
 class _NarrowLayout extends StatelessWidget {
   const _NarrowLayout({
+    this.showBar = true,
     required this.body,
     required this.bar,
     required this.camera,
@@ -785,6 +834,8 @@ class _NarrowLayout extends StatelessWidget {
     required this.onScroll,
   });
 
+  /// false = 탭이 옆 띠에 있다 (넓은 화면 · 설정 › 탭 자리) — 바닥 탭 바 · 카메라 단추 없이 내용만
+  final bool showBar;
   final Widget body;
   final Widget bar;
   final Widget camera;
@@ -793,6 +844,7 @@ class _NarrowLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!showBar) return body;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     const curve = Curves.easeOutCubic;
     const duration = Duration(milliseconds: 260);

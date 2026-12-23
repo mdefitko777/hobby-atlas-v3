@@ -26,6 +26,7 @@ import '../marks.dart';
 import '../detail_pane.dart';
 import '../l10n/l10n.dart';
 import '../sync/account.dart';
+import '../tab_side.dart';
 import '../sync/sync_service.dart';
 import '../notifications/local_notifier.dart';
 import '../notifications/notify_store.dart';
@@ -302,6 +303,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: Marks.of(context).store.tagEdgeOn,
                     onChanged: (on) => Marks.read(context).store.setTagEdge(on: on), // STATE: 손잡이 → 앱 셸
                   ),
+                const TabSidePicker(), // K-2d 넓은 화면 탭 자리
                 ListTile(
                   // K-7
                   leading: const Icon(Icons.help_outline),
@@ -436,6 +438,128 @@ class HelpScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// K-2d 넓은 화면(폴드 펼침 · 태블릿)의 탭 자리 — 아래 · 왼쪽 · 오른쪽, 작은 화면 그림 셋 중 고르기 (2026-12-23 주인).
+/// 쓰는 손에 맞춰. 좁은 화면은 늘 아래라 여기서 바꿔도 그대로다
+class TabSidePicker extends StatelessWidget {
+  const TabSidePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<TabSide>(
+    valueListenable: TabPlace.notifier,
+    builder: (context, side, _) => LayoutBuilder(
+      builder: (context, box) {
+        final title = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('탭 자리'), style: const TextStyle(fontSize: Gp.t16)),
+            Text(
+              tr('넓은 화면'),
+              style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+            ),
+          ],
+        );
+        final choices = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in [TabSide.left, TabSide.bottom, TabSide.right])
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: _SideChoice(side: s, on: s == side, onTap: () => TabPlace.set(s)),
+              ),
+          ],
+        );
+        final icon = SizedBox(width: 40, child: Icon(Icons.view_sidebar_outlined, color: Gp.muted));
+        // 좁은 칸(옆 탭 띠 + 반반 화면)에서는 그림 셋을 제목 아래 줄로
+        final narrow = box.maxWidth < 360;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 8),
+          child: narrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [icon, title]),
+                    Padding(padding: const EdgeInsets.only(left: 32, top: 6), child: choices),
+                  ],
+                )
+              : Row(
+                  children: [
+                    icon,
+                    Expanded(child: title),
+                    choices,
+                  ],
+                ),
+        );
+      },
+    ),
+  );
+}
+
+/// 작은 화면 그림 — 탭이 놓이는 쪽에 굵은 띠
+class _SideChoice extends StatelessWidget {
+  const _SideChoice({required this.side, required this.on, required this.onTap});
+  final TabSide side;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = on ? Gp.accent : Gp.faint;
+    final label = switch (side) {
+      TabSide.bottom => tr('아래'),
+      TabSide.left => tr('왼쪽'),
+      TabSide.right => tr('오른쪽'),
+    };
+    final bar = BoxDecoration(color: c, borderRadius: BorderRadius.circular(2));
+    return Semantics(
+      selected: on,
+      button: true,
+      label: label,
+      child: InkWell(
+        key: ValueKey('settings-tab-side-${side.name}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Column(
+            children: [
+              Container(
+                width: 40,
+                height: 30,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  border: Border.all(color: c, width: on ? 2 : 1.2),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: switch (side) {
+                  TabSide.bottom => Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(height: 5, decoration: bar),
+                  ),
+                  TabSide.left => Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(width: 6, decoration: bar),
+                  ),
+                  TabSide.right => Align(
+                    alignment: Alignment.centerRight,
+                    child: Container(width: 6, decoration: bar),
+                  ),
+                },
+              ),
+              const SizedBox(height: 3),
+              ExcludeSemantics(
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: Gp.t11, color: on ? Gp.ink : Gp.muted),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -3,14 +3,15 @@ package com.mdefitko.hobbyatlas
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -20,22 +21,29 @@ import kotlin.math.max
 import kotlin.math.min
 
 // 1×1 위젯을 누르면 바탕 화면 위에 뜨는 선택 창 — 앱을 켜지 않고 (Flutter 없이) 바로 뜬다.
-// 위젯 바로 아래(자리가 없으면 위)에 흰 판 하나: 고른 기능마다 색 바탕 아이콘 + 이름. 밖을 누르거나 뒤로 가면 닫힌다.
+// 위젯 바로 아래(자리가 없으면 위)에 위젯과 같은 유리 판 하나: 고른 기능마다 색 바탕 아이콘 + 이름. 밖을 누르거나 뒤로 가면 닫힌다.
 // 기능을 누르면 그때 앱을 그 화면으로 연다 (HaWidget.openIntent 와 같은 hobbyatlas://open/<기능>).
 class WidgetMenuActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 뒤 바탕 화면을 흐리게 (Android 12+, 기기가 창 흐림을 켜 둔 때만) — 유리 판 글자가 뒤 위젯과 겹쳐 보이지 않게
+        val blur = Build.VERSION.SDK_INT >= 31 && getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
+        if (blur) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { blurBehindRadius = (28 * resources.displayMetrics.density).toInt() }
+        }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val group = intent.getStringExtra("group") ?: "mz"
         val tools = WidgetStore.tools(this, id, group).mapNotNull { WidgetTools.byId[it] }
         val dp = resources.displayMetrics.density
         fun px(v: Int) = (v * dp).toInt()
-        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val base = if (night) 0xFF1F2024.toInt() else 0xFFFFFFFF.toInt()
-        val ink = if (night) 0xFFEDEDF0.toInt() else 0xFF1E1E28.toInt()
+        // 위젯과 같은 어두운 유리 (2026-12-23 주인: 1×1 을 눌러 뜨는 창도 같은 반투명 판) — 밤 · 낮 같다
+        val glass = 0x552C303C
+        val edge = 0x46FFFFFF
+        val ink = 0xFFF4F4F8.toInt()
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(0x66000000)
+            setBackgroundColor(if (blur) 0x33000000 else 0x80000000.toInt()) // 바탕 화면을 살짝만 어둡게 — 유리 판이 바탕 화면 위에 뜬 것처럼
             setOnClickListener { close() }
         }
         val cols = when {
@@ -48,14 +56,14 @@ class WidgetMenuActivity : Activity() {
             setPadding(px(12), px(14), px(12), px(10))
             background = GradientDrawable().apply {
                 cornerRadius = 24 * dp
-                setColor(base)
+                setColor(glass)
+                setStroke(dp.toInt().coerceAtLeast(1), edge)
             }
-            elevation = 8 * dp
             isClickable = true // 판 안의 빈 곳을 눌러도 닫히지 않게
             visibility = View.INVISIBLE // 자리를 정한 뒤 보인다
         }
         for (tool in tools) {
-            val strong = WidgetTools.strong(tool.group)
+            val light = WidgetTools.light(tool.group)
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -66,13 +74,13 @@ class WidgetMenuActivity : Activity() {
             val tile = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     cornerRadius = 18 * dp
-                    setColor(blend(strong, base, if (night) 0.24f else 0.12f))
+                    setColor((light and 0x00FFFFFF) or 0x2E000000) // 묶음 색을 옅게 깐 칸
                 }
             }
             tile.addView(
                 ImageView(this).apply {
                     setImageResource(tool.icon)
-                    setColorFilter(if (night) WidgetTools.light(tool.group) else strong)
+                    setColorFilter(light)
                 },
                 FrameLayout.LayoutParams(px(30), px(30), Gravity.CENTER),
             )
@@ -135,11 +143,5 @@ class WidgetMenuActivity : Activity() {
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
-    }
-
-    /** a 를 t 만큼 b 위에 섞은 색 (불투명) */
-    private fun blend(a: Int, b: Int, t: Float): Int {
-        fun ch(shift: Int) = (((a shr shift) and 0xFF) * t + ((b shr shift) and 0xFF) * (1 - t)).toInt() and 0xFF
-        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 }

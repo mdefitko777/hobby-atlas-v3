@@ -23,8 +23,12 @@ Rect? halfFoldOf(BuildContext context) {
 }
 
 class SplitView extends StatelessWidget {
-  const SplitView({super.key, required this.left, required this.right});
+  const SplitView({super.key, required this.left, required this.right, this.start, this.end, this.sideWidth = 0});
   final Widget left, right;
+
+  /// 두 칸 바깥 왼쪽 · 오른쪽 끝에 붙는 좁은 띠 (넓은 화면 탭 줄 — 앱 셸 [TabSide]). 접힘선 자리는 이만큼 빼고 잰다
+  final Widget? start, end;
+  final double sideWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +39,13 @@ class SplitView extends StatelessWidget {
         final fold = mq.displayFeatures
             .where((f) => f.type != DisplayFeatureType.cutout && f.bounds.height > box.maxHeight / 2)
             .firstOrNull;
-        final leftW = fold != null ? fold.bounds.left : (box.maxWidth * 0.45).clamp(320.0, 460.0);
+        final before = start != null ? sideWidth : 0.0;
+        final inner = box.maxWidth - before - (end != null ? sideWidth : 0.0);
+        final leftW = fold != null && fold.bounds.left - before > 200
+            ? fold.bounds.left - before
+            : (inner * 0.45).clamp(320.0, 460.0);
         final gap = fold != null ? fold.bounds.width : 1.0;
-        final rightW = box.maxWidth - leftW - gap;
+        final rightW = inner - leftW - gap;
         // 각 칸 안의 화면이 자기 칸 너비를 화면 너비로 알게 (폰 화면 · 상세 화면 배치가 그대로 동작)
         MediaQuery sized(double w, Widget child) => MediaQuery(
           data: mq.copyWith(size: Size(w, mq.size.height)),
@@ -45,9 +53,11 @@ class SplitView extends StatelessWidget {
         );
         return Row(
           children: [
+            if (start != null) SizedBox(width: sideWidth, child: start),
             SizedBox(width: leftW, child: sized(leftW, left)),
             if (fold != null) SizedBox(width: gap) else const VerticalDivider(width: 1),
             SizedBox(width: rightW, child: sized(rightW, right)),
+            if (end != null) SizedBox(width: sideWidth, child: end),
           ],
         );
       },

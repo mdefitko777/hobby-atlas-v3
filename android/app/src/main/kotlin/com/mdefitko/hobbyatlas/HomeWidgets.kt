@@ -242,12 +242,10 @@ abstract class HaWidget : AppWidgetProvider() {
                 data = Uri.parse("hobbyatlas://menu/$id") // 위젯마다 다른 intent
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
-            return PendingIntent.getActivity(
-                c,
-                id * 31 + 7,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            // 바꿀 수 있는(MUTABLE) intent 라야 홈 화면이 위젯 자리(sourceBounds)를 채워 준다 — 창을 위젯 바로 아래에 띄우려고.
+            // 받는 곳이 정해진(명시) intent 라 다른 앱이 가로챌 수 없다
+            val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+            return PendingIntent.getActivity(c, id * 31 + 7, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
         }
     }
 }
