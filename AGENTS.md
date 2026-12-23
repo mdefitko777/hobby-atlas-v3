@@ -71,6 +71,7 @@
   - 알 수도 있는 친구 = `gunpula_v3_suggest_friends`(친구의 친구 + 함께 아는 친구 수), 없으면 칸 숨김. × 는 기기에만.
   - 기기 키(local_state): `profile_images` · `photo_privacy` · `dismissed_suggestions`(계정에 맞춤) · `friends_seen_at`(서랍 "새 사진 n") · `friend_avatars`. 다른 계정으로 로그인하면 비운다.
 - 서버 SQL 순서 (Supabase SQL Editor): Gunpula `supabase-setup-v3.sql` · `supabase-v3-fix-grants.sql` → 이 저장소 `docs/supabase-v3-photos.sql` → `docs/supabase-v3-social.sql` → `docs/supabase-v3-sync.sql`(기기 기록 · 내 사진 목록). photos SQL 을 다시 돌렸으면 social SQL 도 다시 (Storage 읽기 정책을 social 이 바꿔 쓴다). 안 돌린 것이 있어도 앱은 기기에만 두고 ⚠ / 칸 숨김으로 버틴다.
+- 설정 › 개발자 칸 (`lib/dev_mode.dart`): 관리자 계정(Supabase `app_metadata.role = 'admin'`, `docs/supabase-v3-admin.sql` 에 메일을 넣어 한 번)이 버전 글자를 7번 눌러 연다. 앱 · 커밋에 비밀번호를 두지 않는다.
 - 친구 쪽 도감 비교(L-3)는 산 상품 기준 + 친구 사진 수. "손으로 켜기"는 내 기기 기록 행에만 있어(친구가 못 읽음) 친구 쪽엔 안 들어간다.
 - 처음 설치(캐시 없음)면 앱 셸 대신 W 화면(`lib/screens/w_first_run_screen.dart`, main.dart `FirstRunGate`): 앱 아이콘 · 데이터 받는 중 · 받은 파일 n/m · MB(`Catalog.filesDone` · `bytesReceived`) · 실패면 다시 시도. 두 번째부터는 캐시로 바로 열고 뒤에서 새로 받는다.
 - 아이콘 뜻 도움말: 쌓아 연 화면은 AppBar 오른쪽 끝 `HelpButton`(lib/widgets/help.dart, ToolIcon 한 칸). 네 탭 · 서랍 · 친구 화면 · 내 정보는 ? 를 두지 않고 서랍 › 사용법(`HelpPage`, 묶음 목록은 `s_app_shell.dart` `_openHelp`) 한 쪽에 모은다. 새 아이콘을 넣으면 그 화면 도움말 목록(`homeHelp` · `searchHelp` …)에도 한 줄.
