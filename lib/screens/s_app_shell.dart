@@ -48,7 +48,6 @@ import '../share/share_intake.dart';
 import '../sync/account.dart';
 import '../sync/friend_notices.dart';
 import '../theme.dart';
-import '../update/app_update.dart' show appBuild;
 import '../update/update_ui.dart';
 import '../widgets.dart';
 import 'a_home_screen.dart';
@@ -180,8 +179,6 @@ class _AppShellState extends State<AppShell> {
       _askNotifyOnce();
       askUpdateOnce(context); // 큰 업데이트면 한 번 묻기 (나중에 → ⬇ 아이콘만)
       watchUpdateOnResume(); // 켤 때 못 봤으면(오프라인) 돌아올 때 다시 ⬇ 확인
-      // 포켓몬 채널이면 태그 도감 손잡이를 둘지 한 번 묻기 (R-12). 배포 빌드에서만 — 화면 테스트 · flutter run 은 묻지 않는다
-      if (appBuild > 0) askTagEdgeOnce(context, Marks.read(context).store).ignore();
     });
   }
 
@@ -472,6 +469,7 @@ class _AppShellState extends State<AppShell> {
         PendingFriendAvatar(state: _top), // S-22 답 안 한 친구 소식 (빨간 점)
         const Spacer(),
         updateIcon,
+        const TagEdgeIntroButton(), // R-12b 포켓몬 채널 · 아직 안 고름 → 빨간 점 단추
         search,
         bell,
       ],

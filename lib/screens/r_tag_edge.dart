@@ -1,6 +1,6 @@
 // 화면 R-12: 오른쪽 끝 손잡이 → 태그 도감(메자스타 · 프렌다) 입구 판.
 // 2026-12-08: 태그 도감이 도감 › 포켓몬 › 태그 줄 안쪽에만 있어 찾기 어렵다는 말을 듣고, 휴대폰 엣지 패널처럼 화면 끝에 손잡이를 둔다.
-// 포켓몬 채널을 고른 사람에게만 보인다. 켤지는 처음 한 번 묻고(askTagEdgeOnce), 설정 › 앱 에서 언제든 끄고 켠다.
+// 포켓몬 채널을 고른 사람에게만 보인다. 켤지는 위 줄의 빨간 점 단추(TagEdgeIntroButton)에서 고르고, 설정 › 앱 에서 언제든 끄고 켠다.
 // 손잡이: 누르기 · 안쪽으로 밀기 = 판 열기, 끌기 = 옮기기 — 손가락을 따라오고 놓으면 가까운 쪽(왼쪽 · 오른쪽) 끝으로 미끄러져 붙는다
 // (높이 · 쪽은 기기에 저장, 2026-12-11 주인: 좌우로도). 판은 손잡이가 붙은 쪽에서 나온다.
 // 판: 오른쪽에서 밀려 나오고, 바깥 · ✕ · 뒤로 = 닫기. 입구 칸을 고르면 판을 닫고 태그 도감(R)을 연다.
@@ -244,24 +244,110 @@ class _TagEdgePanel extends StatelessWidget {
   );
 }
 
-/// 처음 한 번: 손잡이를 둘까요? — 포켓몬 채널이고 아직 고르지 않았을 때만. 앱 셸이 켤 때 부른다.
-/// 바깥을 눌러 닫으면 고르지 않은 것으로 보고 다음에 켤 때 다시 묻는다
-Future<void> askTagEdgeOnce(BuildContext context, UserStore store) async {
-  await store.load();
-  if (!context.mounted || store.tagEdgeAsked || !store.myChannels.contains('pokemon')) return;
-  if (ModalRoute.of(context)?.isCurrent != true) return; // 다른 창이 떠 있으면 다음에
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      key: const Key('tag-edge-ask'),
-      icon: Icon(Icons.style_outlined, color: Gp.muted),
-      title: Text(tr('태그 도감 손잡이를 둘까요?')),
-      content: Text(tr('화면 오른쪽 끝의 손잡이를 누르거나 왼쪽으로 밀면 메자스타 · 프렌다 태그 도감이 열려요. 설정에서 언제든 끌 수 있어요.')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr('안 둠'))),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(tr('두기'))),
-      ],
+/// R-12b 위 줄(아바타 줄)의 손잡이 소개 단추 — 포켓몬 채널인데 아직 켤지 고르지 않았을 때만, 빨간 점과 함께.
+/// 2026-12-23 주인: 처음 한 번 뜨던 대화상자는 지나치기 쉬워서, 앱을 열면 늘 보이는 위 줄 단추로.
+/// 누르면 무엇을 하는지 보여 주는 시트 → 켜기 / 끄기. 고르면 단추는 사라진다 (끄면 설정에서 켠다고 알려 준다)
+class TagEdgeIntroButton extends StatelessWidget {
+  const TagEdgeIntroButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = Marks.of(context).store; // 손잡이를 고르면 다시 그려 단추를 뺀다
+    if (store.tagEdgeAsked || !store.myChannels.contains('pokemon')) return const SizedBox.shrink();
+    return IconButton(
+      key: const Key('tag-edge-intro'),
+      tooltip: tr('태그 도감 손잡이'),
+      onPressed: () => showTagEdgeIntro(context, store),
+      icon: Badge(
+        smallSize: 8,
+        backgroundColor: Gp.danger, // 새 기능 = 빨간 점 (친구 소식 점과 같은 색)
+        child: Icon(Icons.style_outlined, color: Gp.ink),
+      ),
+    );
+  }
+}
+
+/// 손잡이 소개 시트: 손잡이 그림 · 열리는 것 다섯 가지 · 끄기 / 켜기
+Future<void> showTagEdgeIntro(BuildContext context, UserStore store) async {
+  final on = await showGpSheet<bool>(
+    context,
+    builder: (sheet) => Padding(
+      key: const Key('tag-edge-sheet'),
+      padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(tr('태그 도감 손잡이'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 12)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('화면 끝의 손잡이를 누르면 메자스타 · 프렌다 태그 도감이 열려요.'),
+                  style: const TextStyle(fontSize: Gp.t16, height: 1.4),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const _HandlePreview(),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // 판에서 열리는 것 (여기서는 보기만 — 누르지 않는다)
+          const IgnorePointer(child: MzToolRow(padding: EdgeInsets.zero)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const Key('tag-edge-off'),
+                  onPressed: () => Navigator.pop(sheet, false),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                  child: Text(tr('끄기')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                // 앱의 주 단추와 같은 모양 (내 기록 시트의 저장과 같다)
+                child: GradientButton(
+                  key: const Key('tag-edge-on'),
+                  label: tr('켜기'),
+                  onPressed: () => Navigator.pop(sheet, true),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
-  if (yes != null) store.setTagEdge(on: yes);
+  if (on == null) return; // 바깥을 눌러 닫음 → 단추 · 빨간 점은 그대로
+  store.setTagEdge(on: on); // STATE: 손잡이 켜짐/꺼짐 · 고름 → 위 줄 단추가 빠진다
+  if (!context.mounted) return;
+  showToast(context, on ? tr('화면 오른쪽 끝의 손잡이를 눌러 보세요') : tr('이 단추는 다시 보이지 않아요. 설정 › 태그 도감 손잡이에서 켤 수 있어요'));
+}
+
+/// 화면 끝에 붙은 손잡이 모양 (실제 손잡이와 같은 아이콘 · 색)
+class _HandlePreview extends StatelessWidget {
+  const _HandlePreview();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 64,
+    height: 84,
+    alignment: Alignment.centerRight,
+    decoration: BoxDecoration(
+      border: Border.all(color: Gp.line),
+      borderRadius: BorderRadius.circular(Gp.radius),
+    ),
+    child: Container(
+      width: 22,
+      height: 44,
+      decoration: BoxDecoration(
+        color: Gp.panel,
+        border: Border(left: Gp.bandLine, top: Gp.bandLine, bottom: Gp.bandLine),
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+      ),
+      child: Icon(Icons.style_outlined, size: Gp.iS, color: Gp.channelColor('pokemon')),
+    ),
+  );
 }

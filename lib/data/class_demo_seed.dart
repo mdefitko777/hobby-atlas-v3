@@ -1,20 +1,40 @@
 // 기말 시연판만: 처음 열었을 때 메자스타 기록이 비어 있으면 예시 26판을 넣어 통계 화면(R-S)이 비지 않게.
+// 구매함이 비어 있으면 실제 상품 여섯 개를 내 기록(구매가 · 구매일 · 보관 장소 · 메모)과 함께 넣어 월별 지출이 비지 않게.
 // 시연판은 --dart-define=CLASS_DEMO=true 로 묶는다 (docs/final/실기기.md). 보통 앱에서는 아무것도 하지 않는다.
 // 태그는 Gunpula atlas/mezastar-intl.json 의 한국판 실제 태그 id · 등급, 판 · 가게 · 볼 · 잡은 것은 만든 예시다
 // (tool/class_demo_plays.py 가 만들었다 — 실제로 한 판이 아니다).
 import 'dart:convert';
 
 import '../logic/mezastar_play.dart';
+import '../models.dart' show CollectStatus;
 import 'user_store.dart';
 
 const classDemo = bool.fromEnvironment('CLASS_DEMO');
 
 void seedClassDemo(UserStore store) {
-  if (!classDemo || store.mzPlays.isNotEmpty) return;
-  for (final raw in jsonDecode(_plays) as List) {
-    if (MzPlay.fromJson(raw) case final p?) store.saveMzPlay(p);
+  if (!classDemo) return;
+  if (store.mzPlays.isEmpty) {
+    for (final raw in jsonDecode(_plays) as List) {
+      if (MzPlay.fromJson(raw) case final p?) store.saveMzPlay(p);
+    }
+  }
+  if (store.idsWith(const {CollectStatus.owned}).isEmpty) {
+    for (final (id, price, day, storage, note) in _owned) {
+      store.setStatus(id, CollectStatus.owned);
+      store.setRecord(id, price: price, day: day, storage: storage, note: note);
+    }
   }
 }
+
+/// Gunpula 상품 id · 구매가(원) · 산 날 · 보관 장소 · 메모 — 예시 값
+const _owned = [
+  ('rg-rg-1-144-4573102674661000', 72000, '2026-09-14', '책장 2칸', ''),
+  ('mg-mg-1-100-4573102638205000', 65000, '2026-10-03', '책장 2칸', '조립 끝'),
+  ('rg-rg-1-144-msn-04ff-4573102653864000', 98000, '2026-10-26', '진열장', '사이드7 한정'),
+  ('hg-hg-1-144-4573102642387000', 24000, '2026-11-15', '상자째 보관', ''),
+  ('hg-hg-1-144-4573102653963000', 23000, '2026-12-05', '책장 1칸', '생일 선물'),
+  ('hg-hg-1-144-gq-4573102691903000', 27000, '2026-12-20', '책상 위', '이번 주에 조립'),
+];
 
 const _plays = r'''[
  {

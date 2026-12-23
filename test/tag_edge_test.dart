@@ -110,31 +110,39 @@ void main() {
     expect(store.tagEdgeLeft, isFalse);
   });
 
-  testWidgets('처음 한 번 묻기: 포켓몬 채널이면 묻고, 두기 → 켜짐 · 다시 묻지 않음', (tester) async {
+  testWidgets('위 줄 소개 단추: 포켓몬 채널이면 빨간 점 단추 → 시트 → 켜기 · 단추가 빠진다', (tester) async {
     final store = UserStore.memory();
     expect(store.myChannels, contains('pokemon'));
-    await tester.pumpWidget(_app(store, Builder(builder: (context) => const Scaffold(body: Text('shell')))));
-    final ctx = tester.element(find.text('shell'));
-    askTagEdgeOnce(ctx, store).ignore();
+    await tester.pumpWidget(_app(store, const Scaffold(body: Center(child: TagEdgeIntroButton()))));
+    expect(find.byKey(const Key('tag-edge-intro')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tag-edge-intro')));
     await _settle(tester);
-    expect(find.byKey(const Key('tag-edge-ask')), findsOneWidget);
-    await tester.tap(find.byType(FilledButton));
+    expect(find.byKey(const Key('tag-edge-sheet')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tag-edge-on')));
     await _settle(tester);
     expect(store.tagEdgeOn, isTrue);
     expect(store.tagEdgeAsked, isTrue);
-
-    askTagEdgeOnce(ctx, store).ignore();
-    await _settle(tester);
-    expect(find.byKey(const Key('tag-edge-ask')), findsNothing);
+    expect(find.byKey(const Key('tag-edge-intro')), findsNothing);
   });
 
-  testWidgets('포켓몬 채널이 없으면 묻지 않는다', (tester) async {
-    final store = UserStore.memory()..setMyChannels(['gundam']);
-    await tester.pumpWidget(_app(store, const Scaffold(body: Text('shell'))));
-    askTagEdgeOnce(tester.element(find.text('shell')), store).ignore();
+  testWidgets('위 줄 소개 단추: 끄기 → 설정에서 켠다고 알려 주고 단추가 빠진다', (tester) async {
+    final store = UserStore.memory();
+    await tester.pumpWidget(_app(store, const Scaffold(body: Center(child: TagEdgeIntroButton()))));
+    await tester.tap(find.byKey(const Key('tag-edge-intro')));
     await _settle(tester);
-    expect(find.byKey(const Key('tag-edge-ask')), findsNothing);
-    expect(store.tagEdgeAsked, isFalse);
+    await tester.tap(find.byKey(const Key('tag-edge-off')));
+    await tester.pump();
+    expect(find.text('이 단추는 다시 보이지 않아요. 설정 › 태그 도감 손잡이에서 켤 수 있어요'), findsOneWidget);
+    expect(store.tagEdgeOn, isFalse);
+    expect(store.tagEdgeAsked, isTrue);
+    await _settle(tester);
+    expect(find.byKey(const Key('tag-edge-intro')), findsNothing);
+  });
+
+  testWidgets('포켓몬 채널이 없으면 소개 단추도 없다', (tester) async {
+    final store = UserStore.memory()..setMyChannels(['gundam']);
+    await tester.pumpWidget(_app(store, const Scaffold(body: Center(child: TagEdgeIntroButton()))));
+    expect(find.byKey(const Key('tag-edge-intro')), findsNothing);
   });
 
   testWidgets('레벨 시트: 작품 칸을 누르면 시트가 닫히고 그 도감을 연다', (tester) async {
