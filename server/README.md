@@ -6,7 +6,8 @@
 ## 실행
 
 ```powershell
-npx json-server server/db.json --port 3000
+cd server; npm i; npm run mock    # json-server 0.17.4, --watch db.json --port 3000
+# 또는 저장소 맨 위에서: npx json-server@0.17.4 --watch server/db.json --port 3000
 ```
 
 폰을 USB 로 노트북에 꽂고, 폰의 `localhost:3000` 을 노트북으로 잇는다.

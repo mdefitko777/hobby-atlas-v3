@@ -1,0 +1,11 @@
+{
+  "name": "hobby-atlas-mock-server",
+  "private": true,
+  "description": "기말 과제용 json-server — 구매함 /purchases",
+  "scripts": {
+    "mock": "json-server --watch db.json --port 3000"
+  },
+  "devDependencies": {
+    "json-server": "0.17.4"
+  }
+}

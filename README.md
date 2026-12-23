@@ -197,7 +197,7 @@ flowchart LR
 
 ```bash
 # 1) 서버 (터미널 A) — http://localhost:3000/purchases
-npx json-server@0.17.4 --watch server/db.json --port 3000
+cd server && npm i && npm run mock          # 또는 npx json-server@0.17.4 --watch server/db.json --port 3000
 
 # 2) 앱 (터미널 B)
 flutter pub get
