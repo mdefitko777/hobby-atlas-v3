@@ -1,19 +1,57 @@
-# Hobby Atlas — 중간고사 앱 v2 (GAI3008 기말)
+<div align="center">
 
-Zheng Bowen · 개인 과제 · 태그 `v2.0` (2026-12-23)
+# Hobby Atlas
 
-목차: [1. 앱 소개](#1-앱-소개) · [2. 문제와 목적](#2-문제와-목적) · [3. 사용 기술](#3-사용-기술) · [4. 설계와 구현](#4-설계와-구현) · [5. 검증과 고찰](#5-검증과-고찰) · [6. 실행 방법](#6-실행-방법) · [7. 참고 자료와 AI 사용 기록](#7-참고-자료와-ai-사용-기록)
+**한국어** · [简体中文](docs/i18n/README.zh-CN.md) · [English](docs/i18n/README.en.md)
 
-> **제출 방식에 대해:** 이 앱은 지금 실제로 매일 쓰는 사용자가 있다 (폰 2대). `main` 에 올리면 자동으로 새 버전이 만들어져 그 폰들로 바로 배포된다.
-> 그래서 기말 작업은 `main` 을 덮지 않고 `v3/final` 분기에 하고, 태그 `v2.0` 으로 제출한다.
-> 기말 시연판도 다른 앱 id(`com.mdefitko.hobbyatlas.final`, 이름 「HA 기말」)로 따로 깔려서, 실제 사용자의 앱과 기록을 건드리지 않는다.
->
-> **키에 대해:** 계정 동기화(Supabase) 설정 `config/supabase.json` 은 `v2.0` 에서 뺐다. 기말 기능(json-server)과 시연판은 이 파일 없이 돈다 (로그인만 꺼진다).
-> 이 분기의 옛 커밋에는 이 파일이 남아 있다. 들어 있는 값은 앱 안에 넣도록 만든 공개용 anon key 이고, 비밀번호나 관리자 키가 아니다. 데이터는 서버의 권한 규칙(RLS)이 지킨다.
+건프라 · 베이블레이드 X · 포켓몬 굿즈 — 여러 공식 사이트의 취미 상품을 한 앱에서 보고, 산 것을 기록합니다.<br>
+GAI3008 기말 제출판 · Zheng Bowen · 태그 `v2.0`
+
+[![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)](https://docs.flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-3-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Android](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](docs/final/실기기.md)
+[![json-server](https://img.shields.io/badge/json--server-0.17.4-555555)](server/README.md)
+[![tag](https://img.shields.io/badge/tag-v2.0-1f6feb)](https://github.com/mdefitko777/hobby-atlas-v3/tree/v2.0)
+[![Android APK](https://github.com/mdefitko777/hobby-atlas-v3/actions/workflows/android-apk.yml/badge.svg?branch=v3/final)](https://github.com/mdefitko777/hobby-atlas-v3/actions/workflows/android-apk.yml)
+
+[main 과의 차이](#main-과-이-분기) · [실행 방법](#6-실행-방법) · [화면](#화면-갤러리) · [실기기](docs/final/실기기.md) · [사용자 리뷰](docs/final/리뷰.md) · [스토어 페이지](docs/final/스토어.md) · [발표](docs/final/발표.md) · [포트폴리오](docs/final/포트폴리오.md)
+
+<img src="docs/final/hero.png" alt="홈 · 상품 상세 · 월별 지출 · 홈 화면 위젯" width="860">
+
+</div>
+
+목차: [main 과 이 분기](#main-과-이-분기) · [1. 앱 소개](#1-앱-소개) · [2. 문제와 목적](#2-문제와-목적) · [3. 사용 기술](#3-사용-기술) · [4. 설계와 구현](#4-설계와-구현) · [5. 검증과 고찰](#5-검증과-고찰) · [6. 실행 방법](#6-실행-방법) · [7. 참고 자료와 AI 사용 기록](#7-참고-자료와-ai-사용-기록)
 
 제출 자료: [docs/goal.md](docs/goal.md) · [docs/menu.md](docs/menu.md) · [docs/progress.md](docs/progress.md) · [AGENTS.md](AGENTS.md) · [실기기](docs/final/실기기.md) · [사용자 리뷰](docs/final/리뷰.md) · [가상 스토어 페이지](docs/final/스토어.md) · [포트폴리오](docs/final/포트폴리오.md) · [발표 자료](docs/final/발표.md)
 
 ---
+
+## main 과 이 분기
+
+**이 앱은 지금 실제로 쓰는 사람이 있습니다.** 폰 2대에서 매일 씁니다.
+`main` 에 올리면 GitHub Actions 가 새 APK 를 만들고, 그 폰들의 앱이 스스로 받아 업데이트합니다.
+
+그래서 기말 과제는 `main` 에 바로 넣지 않았습니다.
+수업용 서버 설정과 예시 기록이 실제 사용자의 폰에 들어가면 안 되기 때문입니다.
+기말 작업은 `v3/final` 분기에서 하고, 태그 `v2.0` 으로 제출합니다.
+
+| | `main` (실제 사용) | `v3/final` (기말 제출 · 태그 `v2.0`) |
+|---|---|---|
+| 쓰는 사람 | 실제 사용자 2명, 매일 | 교수님 · 조교 · 발표 |
+| 앱 | `com.mdefitko.hobbyatlas` 「Hobby Atlas」 | 시연판 `com.mdefitko.hobbyatlas.final` 「HA 기말」 — 진짜 앱 옆에 따로 깔린다 |
+| 서버 | Supabase 계정 동기화 (기기끼리 기록 맞추기) | **json-server** `/purchases` (기말 필수). Supabase 설정 파일은 뺐다 |
+| 상태 관리 | 앱 자체 ChangeNotifier | **Provider** 로 앱 맨 위에서 내려 준다 |
+| 예시 기록 | 없음 | 처음 열 때 넣는다: 구매함 6개 · 메자스타 26판 · 베이 조합 4개 · 덱 1개 · 배틀 16판 |
+| 업데이트 | `main` 에 올리면 폰 2대가 자동으로 받는다 | 자동 업데이트를 끈다. APK 를 직접 설치 |
+| 기말 전용 화면 | 없음 | 설정 › json-server · 서버에 있는 기록(4상태) · 다크패턴 예시 보기 |
+
+**같은 것:** 화면과 기능은 모두 같습니다.
+`main` 에 새로 넣은 기능(홈 화면 위젯 · 베이블레이드 X 도구 · 탭 자리 등)은 커밋을 옮겨 이 분기에도 넣었습니다.
+옮긴 커밋은 제목이 「main 에서 옮김」 또는 「main 의 새 기능을 기말 분기에도」로 시작합니다.
+
+**키에 대해:** 계정 동기화(Supabase) 설정 `config/supabase.json` 은 `v2.0` 에 없습니다.
+이 분기의 옛 커밋에는 이 파일이 남아 있습니다.
+들어 있는 값은 앱 안에 넣도록 만든 공개용 anon key 이고, 비밀번호나 관리자 키가 아닙니다. 데이터는 서버의 권한 규칙(RLS)이 지킵니다.
 
 ## 1. 앱 소개
 
@@ -22,12 +60,20 @@ Zheng Bowen · 개인 과제 · 태그 `v2.0` (2026-12-23)
 - 여러 공식 사이트의 새 상품 · 발매일 · 새 소식을 한 화면에서 봅니다.
 - 상자를 찍으면 어떤 상품인지 찾아 줍니다.
 - 산 상품은 구매가 · 구매일 · 보관 장소 · 메모와 함께 기록합니다.
+- 메자스타(태그) · 베이블레이드 X 는 한 판씩 기록하고, 통계와 다음 판 추천을 봅니다.
+- 홈 화면 위젯을 누르면 앱의 도구가 바로 열립니다.
 
 중간고사 앱(hobbyDB v2)은 직접 고른 기체 24개와 키트 24개를 보여 주는 화면 프로토타입이었습니다. 기말 앱은 공식 사이트에서 매일 모으는 실제 상품 데이터를 받고, 내 기록을 json-server에 읽고 씁니다. 이 저장소의 커밋은 중간고사 시작(10/15)부터 이어집니다.
+
+### 화면 갤러리
 
 | 홈 | 상품 상세 · 내 기록 | 월별 지출 | 서버에 있는 기록 |
 |---|---|---|---|
 | ![홈](docs/final/screens/01_home.png) | ![내 기록](docs/final/screens/03_record.png) | ![월별 지출](docs/final/screens/04_spend.png) | ![서버 기록](docs/final/screens/06_server_data.png) |
+
+| 홈 화면 위젯 | 위젯 설정 | 베이블레이드 X 통계 | 펼친 화면 탭 자리 |
+|---|---|---|---|
+| ![위젯](docs/final/screens/12_widgets.png) | ![위젯 설정](docs/final/screens/13_widget_edit.png) | ![베이 통계](docs/final/screens/14_bey_stats.png) | ![탭 자리](docs/final/screens/15_tab_side.png) |
 
 ## 2. 문제와 목적
 
@@ -55,6 +101,7 @@ Zheng Bowen · 개인 과제 · 태그 `v2.0` (2026-12-23)
 | **json-server** | `server/db.json` · `lib/data/purchase_repository.dart` | `GET · POST · PATCH · DELETE /purchases`. 설정에서 켤 때만 동작 |
 | 애니메이션 + 동작 줄이기 | `lib/widgets/routes.dart`(`GpSlideRoute` · `ReduceMotionTransitions`) · `lib/theme.dart` | 상세가 오른쪽에서 밀려 들어와 "어디서 왔는지"를 잇는다. 휴대폰의 「애니메이션 제거」가 켜져 있으면 바로 바뀐다 |
 | 다크패턴 예시 1개 | `lib/widgets/dark_pattern_demo.dart` | 미리 체크된 선택 — 나쁜 예와 정직한 예를 나란히. 처음에는 꺼짐 |
+| 플랫폼 채널 · 홈 화면 위젯 | `android/.../HomeWidgets.kt` · `WidgetChannel.kt` · `lib/home_widgets.dart` · `lib/screens/y_widget_screen.dart` | 위젯 3개(메자스타 · 베이블레이드 X · 카메라)는 안드로이드 쪽, 보일 기능 고르기는 Flutter 화면. 둘은 MethodChannel 로 주고받는다 |
 | AI | 사진으로 찾기 `lib/ml/visual_search.dart` (휴대폰 안의 이미지 모델) · 개발은 Claude Code | 커밋의 `AI:` 줄 (아래 7장) |
 
 ## 4. 설계와 구현
@@ -64,7 +111,7 @@ Zheng Bowen · 개인 과제 · 태그 `v2.0` (2026-12-23)
 ```mermaid
 flowchart LR
   subgraph 화면
-    H[홈] --- S[검색 · 사진 찾기] --- D[상품 상세 · 내 기록] --- C[컬렉션 · 월별 지출] --- K[설정 · 서버에 있는 기록]
+    H[홈] --- S[검색 · 카메라] --- D[상품 상세 · 내 기록] --- C[컬렉션 · 월별 지출] --- K[설정 · 서버에 있는 기록]
   end
   subgraph 상태["상태 (Provider · ChangeNotifier)"]
     US[UserStore<br/>내 기록 SSOT]
@@ -110,7 +157,7 @@ flowchart LR
 | # | 화면 | 하는 일 | 다음으로 |
 |---|---|---|---|
 | 1 | 홈 | 새 소식 · 새 상품 · 곧 나오는 것 | 상품을 누르면 상세 |
-| 2 | 검색 · 찍어서 찾기 | 이름 검색, 상자 사진 · 바코드로 찾기 | 고르면 상세 |
+| 2 | 검색 · 카메라 | 이름 검색, 상자 사진 · 바코드로 찾기 | 고르면 상세 |
 | 3 | 상품 상세 | 공식 사진 · 정가 · 시세 · 리본(구매함) · 내 기록 시트 | 저장하면 컬렉션에 |
 | 4 | 컬렉션 · 월별 지출 | 좋아요 · 예약 · 구매함 · 도감, 정렬, 달마다 쓴 돈 | 상품 · 달을 누르면 상세 · 그 달 목록 |
 | 5 | 설정 › 서버에 있는 기록 | json-server에 저장된 구매함 (4상태) | 누르면 상세 |
@@ -119,7 +166,7 @@ flowchart LR
 
 ## 5. 검증과 고찰
 
-- **자동 테스트:** `flutter test` 1,225개 통과, `dart analyze` 문제 0. 가짜 json-server로 GET · POST · PATCH · DELETE와 맞추기 규칙을 확인한다. 서버 기록 화면 4상태, Form 검사, 다크패턴 예시 기본값도 테스트한다.
+- **자동 테스트:** `flutter test` 1,243개 통과, `dart analyze` 문제 0. 가짜 json-server로 GET · POST · PATCH · DELETE와 맞추기 규칙을 확인한다. 서버 기록 화면 4상태, Form 검사, 다크패턴 예시 기본값도 테스트한다.
 - **실기기:** Samsung Galaxy Z Fold6 (Android 16). 노트북 json-server를 USB(`adb reverse`)로 이었다. 사진 · 순서 · 30초 영상은 [docs/final/실기기.md](docs/final/실기기.md).
   - POST: 「구매함을 서버에도 저장」을 켜자 `POST /purchases 201` 여섯 번 ([서버 로그](docs/final/json-server-log.txt)).
   - PATCH: 구매가 98,000 → 95,000 저장 → `PATCH /purchases/3 200`, `server/db.json` 값이 바뀜 ([저장 후 db.json](docs/final/db_after_patch.json)).
