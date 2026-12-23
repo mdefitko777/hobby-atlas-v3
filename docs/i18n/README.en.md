@@ -27,7 +27,8 @@ So the final project was not put on `main`: class-only server settings and examp
 | State | The app's own ChangeNotifier | **Provider** from the top of the app |
 | Example records | None | Added on first launch: 6 purchases · 26 Mezastar plays · 4 Beyblade combos · 1 deck · 16 battles |
 | Updates | Both phones update after a push to `main` | Auto-update off; install the APK directly |
-| Final-only screens | None | Settings › json-server · records on the server (4 states) · dark pattern example |
+| Final-only screens | None | Settings › Developer › json-server · records on the server (4 states) · dark pattern example |
+| Developer section | Admin account + tap the version 7 times | Tap the version 7 times (no password); open from the start in the demo build |
 
 **Same on both:** every screen and feature. Features added to `main` later (home-screen widgets, Beyblade X tools, tab position, …) were carried over to this branch commit by commit.
 
