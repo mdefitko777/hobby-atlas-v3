@@ -29,7 +29,8 @@ void seedClassDemo(UserStore store) {
     }
   }
   // 베이블레이드 X: 조합 4개 · 덱 1개 · 12월 배틀 16판 — 조합 · 덱 · 배틀 기록 · 통계 화면이 비지 않게 (2026-12-23)
-  if (store.bbxCombos.isEmpty) {
+  // 예시 배틀이 가리키는 조합이니, 다른 조합이 이미 있어도 예시 조합이 없으면 넣는다
+  if (!store.bbxCombos.any((c) => c.id == 'demo-c1')) {
     for (final (id, name, blade, ratchet, bit) in _bbxCombos.reversed) {
       store.saveBbxCombo(
         Combo(
