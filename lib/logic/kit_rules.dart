@@ -16,6 +16,99 @@ bool kitMatches(Kit k, String query) {
   return [k.name, k.nameJa, k.series, k.line, k.type, ...k.keywords].any((f) => halfWidth(f).toLowerCase().contains(q));
 }
 
+/// 관련순 점수 — 이름이 검색어와 같으면 가장 높고, 이름 앞 · 이름 안 · 다른 이름 · 그 밖(작품 · 라인) 순.
+/// 프라모델 · 피규어는 조금 올리고 굿즈(티셔츠 · 침낭 …)는 조금 내린다 (「에어리얼」에 옷이 먼저 나오던 것, 2026-12-25)
+int kitRelevance(Kit k, String query) {
+  final q = halfWidth(query).trim().toLowerCase();
+  if (q.isEmpty) return 0;
+  String n(String s) => halfWidth(s).toLowerCase();
+  final name = n(k.name);
+  final words = q.split(RegExp(r'\s+'));
+  var score = name == q
+      ? 100
+      : name.startsWith(q)
+      ? 80
+      : name.contains(q)
+      ? 60
+      : words.every(name.contains)
+      ? 50
+      : n(k.nameJa).contains(q) || k.keywords.any((w) => n(w).contains(q))
+      ? 40
+      : 20;
+  score += switch (k.type) {
+    '프라모델' || '세트' || '피규어' || '액션' => 8,
+    '굿즈' => -8,
+    _ => 0,
+  };
+  return score;
+}
+
+/// 결과가 0개일 때 「혹시 ○○?」 — 어느 상품에도 없는 낱말을 상품 낱말 중 글자 한두 개만 다른 것으로 바꾼 검색어.
+/// 바꾼 검색어로도 찾히는 상품이 없으면 null (「에어리엘」 → 「에어리얼」, 2026-12-25)
+String? didYouMean(Iterable<Kit> kits, String query) {
+  final q = halfWidth(query).trim().toLowerCase();
+  if (q.isEmpty) return null;
+  final words = q.split(RegExp(r'\s+'));
+  final blobs = [
+    for (final k in kits)
+      if (k.blob.isNotEmpty) k.blob,
+  ];
+  if (blobs.isEmpty) return null;
+  // 상품 낱말과 그 낱말이 든 상품 수 (자주 나오는 낱말을 먼저)
+  final vocab = <String, int>{};
+  for (final b in blobs) {
+    for (final w in b.split(RegExp(r'[\s/·・,()（）\[\]「」【】]+'))) {
+      if (w.length >= 2) vocab[w] = (vocab[w] ?? 0) + 1;
+    }
+  }
+  var changed = false;
+  final fixed = <String>[];
+  for (final w in words) {
+    if (blobs.any((b) => b.contains(w))) {
+      fixed.add(w);
+      continue;
+    }
+    final maxD = w.length <= 2 ? 0 : (w.length <= 4 ? 1 : 2); // 두 글자는 고치지 않는다 (자쿠 → 자크 같은 엉뚱한 것)
+    if (maxD == 0) return null;
+    String? best;
+    var bestD = maxD + 1, bestN = 0;
+    for (final e in vocab.entries) {
+      if ((e.key.length - w.length).abs() > maxD) continue;
+      final d = _editDistance(w, e.key, maxD);
+      if (d > maxD) continue;
+      if (d < bestD || (d == bestD && e.value > bestN)) {
+        best = e.key;
+        bestD = d;
+        bestN = e.value;
+      }
+    }
+    if (best == null) return null;
+    fixed.add(best);
+    changed = true;
+  }
+  if (!changed) return null;
+  final out = fixed.join(' ');
+  return blobs.any((b) => fixed.every(b.contains)) ? out : null;
+}
+
+/// 글자 바꾸기 · 넣기 · 빼기 수 (limit 를 넘으면 limit + 1)
+int _editDistance(String a, String b, int limit) {
+  var prev = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final cur = List<int>.filled(b.length + 1, 0)..[0] = i;
+    var rowMin = cur[0];
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      final v = [prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost].reduce((x, y) => x < y ? x : y);
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > limit) return limit + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
 // ── 한국 · 일본 정가 (같은 바코드 짝) ─────────────────────────────────────────
 
 /// 둘러보는 목록에서 빠지는 쪽 — 한국 짝이 있는 일본 상품 · 두 나라 상품 (lib/data/gunpula.dart pairTwins)

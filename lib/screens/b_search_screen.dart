@@ -556,11 +556,24 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
       builder: (context, s) => _annHits(s.data ?? const []),
     );
     if (results.isEmpty && candidates.isEmpty) {
+      final fix = didYouMean(kits, _query); // B-8b 글자 하나 틀린 검색어
       return ListView(
         children: [
           tags,
           guide,
           anns,
+          if (fix != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gp.gutter, 20, Gp.gutter, 0),
+              child: Center(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('did-you-mean'),
+                  onPressed: () => _setQuery(fix),
+                  icon: const Icon(Icons.search, size: Gp.iM),
+                  label: Text(trf('「{q}」로 찾기', {'q': fix})),
+                ),
+              ),
+            ),
           EmptyView(
             // B-8 P09
             icon: Icons.search_off,
@@ -632,6 +645,8 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
       title: _query.isEmpty ? tr('전체 상품') : tr('검색 결과'),
       subtitle: channel == allChannelId ? '' : tr(channelOf(channel).label),
       kits: results,
+      sort: KitSort.relevance, // 검색어가 있으면 관련순 (없으면 최신순)
+      rankBy: _query,
       header: header,
       onBack: () {
         _setQuery(''); // STATE: 돌아가기 → 최근 검색 판

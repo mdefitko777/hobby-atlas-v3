@@ -16,6 +16,7 @@
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 탭 안에서 바뀜(쌓지 않음) — ‹ 또는 뒤로 가기로 원래 화면. 칸 → 상세 쌓기. 필터 → 아래에서 덮기.
 // 데이터는 부모 화면이 받은 목록을 그대로 쓴다(다시 받지 않음).
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -36,10 +37,12 @@ import 'j_announcement_screen.dart';
 /// 홈에서 펼칠 수 있는 목록
 enum HomeSection { recent, month, announcements, viewed }
 
-enum KitSort { newest, release, priceLow, priceHigh }
+/// relevance = 검색어에 가까운 것부터 (검색 결과에서만 고를 수 있다, 2026-12-25)
+enum KitSort { relevance, newest, release, priceLow, priceHigh }
 
 extension on KitSort {
   String get label => switch (this) {
+    KitSort.relevance => tr('관련순'),
     KitSort.newest => tr('최신순'),
     KitSort.release => tr('발매일순'),
     KitSort.priceLow => tr('가격 낮은순'),
@@ -128,6 +131,7 @@ class SectionListView extends StatefulWidget {
     this.history = false,
     this.sort = KitSort.newest,
     this.query = '',
+    this.rankBy = '',
     this.header,
     this.tools,
     this.titleRow = true,
@@ -157,6 +161,9 @@ class SectionListView extends StatefulWidget {
   /// 위 검색창 글자 — 이 목록 안에서만 거른다 (O-7)
   final String query;
 
+  /// 관련순의 기준 검색어 (검색 탭: 이미 거른 결과를 넘긴다). 비면 관련순을 고를 수 없다
+  final String rankBy;
+
   /// 격자 위에 함께 스크롤되는 머리 (검색의 설명 후보)
   final Widget? header;
   final Loaders loaders;
@@ -167,6 +174,15 @@ class SectionListView extends StatefulWidget {
 
 class _SectionListViewState extends State<SectionListView> {
   late KitSort _sort = widget.sort;
+
+  /// 정렬을 직접 골랐나 — 안 골랐으면 화면이 준 값을 따른다 (검색어를 치면 관련순, 지우면 최신순)
+  bool _sortPicked = false;
+  KitSort get _sortNow {
+    final s = _sortPicked ? _sort : widget.sort;
+    return s == KitSort.relevance && _rankText.isEmpty ? KitSort.newest : s;
+  }
+
+  String get _rankText => widget.rankBy.isNotEmpty ? widget.rankBy : widget.query;
   KitFilter _ownFilter = KitFilter();
   FilterCarry? _ownCarry;
   bool _ownGrid = true;
@@ -247,7 +263,11 @@ class _SectionListViewState extends State<SectionListView> {
     ];
     // 가격순: 고른 돈(없으면 원)의 정가로 먼저, 다른 돈만 있는 상품은 그 뒤에 그 돈으로 — 환산해 섞지 않는다
     final currency = currencyFor(list, _filter.preferredCurrency);
-    switch (_sort) {
+    switch (_sortNow) {
+      case KitSort.relevance:
+        final q = _rankText;
+        final score = {for (final k in list) k.id: kitRelevance(k, q)};
+        mergeSort(list, compare: (a, b) => score[b.id]!.compareTo(score[a.id]!)); // 같은 점수는 최신순 그대로
       case KitSort.newest:
         break; // GET 정렬 그대로
       case KitSort.release:
@@ -409,11 +429,19 @@ class _SectionListViewState extends State<SectionListView> {
               final s = await showPickSheet(
                 context,
                 title: tr('정렬'),
-                values: KitSort.values,
-                current: _sort,
+                values: [
+                  for (final s in KitSort.values)
+                    if (s != KitSort.relevance || _rankText.isNotEmpty) s,
+                ],
+                current: _sortNow,
                 label: (s) => s.label,
               );
-              if (s != null) setState(() => _sort = s); // STATE: 정렬 → 순서
+              if (s != null) {
+                setState(() {
+                  _sort = s; // STATE: 정렬 → 순서
+                  _sortPicked = true;
+                });
+              }
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -423,7 +451,7 @@ class _SectionListViewState extends State<SectionListView> {
                   Icon(Icons.swap_vert, size: Gp.iM, color: Gp.muted),
                   const SizedBox(width: 2),
                   Text(
-                    _sort.label,
+                    _sortNow.label,
                     style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
                   ),
                 ],
