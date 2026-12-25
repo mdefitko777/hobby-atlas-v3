@@ -84,6 +84,15 @@ class ChannelPickScreen extends StatefulWidget {
 class _ChannelPickScreenState extends State<ChannelPickScreen> {
   late final Set<String> _picked = {...widget.initial};
 
+  @override
+  void initState() {
+    super.initState();
+    // 닌텐도 · 이펙트는 앱 안 그림이 없어 공식 그림이 오기 전엔 첫 글자만 보였다 → 그림 파일부터 받고 다시 그린다
+    widget.catalog.loadChannelCovers().then((_) {
+      if (mounted) setState(() {});
+    }, onError: (Object _) {});
+  }
+
   void _toggle(String id) => setState(() => _picked.contains(id) ? _picked.remove(id) : _picked.add(id));
 
   @override

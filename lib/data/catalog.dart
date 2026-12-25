@@ -883,6 +883,9 @@ class Catalog extends ChangeNotifier {
   /// + 그 그림의 모양 · 바탕색 (`kind` · `bg` · `fg`, 채널은 `cover_kind` · `cover_bg` · `cover_fg`) → …Styles
   /// + 로고가 없는 종류의 아이콘 종류 (`line_icons.<채널>.<등급 코드>` = goods · plush …) → lineIcons
   /// 파싱한 값은 캐시에 남기지 않고 열 때마다 이 파일에서 다시 읽어 mapVersion 을 올릴 일이 없다
+  /// 처음 채널 고르기 화면 — 받기가 끝나기 전이라 그림이 아직 없다 (atlas-groups.json 은 없으면 바로 받는다)
+  Future<void> loadChannelCovers() => _loadChannelCovers();
+
   Future<void> _loadChannelCovers() async {
     final groups = jMap(await aux('atlas-groups.json'));
     final ch = jMap(groups['channels']);
