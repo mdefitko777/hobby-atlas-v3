@@ -15,6 +15,7 @@ import '../api.dart';
 import '../clock.dart';
 import '../data/catalog.dart';
 import '../data/user_store.dart';
+import '../l10n/l10n.dart';
 import '../logic/data_labels.dart';
 import '../logic/kit_rules.dart';
 import '../marks.dart';
@@ -28,7 +29,10 @@ import 'm_friends_drawer.dart' show SpecialFeed;
 import 'v_share_sheet.dart' show openCollectionShare;
 
 class MyPageView extends StatefulWidget {
-  const MyPageView({super.key, required this.loaders, this.onJump, this.query = '', this.filter});
+  const MyPageView({super.key, required this.loaders, this.onJump, this.onGoSearch, this.query = '', this.filter});
+
+  /// 좋아요 · 구매함이 다 비었을 때 「검색하러 가기」 (컬렉션 탭 빈 상태와 같은 단추)
+  final VoidCallback? onGoSearch;
   final Loaders loaders;
 
   /// A-25 찾기 · 필터 (홈 검색창 자리의 FindBar)
@@ -81,18 +85,42 @@ class _MyPageViewState extends State<MyPageView> {
             onShare: () => openCollectionShare(context, loaders: widget.loaders),
           ),
         ),
+        if (liked.isEmpty && owned.isEmpty && plain && widget.onGoSearch != null)
+          // 처음 쓰는 사람: 빈 아이콘 셋만 보이던 자리 (2026-12-25) — 무엇을 하면 채워지는지 한 문장 + 검색 단추
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Column(
+              children: [
+                Text(
+                  tr('상품 상세에서 좋아요나 구매함을 누르면 여기에 모여요.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: Gp.t14, color: Gp.muted),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  key: const Key('my-page-go-search'),
+                  onPressed: widget.onGoSearch,
+                  icon: const Icon(Icons.search, size: Gp.iM),
+                  label: Text(tr('검색하러 가기')),
+                ),
+              ],
+            ),
+          ),
         _Section(
           icon: LikedIcon(size: Gp.iM),
+          title: tr('좋아요'),
           onMore: () => widget.onJump?.call(CollectionJump.liked),
           child: _LikedSoon(kits: liked, loaders: widget.loaders),
         ),
         _Section(
           icon: OwnedIcon(size: Gp.iS),
+          title: tr('구매함'),
           onMore: () => widget.onJump?.call(CollectionJump.owned),
           child: _OwnedRow(kits: owned.take(12).toList(), loaders: widget.loaders),
         ),
         _Section(
           icon: Icon(Icons.star_rounded, size: Gp.iM, color: Gp.star),
+          title: tr('특별 관심'),
           child: const SpecialFeed(), // 친구 서랍과 같은 것 (2026-12-15 하나로)
         ),
       ],
@@ -102,8 +130,11 @@ class _MyPageViewState extends State<MyPageView> {
 
 /// 섹션 = 흰 띠 + 머리 아이콘 하나 (글자 제목 없음) + ›
 class _Section extends StatelessWidget {
-  const _Section({required this.icon, required this.child, this.onMore});
+  const _Section({required this.icon, required this.title, required this.child, this.onMore});
   final Widget icon;
+
+  /// 아이콘 옆 이름 (아이콘만으로는 ★ 가 무엇인지 몰랐다, 2026-12-25)
+  final String title;
   final Widget child;
   final VoidCallback? onMore;
 
@@ -117,6 +148,11 @@ class _Section extends StatelessWidget {
           Row(
             children: [
               icon,
+              const SizedBox(width: 6),
+              Text(
+                title,
+                style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.ink),
+              ),
               const Spacer(),
               if (onMore != null)
                 InkWell(

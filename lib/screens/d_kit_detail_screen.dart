@@ -139,6 +139,15 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
 
   Kit get k => widget.kit;
 
+  /// 사진 아래로 내려갔나 — 그러면 뒤로 · 공유 · ? 뒤에 바탕 띠를 깐다 (글자가 단추 밑으로 지나가 겹치던 것, 2026-12-25)
+  final _scrolled = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
+
   /// D-5h 이 상품의 재판매 소식 (파일이 없으면 빈 목록 → 칸 숨김)
   List<RestockEvent> _restocks = const [];
 
@@ -290,33 +299,30 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
           final info = _info(context);
           return Stack(
             children: [
-              if (wide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: ColoredBox(
-                        color: Gp.panel,
-                        child: SafeArea(child: Center(child: gallery)),
+              NotificationListener<ScrollUpdateNotification>(
+                onNotification: (n) {
+                  if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled.value = n.metrics.pixels > 24;
+                  return false;
+                },
+                child: wide ? _wideBody(box, gallery, info) : _narrowBody(gallery, info),
+              ),
+              // 내려간 뒤에는 단추 뒤에 바탕 띠 (사진 위에서는 투명)
+              ValueListenableBuilder<bool>(
+                valueListenable: _scrolled,
+                builder: (context, on, _) => IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: on ? 1 : 0,
+                    duration: const Duration(milliseconds: 160),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Gp.bg,
+                        border: Border(bottom: BorderSide(color: Gp.line)),
                       ),
+                      child: SafeArea(bottom: false, child: const SizedBox(height: 56, width: double.infinity)),
                     ),
-                    SizedBox(
-                      width: (box.maxWidth * 0.46).clamp(360.0, 560.0),
-                      child: ListView(padding: const EdgeInsets.only(top: 56), children: info),
-                    ),
-                  ],
-                )
-              else
-                ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    ColoredBox(
-                      color: Gp.panel,
-                      child: SafeArea(bottom: false, child: gallery),
-                    ),
-                    ...info,
-                  ],
+                  ),
                 ),
+              ),
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(4),
@@ -355,6 +361,35 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
       ),
     );
   }
+
+  /// D-13 넓은 칸: 왼쪽 사진 · 오른쪽 정보
+  Widget _wideBody(BoxConstraints box, Widget gallery, List<Widget> info) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: ColoredBox(
+          color: Gp.panel,
+          child: SafeArea(child: Center(child: gallery)),
+        ),
+      ),
+      SizedBox(
+        width: (box.maxWidth * 0.46).clamp(360.0, 560.0),
+        child: ListView(padding: const EdgeInsets.only(top: 56), children: info),
+      ),
+    ],
+  );
+
+  /// 좁은 칸: 사진 아래로 정보
+  Widget _narrowBody(Widget gallery, List<Widget> info) => ListView(
+    padding: EdgeInsets.zero,
+    children: [
+      ColoredBox(
+        color: Gp.panel,
+        child: SafeArea(bottom: false, child: gallery),
+      ),
+      ...info,
+    ],
+  );
 
   /// D-18 상품 카드 (사진 + QR) — 시트에서 공유 · 저장 · 링크만 보내기 (2026-12-15)
   Future<void> _share() => openKitShare(context, k, onLink: _shareLink, loaders: widget.loaders);

@@ -460,7 +460,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
       );
     }
     if (kits.isEmpty && _tab == _Tab.preorder) {
-      return EmptyView(icon: preorderIcon, message: tr('기다리는 예약이 없어요'), detail: tr('상품 상세의 예약 칸에 적으면 여기에 모여요'));
+      return EmptyView(icon: preorderIcon, message: tr('기다리는 예약이 없어요'), detail: tr('상품 상세에서 「예약 적기」를 누르면 여기에 모여요.'));
     }
     if (kits.isEmpty) {
       final empty = EmptyView(

@@ -130,7 +130,12 @@ class Marks extends InheritedWidget {
     set(k, owned: before != CollectStatus.owned);
     showToast(
       context,
-      before == CollectStatus.owned ? tr('구매함에서 뺐어요') : trf('「{name}」 구매함에 넣었어요', {'name': k.name}),
+      before == CollectStatus.owned
+          ? tr('구매함에서 뺐어요')
+          // 좋아요였으면 ♡ 가 꺼지는 것을 알린다 (말없이 사라져 잘못 눌린 줄 알았다, 2026-12-25)
+          : before == CollectStatus.wanted
+          ? trf('「{name}」 좋아요 → 구매함으로 옮겼어요', {'name': k.name})
+          : trf('「{name}」 구매함에 넣었어요', {'name': k.name}),
       onUndo: () => _restore(k, before),
     );
   }

@@ -106,7 +106,8 @@ const _tabs = <(IconData, IconData, String)>[
 ];
 
 /// 홈 안내 = 위 줄 + 홈 (처음 앱을 열 때 · 서랍 › 사용법)
-CoachTour get homeTour => CoachTour('home', tr('홈'), [...topRowSteps, ...homeSteps]);
+// 처음 한 번: 아바타 · 레벨 · 손잡이 · 검색 · 알림 · 채널 관리 · 카메라 · 필터 (보이는 단추만, 2026-12-25 손잡이 · ≡ · 필터가 빠져 있었다)
+CoachTour get homeTour => CoachTour('home', tr('홈'), [...topRowSteps, ...homeSteps], first: 8);
 
 /// S-19 위 줄 안내 (네 탭 공통 — 홈 안내 앞에)
 List<CoachStep> get topRowSteps => [
@@ -121,6 +122,13 @@ List<CoachStep> get topRowSteps => [
     tr('수집 레벨'),
     tr('상품을 많이 모으면 레벨이 올라가요.'),
     target: const Key('shell-level'),
+  ),
+  // 아직 손잡이를 정하지 않은 기기에만 보이는 빨간 점 단추 (안 보이면 처음 안내에서 저절로 빠진다)
+  CoachStep(
+    Icons.style_outlined,
+    tr('태그 도감 손잡이'),
+    tr('빨간 점이 있는 이 단추를 누르면 메자스타와 베이 도감을 여는 손잡이를 켤 수 있어요.'),
+    target: const Key('tag-edge-intro'),
   ),
   CoachStep(Icons.system_update_alt, tr('새 버전'), tr('새 버전이 나오면 이 아이콘이 생겨요.'), card: true),
   CoachStep.dot(Gp.danger, tr('빨간 점'), tr('친구 요청이 오면 빨간 점이 생기고 아바타를 눌러 답할 수 있어요.')),
@@ -626,6 +634,8 @@ class _AppShellState extends State<AppShell> {
             onMyChannelsChanged: _setChannels,
             channel: _tabChannels[0],
             onChannelChanged: (id) => _pickChannel(0, id),
+            onJump: _jumpTo, // My Page 숫자 · › → 컬렉션 탭 (빠져 있어서 눌러도 아무 일이 없었다, 2026-12-25)
+            onGoSearch: _goSearch,
             loaders: widget.loaders,
           )
         : i == 1
@@ -717,6 +727,13 @@ class _AppShellState extends State<AppShell> {
       onScroll: (shown) {
         if (shown != _barShown) setState(() => _barShown = shown); // STATE: 스크롤 방향 → 탭 바 숨김/표시
       },
+    );
+    // 상세 칸이 들어가는 아래 탭 바(오른쪽 칸 아래 · 아래 전체)는 내용 위에 띄우지 않고 밑에 붙인다 —
+    // 띄우면 상세 아래 줄(좋아요 · 구매함)을 덮고, 스크롤로 숨기면 구석으로 간 카메라가 구매함을 덮었다 (2026-12-25)
+    Widget docked(Widget child) => _DockedLayout(
+      body: child,
+      bar: _BottomBar(index: _tab, onSelect: pickTab),
+      camera: _CameraButton(onTap: _openAdd),
     );
     final narrow = side == TabSide.bottom ? barred(body) : body;
     // R-12 오른쪽 끝 태그 도감 손잡이 — 포켓몬 채널을 골랐고 켜 둔 기기만
@@ -826,8 +843,8 @@ class _AppShellState extends State<AppShell> {
               : twoPane
               ? switch (side) {
                   // S-12 반반 화면 — 탭 줄은 설정 › 탭 자리대로
-                  TabSide.bottomFull => barred(SplitView(left: body, right: const DetailPaneView())),
-                  TabSide.bottomRight => SplitView(left: body, right: barred(const DetailPaneView())),
+                  TabSide.bottomFull => docked(SplitView(left: body, right: const DetailPaneView())),
+                  TabSide.bottomRight => SplitView(left: body, right: docked(const DetailPaneView())),
                   _ => SplitView(
                     left: narrow,
                     right: const DetailPaneView(),
@@ -1009,6 +1026,41 @@ class _NarrowLayout extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 넓은 화면에서 상세 칸 밑의 탭 바 — 내용 아래에 붙여 두고 숨기지 않는다 (카메라는 늘 바 가운데)
+class _DockedLayout extends StatelessWidget {
+  const _DockedLayout({required this.body, required this.bar, required this.camera});
+
+  final Widget body;
+  final Widget bar;
+  final Widget camera;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return Column(
+      children: [
+        // 아래 안전 여백은 탭 바가 가진다 → 내용 칸은 바닥에 닿지 않는다
+        Expanded(
+          child: MediaQuery(
+            data: mq.copyWith(padding: mq.padding.copyWith(bottom: 0), viewPadding: mq.viewPadding.copyWith(bottom: 0)),
+            child: body,
+          ),
+        ),
+        Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            bar,
+            Padding(
+              padding: const EdgeInsets.only(top: (_barHeight - _cameraSize) / 2),
+              child: camera,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

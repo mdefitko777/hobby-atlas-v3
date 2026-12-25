@@ -66,6 +66,7 @@ class HomeScreen extends StatefulWidget {
     this.onChannelChanged,
     this.leading,
     this.onJump,
+    this.onGoSearch,
     this.loaders = const Loaders(),
   });
 
@@ -74,6 +75,9 @@ class HomeScreen extends StatefulWidget {
 
   /// My Page 의 숫자 · › → 컬렉션 탭 (앱 셸이 든다)
   final ValueChanged<CollectionJump>? onJump;
+
+  /// My Page 가 비었을 때 「검색하러 가기」 → 검색 탭
+  final VoidCallback? onGoSearch;
 
   /// 앱 셸이 든 이 탭의 채널 · 고르면 셸에 알림 (채널 맞춰 보기, ChannelScope)
   final String? channel;
@@ -398,6 +402,7 @@ class _HomeScreenState extends State<HomeScreen> with ChannelScope {
                 // A-21~25
                 loaders: widget.loaders,
                 onJump: widget.onJump,
+                onGoSearch: widget.onGoSearch,
                 filter: _mineFilter,
               ),
             if (!_mine && heroes.isNotEmpty)
