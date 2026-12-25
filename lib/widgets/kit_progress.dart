@@ -7,7 +7,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import '../format.dart';
 import '../l10n/l10n.dart';
 import '../logic/collection_rules.dart' show ScanDupKind, scanDuplicate;
-import '../logic/form_rules.dart' show PreorderProblem, preorderProblem;
+import '../logic/form_rules.dart' show PreorderProblem, preorderProblem, purchasePriceProblem;
 import '../logic/preorder.dart';
 import '../marks.dart';
 import '../models.dart';
@@ -120,8 +120,20 @@ class _PreorderSheetState extends State<_PreorderSheet> {
   late final _shop = TextEditingController(text: _old?.shop ?? '');
   late final _price = TextEditingController(text: _old?.price?.toString() ?? '');
   late final _deposit = TextEditingController(text: _old?.deposit?.toString() ?? '');
-  late final _arrival = TextEditingController(text: _old?.arrival ?? '');
+  // 새 예약은 상품의 발매 달을 미리 적어 둔다 (예약 상품은 보통 그 달에 온다)
+  late final _arrival = TextEditingController(text: _old?.arrival ?? _upcomingMonth(widget.kit.date));
+
+  static String _upcomingMonth(String date) {
+    final ym = normalizeArrival(date.length >= 7 ? date.substring(0, 7) : date);
+    final now = DateTime.now();
+    final thisMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    return ym.isNotEmpty && ym.compareTo(thisMonth) >= 0 ? ym : '';
+  }
+
   late bool _paid = _old?.paid ?? false;
+
+  // 잘못 적은 칸 아래에 바로 보인다 (토스트는 시트 뒤 화면에 떠서 가려진다)
+  String? _priceError, _depositError, _arrivalError;
 
   @override
   void dispose() {
@@ -131,14 +143,33 @@ class _PreorderSheetState extends State<_PreorderSheet> {
     super.dispose();
   }
 
-  Widget _field(String key, TextEditingController c, String hint, {bool number = false, String suffix = ''}) => Padding(
+  Widget _field(
+    String key,
+    TextEditingController c,
+    String hint, {
+    bool number = false,
+    String suffix = '',
+    String? error,
+  }) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: TextField(
       key: ValueKey('pre-$key'),
       controller: c,
       keyboardType: number ? TextInputType.number : TextInputType.text,
       inputFormatters: number ? [FilteringTextInputFormatter.digitsOnly] : null,
-      decoration: InputDecoration(hintText: hint, suffixText: suffix.isEmpty ? null : suffix),
+      decoration: InputDecoration(
+        hintText: hint,
+        // 단위는 비어 있을 때도 보이게 (엔 정가를 그대로 적지 않게)
+        suffixIcon: suffix.isEmpty
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Text(suffix, style: TextStyle(color: Gp.muted)),
+              ),
+        suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+        errorText: error,
+        errorMaxLines: 2,
+      ),
     ),
   );
 
@@ -155,18 +186,19 @@ class _PreorderSheetState extends State<_PreorderSheet> {
 
   void _save() {
     final a = normalizeArrival(_arrival.text);
-    if (_arrival.text.trim().isNotEmpty && a.isEmpty) {
-      showToast(widget.host, tr('도착 예정은 2026-12 또는 2026-12-15처럼 적어요'));
-      return;
-    }
     final money = preorderProblem(_price.text, _deposit.text);
-    if (money != null) {
-      showToast(widget.host, switch (money) {
-        PreorderProblem.tooBig => tr('1,000만 원까지 적을 수 있어요'),
+    final tooBig = tr('1,000만 원까지 적을 수 있어요');
+    setState(() {
+      // STATE: 칸 아래 오류 글자 (시트 안)
+      _arrivalError = _arrival.text.trim().isNotEmpty && a.isEmpty ? tr('도착 예정은 2026-12 또는 2026-12-15처럼 적어요') : null;
+      _priceError = money == PreorderProblem.tooBig && purchasePriceProblem(_price.text) != null ? tooBig : null;
+      _depositError = switch (money) {
+        PreorderProblem.tooBig when _priceError == null => tooBig,
         PreorderProblem.depositOverTotal => tr('예약금이 총액보다 많아요'),
-      });
-      return;
-    }
+        _ => null,
+      };
+    });
+    if (_arrivalError != null || money != null) return;
     final next = Preorder(
       shop: _shop.text.trim(),
       price: _won(_price.text),
@@ -207,12 +239,16 @@ class _PreorderSheetState extends State<_PreorderSheet> {
           _field('shop', _shop, tr('가게 (예: 프리미엄 반다이)')),
           Row(
             children: [
-              Expanded(child: _field('price', _price, tr('총액'), number: true, suffix: tr('원'))),
+              Expanded(
+                child: _field('price', _price, tr('총액'), number: true, suffix: tr('원'), error: _priceError),
+              ),
               const SizedBox(width: 8),
-              Expanded(child: _field('deposit', _deposit, tr('예약금'), number: true, suffix: tr('원'))),
+              Expanded(
+                child: _field('deposit', _deposit, tr('예약금'), number: true, suffix: tr('원'), error: _depositError),
+              ),
             ],
           ),
-          _field('arrival', _arrival, tr('도착 예정 (2026-12 · 2026-12-15)')),
+          _field('arrival', _arrival, tr('도착 예정 (2026-12 · 2026-12-15)'), error: _arrivalError),
           SquareSegments<bool>(
             values: const [false, true],
             current: _paid,

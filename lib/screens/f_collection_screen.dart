@@ -503,10 +503,12 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
       0,
       (s, k) => s + (_paid(k).krw ?? 0) * me.quantityOf(k.id),
     ); // 적은 구매가, 없으면 한국 정가(없으면 일본 정가 × 환율) — 합계에만 (내 정보 총 지출과 같은 셈)
+    // 구매가를 안 적은 상품이 섞이면 실제 쓴 돈이 아니다 → ≈ (줄에는 환산 값을 보이지 않으니 합계에서만 표시)
+    final spentGuess = kits.any((k) => _paid(k).estimate && _paid(k).krw != null);
     final pre = {for (final k in kits) k.id: ?me.preorderOf(k.id)};
     final due = pre.values.fold<int>(0, (s, p) => s + p.due);
     final summary = ListSummary(key: const ValueKey('list-summary'), switch (_tab) {
-      _Tab.owned => [('$pieces', tr('상품 수')), (won(spent), tr('지출 합계'))],
+      _Tab.owned => [('$pieces', tr('상품 수')), ('${spentGuess ? '≈ ' : ''}${won(spent)}', tr('지출 합계'))],
       _Tab.preorder => [('${kits.length}', tr('예약')), if (due > 0) (won(due), tr('결제 예정'))],
       _Tab.liked => [
         ('$pieces', tr('상품 수')),

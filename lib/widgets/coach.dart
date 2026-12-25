@@ -103,6 +103,9 @@ abstract final class Coach {
     Future<void>.delayed(const Duration(milliseconds: 600), () {
       if (!context.mounted || showing || _seen.contains(tour.id)) return;
       if (ModalRoute.of(context)?.isCurrent == false) return; // 그 사이 다른 화면을 열었다
+      // 가리킬 단추가 하나도 안 보이면 그 사이 다른 화면(설정 · 서랍 …)이 덮은 것 — 본 것으로 치지 않고 다음에 연다.
+      // (탭 안내가 설정 화면 가운데에 엉뚱하게 뜨던 일, 2026-12-25)
+      if (tour.steps.any((s) => !s.card) && !tour.steps.any((s) => _find(context, s) != null)) return;
       _seen.add(tour.id);
       _save().ignore();
       show(context, tour, count: tour.first, pointedOnly: true);
