@@ -145,8 +145,18 @@ double productTileHeight(BuildContext context, double imageWidth, {double imageA
 /// 한국어 낱말 안에서 줄이 바뀌지 않게 (Flutter 는 한글을 글자마다 끊는다 — '베이블레이 / 드 X').
 /// 글자 사이에 단어 이음표(U+2060)를 넣어 띄어쓰기 · 붙임표(-) 뒤에서만 끊는다 ('Hi- / Resolution Model').
 /// 한 낱말이 칸보다 길면 그때만 글자에서 — 분류 칸은 [fitCategoryName] 이 글자를 줄여 그것도 막는다
-String keepWords(String s) =>
-    s.split(' ').map((w) => w.split('-').map((p) => p.characters.join(_wordJoiner)).join('$_wordJoiner-')).join(' ');
+/// 한 글자 낱말(「베이블레이드 X」의 X)은 앞 낱말에 붙여 혼자 줄을 넘어가지 않게 한다 (2026-12-25)
+String keepWords(String s) {
+  final words = [
+    for (final w in s.split(' ')) w.split('-').map((p) => p.characters.join(_wordJoiner)).join('$_wordJoiner-'),
+  ];
+  final out = StringBuffer();
+  for (var i = 0; i < words.length; i++) {
+    if (i > 0) out.write(words[i].characters.length == 1 ? '\u00A0' : ' ');
+    out.write(words[i]);
+  }
+  return out.toString();
+}
 
 /// 단어 이음표 U+2060 (보이지 않음)
 final _wordJoiner = String.fromCharCode(0x2060);

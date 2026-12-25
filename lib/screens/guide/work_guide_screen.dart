@@ -47,7 +47,9 @@ class WorkGuideScreen extends StatefulWidget {
 class _WorkGuideScreenState extends State<WorkGuideScreen> {
   /// G-9 찾기 글자 · 도감 필터 (시트 재료는 GundamGuide 가 지금 작품들로 채운다)
   late String _query = widget.initialQuery;
-  late final _ctrl = GuideFilterController()..filter = widget.initialFilter?.copy() ?? GuideFilter();
+  // 기체는 상품이 많은 것부터 (데이터 순서면 도다이 YS 같은 것이 주역기보다 앞에 왔다, 2026-12-25)
+  late final _ctrl = GuideFilterController()
+    ..filter = ((widget.initialFilter?.copy() ?? GuideFilter())..setBase(GuideSort.kits));
 
   @override
   void initState() {

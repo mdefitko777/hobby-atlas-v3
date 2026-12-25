@@ -92,7 +92,16 @@ class GuideFilter {
   final Set<String> types = {};
   final Set<String> groups = {};
   bool withKits = false;
+
+  /// 이 도감의 처음 정렬 — 배지 수에 넣지 않고 「초기화」가 돌아가는 값 (건담 작품 안 기체는 상품 수, 2026-12-25)
+  GuideSort base = GuideSort.number;
   GuideSort sort = GuideSort.number;
+
+  /// 처음 정렬을 [s] 로 (아직 고르지 않았으면 지금 정렬도)
+  void setBase(GuideSort s) {
+    if (sort == base) sort = s;
+    base = s;
+  }
 
   /// 필터 아이콘 배지 숫자 (정렬도 하나로 센다)
   int get count =>
@@ -101,7 +110,7 @@ class GuideFilter {
       (types.isEmpty ? 0 : 1) +
       (groups.isEmpty ? 0 : 1) +
       (withKits ? 1 : 0) +
-      (sort == GuideSort.number ? 0 : 1);
+      (sort == base ? 0 : 1);
 
   bool get active => count > 0;
 
@@ -138,6 +147,7 @@ class GuideFilter {
     ..types.addAll(types)
     ..groups.addAll(keepGroups ? groups : const <String>{})
     ..withKits = withKits
+    ..base = base
     ..sort = sort;
 
   void clear() {
@@ -146,6 +156,6 @@ class GuideFilter {
     types.clear();
     groups.clear();
     withKits = false;
-    sort = GuideSort.number;
+    sort = base;
   }
 }

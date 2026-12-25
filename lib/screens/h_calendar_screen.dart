@@ -725,9 +725,14 @@ class _CalendarScreenState extends State<CalendarScreen> with ChannelScope, Sing
     _anchorPlaced = anchor != null || anchorUndated;
     return [
       for (final d in days) ...[
-        _DayHeader(key: d == anchor ? _anchorKey : null, date: DateTime(_month.year, _month.month, d)), // H-5
+        // D-n 은 날짜 머리에 한 번 (줄마다 같은 빨간 D-DAY 가 늘어서던 것, 2026-12-25). 줄에는 PB 예약 마감만
+        _DayHeader(
+          key: d == anchor ? _anchorKey : null,
+          date: DateTime(_month.year, _month.month, d),
+          dday: _dday(d),
+        ), // H-5
         for (final e in shown.where((e) => e.day == d))
-          _EventRow(key: _rowKey(e), event: e, dday: e.tag == '구매' ? '' : _dday(d), loaders: widget.loaders),
+          _EventRow(key: _rowKey(e), event: e, dday: e.tag == 'PB 예약 마감' ? _dday(d) : '', loaders: widget.loaders),
       ],
       if (undated.isNotEmpty) ...[
         SectionHeader(
@@ -1039,8 +1044,11 @@ class _DayCell extends StatelessWidget {
 }
 
 class _DayHeader extends StatelessWidget {
-  const _DayHeader({super.key, required this.date});
+  const _DayHeader({super.key, required this.date, this.dday = ''});
   final DateTime date;
+
+  /// D-n · D-DAY (지난 날은 빈칸)
+  final String dday;
 
   @override
   Widget build(BuildContext context) {
@@ -1048,9 +1056,14 @@ class _DayHeader extends StatelessWidget {
     final wd = _weekdays[date.weekday % 7];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-      child: Text(
-        byLang(ko: '$md ($wd)', zh: '$md（周$wd）'),
-        style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600),
+      child: Row(
+        children: [
+          Text(
+            byLang(ko: '$md ($wd)', zh: '$md（周$wd）'),
+            style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600),
+          ),
+          if (dday.isNotEmpty) ...[const SizedBox(width: 8), DateTag(dday, urgent: dday == 'D-DAY')],
+        ],
       ),
     );
   }
