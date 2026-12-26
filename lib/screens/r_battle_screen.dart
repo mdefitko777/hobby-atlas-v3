@@ -843,9 +843,8 @@ class _BattleScreenState extends State<BattleScreen> {
   List<MzFighter> _myFighters() => [for (final c in _my) ?(c == null ? null : fighterOf(c))];
 
   /// 「하트」 에 쓸 사람 — 같이 쓰는 도감이 없으면 나, 고른 적이 없으면 둘이서는 둘 다
-  HeartWho _heartWho(BuildContext context) => heartBook(context) == null
-      ? HeartWho.me
-      : _heartWhoSet ?? (_mode == MzMode.duo ? HeartWho.both : HeartWho.me);
+  HeartWho _heartWho(BuildContext context) =>
+      heartBook(context) == null ? HeartWho.me : _heartWhoSet ?? (_mode == MzMode.duo ? HeartWho.both : HeartWho.me);
 
   /// 빈 칸이 남았을 때 꼭 쳐야 하는 팀 칸 (고른 태그의 자리)
   List<int> _useSlots() {
@@ -898,13 +897,13 @@ class _BattleScreenState extends State<BattleScreen> {
     return [
       for (final (i, c) in _my.indexed)
         if (stale)
-          (card: c, auto: false, turns: null)
+          (card: c, auto: false, turns: null, k: null)
         else if (c != null)
-          (card: c, auto: false, turns: at[i] == null ? null : turns[at[i]!])
+          (card: c, auto: false, turns: at[i] == null ? null : turns[at[i]!], k: at[i])
         else if (left.isNotEmpty && data.byTag[plan!.team[left.first].id] != null)
-          (card: data.byTag[plan.team[left.first].id], auto: true, turns: turns[left.removeAt(0)])
+          (card: data.byTag[plan.team[left.first].id], auto: true, turns: turns[left.first], k: left.removeAt(0))
         else
-          (card: null, auto: false, turns: null),
+          (card: null, auto: false, turns: null, k: null),
     ];
   }
 
@@ -1012,6 +1011,127 @@ class _BattleScreenState extends State<BattleScreen> {
     );
     if (c == null || !mounted) return;
     _change(data, () => _mate[i] = c); // STATE: 같이 하는 사람 칸
+  }
+
+  /// 조합에서 앱이 채운 칸 (직접 고른 태그가 아닌 것) — 작은 칸에서 흐리게
+  List<bool> _autoOf(MzPlan p) {
+    final mine = [for (final f in _myFighters()) f.id];
+    return [for (final f in p.team) !mine.remove(f.id)];
+  }
+
+  /// RB-21 점선 칸 하나의 후보 (2026-12-27 주인) — 그 칸만 바꾼 조합을 총피해 순으로. 위 칸 줄: 전체 · 보유 · 하트
+  /// (아이콘만 — 글자는 추천 고르기 줄에 있다). 고르면 그 칸에 넣는다(직접 고른 것처럼). 마지막 줄 = 예전 태그 고르기
+  Future<void> _openSlot(MzData data, int i, MzPlan plan, int k) {
+    final setup = _setup;
+    if (setup == null) return _pickMy(data, i);
+    final store = Marks.read(context).store;
+    final loved = heartsFor(store, heartBook(context), _heartWho(context), union: true);
+    final use = _useSlots();
+    final copies = mzCopiesOf(store);
+    var pick = _pick;
+    final asks = <MzPick, Future<List<(MzFighter, MzPlan)>>>{};
+    Future<List<(MzFighter, MzPlan)>> ask(MzPick p) => asks[p] ??= () {
+      final pool = [
+        for (final c in _pool(data, store, onlyMine: p != MzPick.all))
+          if (fighterOf(c) case final f? when p != MzPick.hearts || (loved[f.id] ?? 0) > 0) f,
+      ];
+      final limit = MzLimit(maxSame: _rules.maxSame, copies: copies, strict: p != MzPick.all);
+      return slotOptioner(plan.team, k, use, pool, setup, limit);
+    }();
+    return showGpSheet<void>(
+      context,
+      tall: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (context, setSheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Gp.gutter - 8, 0, Gp.gutter, 4),
+              child: Row(
+                children: [
+                  for (final p in MzPick.values)
+                    IconButton(
+                      key: ValueKey('battle-slot-pick-${p.name}'),
+                      tooltip: tr(p.label),
+                      isSelected: pick == p,
+                      icon: Icon(p.icon, color: pick == p ? Gp.accent : Gp.faint),
+                      onPressed: () => setSheet(() => pick = p), // STATE: 후보 태그 범위
+                    ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: FutureBuilder<List<(MzFighter, MzPlan)>>(
+                key: ValueKey(pick),
+                future: ask(pick),
+                builder: (context, snap) {
+                  final rows = snap.data;
+                  if (rows == null) return const Padding(padding: EdgeInsets.all(24), child: LoadingView());
+                  return ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 16),
+                    children: [
+                      if (rows.isEmpty) EmptyView(message: tr('맞는 태그 없음')),
+                      for (final (j, (f, p)) in rows.indexed)
+                        if (data.byTag[f.id] case final c?)
+                          InkWell(
+                            key: ValueKey('battle-slot-$j'),
+                            borderRadius: BorderRadius.circular(Gp.radius),
+                            onTap: () {
+                              Navigator.pop(sheet);
+                              _change(data, () {
+                                _my[i] = c; // STATE: 점선 칸에 후보 넣기
+                                _sel = 'my';
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                children: [
+                                  BattlePic(c, size: 46),
+                                  if (loved[f.id] case final h? when h > 0) ...[
+                                    const SizedBox(width: 4),
+                                    HeartLevel(h.clamp(1, 3), size: 11, compact: true),
+                                  ],
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      c.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
+                                    ),
+                                  ),
+                                  WinTag(p),
+                                  const SizedBox(width: 8),
+                                  TotalHit(p, size: Gp.t16),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ListTile(
+                        key: const ValueKey('battle-slot-all'),
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.grid_view_outlined, color: Gp.muted),
+                        title: Text(
+                          tr('전체 태그'),
+                          style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
+                        ),
+                        onTap: () {
+                          Navigator.pop(sheet);
+                          _pickMy(data, i);
+                        },
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _pickMy(MzData data, int i) async {
@@ -1197,10 +1317,7 @@ class _BattleScreenState extends State<BattleScreen> {
             ruleLabel(tr('추천 배열')),
             Row(
               children: [
-                for (final (wide, icon, label) in [
-                  (true, Icons.swap_horiz, '가로'),
-                  (false, Icons.swap_vert, '세로'),
-                ]) ...[
+                for (final (wide, icon, label) in [(true, Icons.swap_horiz, '가로'), (false, Icons.swap_vert, '세로')]) ...[
                   if (!wide) const SizedBox(width: 8),
                   Expanded(
                     child: _ChoiceTile(
@@ -1326,6 +1443,19 @@ class _BattleScreenState extends State<BattleScreen> {
     return [
       header,
       _pickRow(data),
+      if (heartBook(context) case final book? when _pick == MzPick.hearts)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 6),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            // 같이 쓰는 도감 — 누구 하트로 (아바타만)
+            child: HeartWhoTabs(
+              book: book,
+              who: _heartWho(context),
+              onPick: (w) => _change(data, () => _heartWhoSet = w), // STATE: 하트 사람
+            ),
+          ),
+        ),
       if (_pick == MzPick.hearts && !owned.any((id) => store.tagHeart(id) > 0))
         Padding(
           padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 4),
@@ -1385,6 +1515,9 @@ class _BattleScreenState extends State<BattleScreen> {
     }
 
     int? cmpOf(String k) => _cmp.contains(k) ? _cmp.indexOf(k) : null;
+    // 「하트」 추천이면 그림 아래 하트 (고른 사람 것 — 둘 다면 합)
+    final loved = _pick == MzPick.hearts ? heartsFor(store, heartBook(context), _heartWho(context), union: true) : null;
+    List<int>? heartsOf(List<MzFighter> team) => loved == null ? null : [for (final f in team) loved[f.id] ?? 0];
     final my = _myPlan;
     final slots = _mySlots(data);
     final mine = _MyRow(
@@ -1398,6 +1531,8 @@ class _BattleScreenState extends State<BattleScreen> {
       detail: my == null ? null : detailOf('my', my),
       onSlot: (i) => switch (slots[i].card) {
         null => _pickMy(data, i),
+        // 점선(앱이 채운) 칸 → 그 칸 후보 (2026-12-27)
+        _ when slots[i].auto && slots[i].k != null && my != null => _openSlot(data, i, my, slots[i].k!),
         final c => _openCard(
           context,
           data,
@@ -1411,26 +1546,75 @@ class _BattleScreenState extends State<BattleScreen> {
       onCheck: () => _toggleCmp('my'),
       onSave: my == null ? null : () => _saveDeck(data, my),
     );
+    RankRow rankRow(int i, MzPlan p) => RankRow(
+      key: ValueKey('battle-row-r$i'),
+      id: 'r$i',
+      lead: RankNum(i + 1),
+      cards: [for (final f in p.team) cardOf(f)],
+      missing: _lacking([for (final f in p.team) f.id], copies),
+      detail: detailOf('r$i', p),
+      plan: p,
+      selected: _sel == 'r$i',
+      cmp: cmpOf('r$i'),
+      saved: _hasDeck(p.team),
+      hearts: heartsOf(p.team),
+      onTap: () => pick('r$i'),
+      onCheck: () => _toggleCmp('r$i'),
+      onSave: () => _saveDeck(data, p),
+    );
+    // 가로 배열 — 작은 칸 줄 + 고른 것만 크게 (고르기 시트 안은 예전 목록)
+    final wide = sheet == null && _wideRows;
+    final selR = _sel.startsWith('r') ? int.tryParse(_sel.substring(1)) : null;
+    final alts = _myAlts;
     return [
       if (sheet != null) mine,
-      if (plans != null)
-        for (final (i, p) in plans.indexed)
-          RankRow(
-            key: ValueKey('battle-row-r$i'),
-            id: 'r$i',
-            lead: RankNum(i + 1),
-            cards: [for (final f in p.team) cardOf(f)],
-            missing: _lacking([for (final f in p.team) f.id], copies),
-            detail: detailOf('r$i', p),
-            plan: p,
-            selected: _sel == 'r$i',
-            cmp: cmpOf('r$i'),
-            saved: _hasDeck(p.team),
-            onTap: () => pick('r$i'),
-            onCheck: () => _toggleCmp('r$i'),
-            onSave: () => _saveDeck(data, p),
-          ),
+      if (plans != null && wide && plans.isNotEmpty) ...[
+        PlanStrip(
+          key: const Key('battle-strip'),
+          children: [
+            for (final (i, p) in plans.indexed)
+              PlanCard(
+                key: ValueKey('battle-card-r$i'),
+                lead: RankNum(i + 1),
+                cards: [for (final f in p.team) cardOf(f)],
+                missing: _lacking([for (final f in p.team) f.id], copies),
+                plan: p,
+                hearts: heartsOf(p.team),
+                selected: _sel == 'r$i',
+                onTap: () => pick('r$i'),
+              ),
+          ],
+        ),
+        if (selR != null && selR < plans.length) rankRow(selR, plans[selR]),
+      ] else if (plans != null)
+        for (final (i, p) in plans.indexed) rankRow(i, p),
       if (sheet == null) mine,
+      // 내 3장의 다른 조합 — 채운 태그만 다름 (2026-12-27 주인: 고른 뒤 추천이 하나뿐)
+      if (sheet == null && alts.length > 1)
+        PlanStrip(
+          key: const Key('battle-my-alts'),
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 0),
+          children: [
+            for (final (j, p) in alts.indexed)
+              PlanCard(
+                key: ValueKey('battle-my-alt-$j'),
+                lead: Icon(Icons.person_outline, size: Gp.iS, color: Gp.accent),
+                cards: [for (final f in p.team) cardOf(f)],
+                missing: _lacking([for (final f in p.team) f.id], copies),
+                auto: _autoOf(p),
+                plan: p,
+                hearts: heartsOf(p.team),
+                selected: _sel == 'my' && j == _myAlt,
+                onTap: () => setState(() {
+                  _myAlt = j; // STATE: 내 3장 조합 바꾸기
+                  _myPlan = p;
+                  _sel = 'my';
+                  _forget();
+                  _turn = 0;
+                }),
+              ),
+          ],
+        ),
       if (_cmp.length == 2)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -2007,7 +2191,7 @@ class _DashPainter extends CustomPainter {
 }
 
 /// 내 3장 칸 하나 — [auto] = 빈 칸을 채운 태그, [turns] = 치는 턴
-typedef _MySlot = ({TagCard? card, bool auto, TagTurns? turns});
+typedef _MySlot = ({TagCard? card, bool auto, TagTurns? turns, int? k});
 
 /// RB-5 내 3장 — 비었으면 점선 칸, 고르면 순위 줄과 같은 모양 + 1위와 차이 (길게 누르면 칸 비우기).
 /// 1–2장만 고르면 나머지는 채운 태그 (흐린 그림 + 점선 테)

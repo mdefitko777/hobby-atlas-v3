@@ -279,6 +279,15 @@ void main() {
       final one = heartPlans(pool, {'bug1': 3}, s);
       expect(one.first.team.map((f) => f.id), contains('bug1'));
       expect(one.first.team.map((f) => f.id), contains('water')); // 빈 칸은 센 태그로
+      // 같은 하트면 하트 모음 순서가 먼저 (2026-12-27) — 약한 bug3 을 1번으로 두면 하트 2 둘 중 bug3 이 들어간다
+      final tie = heartPlans(
+        pool,
+        {'bug1': 3, 'bug2': 2, 'bug3': 2, 'water': 2},
+        s,
+        top: 2,
+        ranks: {'bug3': 0, 'water': 1},
+      );
+      expect(tie.first.team.map((f) => f.id), containsAll(['bug1', 'bug3']));
       final none = heartPlans(pool, const {}, s);
       expect(none.first.team.map((f) => f.id).toSet(), bestPlans(pool, s).first.team.map((f) => f.id).toSet());
     });
@@ -551,9 +560,10 @@ void main() {
       final raw = _withBattle();
       TagAtlas.source = (file) async => file == mezastarIntlFile ? raw : null;
       battlePlanner = (m, s, n) async => bestPlans(m, s, same: n, limit: 6);
-      heartPlanner = (m, h, s, n) async => heartPlans(m, h, s, same: n, limit: 6);
+      heartPlanner = (m, h, r, s, n) async => heartPlans(m, h, s, ranks: r, same: n, limit: 6);
       battleUpgrader = (o, a, s, n) async => upgrades(o, a, s, same: n);
-      battleFiller = (u, m, s, n) async => fillTeam(u, m, s, same: n);
+      battleFiller = (u, m, s, n) async => fillTeams(u, m, s, same: n, limit: 6);
+      slotOptioner = (t, k, u, m, s, n) async => slotOptions(t, k, u, m, s, same: n);
       ticketBytes = (_) async => null;
     });
     tearDown(() {
@@ -634,10 +644,21 @@ void main() {
       expect(store.mzPlays, hasLength(1));
       expect(store.mzPlays.single.foes, hasLength(2));
 
-      // 두 줄을 A · B 로 → 비교 화면
+      // 두 줄을 A · B 로 → 비교 화면 (가로 배열: 작은 칸을 눌러 고른 줄만 크게)
+      await tester.ensureVisible(find.byKey(const ValueKey('battle-cmp-r0')));
+      await _settle(tester);
+      await tester.drag(_mainList(), const Offset(0, 200)); // 맨 위 줄에 가리지 않게
+      await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('battle-cmp-r0')));
       await _settle(tester);
       expect(find.byKey(const Key('battle-compare')), findsNothing);
+      expect(find.byKey(const ValueKey('battle-row-r1')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('battle-card-r1')));
+      await _settle(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('battle-cmp-r1')));
+      await _settle(tester);
+      await tester.drag(_mainList(), const Offset(0, 200));
+      await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('battle-cmp-r1')));
       await _settle(tester);
       await tester.tap(find.byKey(const Key('battle-compare')));
@@ -657,6 +678,8 @@ void main() {
       await _settle(tester);
 
       // ★ 높은 쪽만 켜고 끄기
+      await tester.scrollUntilVisible(find.byKey(const Key('battle-goal')), -200, scrollable: _mainList());
+      await _settle(tester);
       await tester.ensureVisible(find.byKey(const Key('battle-goal')));
       await _settle(tester);
       await tester.tap(find.byKey(const Key('battle-goal')));
@@ -678,7 +701,17 @@ void main() {
         expect(find.byKey(Key(k), skipOffstage: false), findsWidgets, reason: k);
       }
 
-      // 덱 저장 → 내 덱 시트에 내 3장 + 그때 상대
+      // 덱 저장 → 내 덱 시트에 내 3장 + 그때 상대 (1위를 다시 골라 크게)
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-card-r0')), 200, scrollable: _mainList());
+      await _settle(tester);
+      await tester.drag(_mainList(), const Offset(0, 200));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-card-r0')));
+      await _settle(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('battle-deck-save-r0')));
+      await _settle(tester);
+      await tester.drag(_mainList(), const Offset(0, 200));
+      await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('battle-deck-save-r0')));
       await _settle(tester);
       final decks = store.mzBattle['decks']! as List;
@@ -835,16 +868,19 @@ void main() {
       final big = tester.widget<BattleTeamCards>(find.byType(BattleTeamCards));
       expect(big.cards[1].tagId, 'mz-intl:1-1-002');
 
-      // 채운 칸 → 상세 → 바꾸기: 그때부터 고른 칸
+      // 다른 조합 줄 — 채운 태그가 다른 조합을 고르면 내 3장 칸이 바뀐다 (고른 칸은 그대로)
+      expect(find.byKey(const Key('battle-my-alts')), findsOneWidget);
+
+      // 채운(점선) 칸 → 그 칸 후보 시트 (전체 · 보유 · 하트) → 「전체 태그」: 그때부터 고른 칸
       await tester.ensureVisible(find.byKey(const ValueKey('battle-my-0')));
       await _settle(tester);
       await tester.drag(_mainList(), const Offset(0, 160)); // 맨 위 줄에 가리지 않게
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('battle-my-0')));
       await _settle(tester);
-      await tester.ensureVisible(find.byKey(const Key('battle-tag-change')));
-      await _settle(tester);
-      await tester.tap(find.byKey(const Key('battle-tag-change')));
+      expect(find.byKey(const ValueKey('battle-slot-pick-hearts')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-slot-0')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('battle-slot-all')));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-001')));
       await _settle(tester);
@@ -1064,6 +1100,32 @@ void main() {
       expect(fillTeam([weak], [weak, pool[1]], s)!.team.map((f) => f.id), ['weak', 'w0']);
       expect(fillTeam([weak], [weak], s)!.team.map((f) => f.id), ['weak']);
       expect(fillTeam(const [], pool, s), isNull);
+
+      // 2026-12-27 여러 조합: 첫째 = fillTeam, 점수 순, 같은 팀은 한 번, 고른 태그는 늘 들어 있다
+      final alts = fillTeams([weak], pool, s, limit: 5);
+      expect(alts.length, greaterThan(1));
+      expect(alts.first.team.map((f) => f.id), one.team.map((f) => f.id));
+      for (var i = 1; i < alts.length; i++) {
+        expect(alts[i].score, lessThanOrEqualTo(alts[i - 1].score));
+      }
+      expect(alts.every((p) => p.team.any((f) => f.id == 'weak')), isTrue);
+      expect({
+        for (final p in alts) ([for (final f in p.team) f.id]..sort()).join(),
+      }, hasLength(alts.length));
+      expect(fillTeams([weak, pool[1], pool[2]], pool, s), isEmpty); // 다 고름 = 채울 것 없음
+
+      // 점선 칸 하나만 바꾸기: 그 칸만 다른 태그, 총점 순, 팀에 있던 태그는 후보가 아니다
+      final k = 1;
+      final opts = slotOptions(one.team, k, const [0], pool, s);
+      expect(opts, isNotEmpty);
+      for (final (f, p) in opts) {
+        expect(one.team.map((t) => t.id), isNot(contains(f.id)));
+        expect(p.team[0].id, 'weak');
+        expect(p.team.map((t) => t.id), contains(f.id));
+      }
+      for (var i = 1; i < opts.length; i++) {
+        expect(opts[i].$2.score, lessThanOrEqualTo(opts[i - 1].$2.score));
+      }
     });
 
     test('다이 · Z 기술의 위력 · 물리/특수는 바탕 기술 것 (약 표시), 메가는 그대로', () {
@@ -1928,9 +1990,9 @@ void main() {
             ..setTagOwned('mz-intl:1-1-003@KR', true)
             ..setTagHeart('mz-intl:1-1-003@KR', 3);
       Map<String, int>? sent;
-      heartPlanner = (m, h, s, n) async {
+      heartPlanner = (m, h, r, s, n) async {
         sent = h;
-        return heartPlans(m, h, s, same: n, limit: 6);
+        return heartPlans(m, h, s, ranks: r, same: n, limit: 6);
       };
       await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
       await tester.tap(find.byKey(const ValueKey('battle-pick-hearts')));

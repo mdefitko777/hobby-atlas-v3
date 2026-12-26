@@ -780,7 +780,9 @@ class PlanCard extends StatelessWidget {
               Row(
                 children: [
                   if (lead case final l?) ...[l, const SizedBox(width: 2)],
-                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: WinTag(plan))),
+                  Flexible(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: WinTag(plan)),
+                  ),
                   const Spacer(),
                   TotalHit(plan, size: Gp.t16),
                 ],
@@ -821,7 +823,11 @@ class PlanCard extends StatelessWidget {
 
 /// 가로 배열 줄 — 작은 조합 칸을 옆으로 밀기. 고른 칸이 보이게 처음에 그 자리로
 class PlanStrip extends StatelessWidget {
-  const PlanStrip({super.key, required this.children, this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter)});
+  const PlanStrip({
+    super.key,
+    required this.children,
+    this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter),
+  });
   final List<Widget> children;
   final EdgeInsets padding;
 

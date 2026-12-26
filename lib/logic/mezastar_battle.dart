@@ -1088,9 +1088,13 @@ List<MzPlan> heartPlans(
     add(p);
   }
   int sum(MzPlan p) => p.team.fold(0, (n, f) => n + h(f));
+  // 하트 합이 같으면 하트 모음 순서가 앞인 태그가 많은 팀 (순서 없는 태그 = 맨 뒤)
+  int order(MzPlan p) => p.team.fold(0, (n, f) => n + (h(f) > 0 ? math.min(r(f), 9999) : 9999));
   plans.sort((a, b) {
     final d = sum(b).compareTo(sum(a));
-    return d != 0 ? d : b.score.compareTo(a.score);
+    if (d != 0) return d;
+    final o = order(a).compareTo(order(b));
+    return o != 0 ? o : b.score.compareTo(a.score);
   });
   return plans.take(limit).toList();
 }
