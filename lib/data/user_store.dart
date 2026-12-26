@@ -26,6 +26,7 @@ import '../clock.dart';
 import '../format.dart' show dayKey, monthKey;
 import '../json_util.dart';
 import '../logic/build_status.dart';
+import '../logic/heart_style.dart' show HeartStyleSet, heartStyleIdOk;
 import '../logic/lego_scope.dart';
 import '../logic/mezastar_play.dart';
 import '../logic/preorder.dart';
@@ -211,6 +212,13 @@ class UserStore extends ChangeNotifier
         for (final e in jMap(local['tag_heart_rank']).entries)
           if (e.value is num) e.key: jInt(e.value),
       });
+    heartStyle = heartStyleIdOk(local['heart_style']) ? local['heart_style'] as String : null;
+    heartStyleTags
+      ..clear()
+      ..addAll({
+        for (final e in jMap(local['heart_style_tags']).entries)
+          if (heartStyleIdOk(e.value)) e.key: e.value as String,
+      });
     tagCounts
       ..clear()
       ..addAll({
@@ -287,6 +295,8 @@ class UserStore extends ChangeNotifier
       if (tagGoneHidden) 'tag_gone_hidden': true,
       if (tagHearts.isNotEmpty) 'tag_hearts': {...tagHearts},
       if (tagHeartRank.isNotEmpty) 'tag_heart_rank': {...tagHeartRank},
+      'heart_style': ?heartStyle,
+      if (heartStyleTags.isNotEmpty) 'heart_style_tags': {...heartStyleTags},
       'my_channels': myChannels,
       'special_friends': specialFriends.toList(),
       // 처음 값(recent)도 늘 적는다 — 빠지면 동기화가 '지움'으로 보고 다른 기기의 '전부'가 되살아난다

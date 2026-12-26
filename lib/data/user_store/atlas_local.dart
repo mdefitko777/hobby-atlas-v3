@@ -92,6 +92,32 @@ mixin _AtlasLocal on ChangeNotifier {
   /// 하트 누르기: 1 → 2 → 3 → 없음
   void cycleTagHeart(String id) => setTagHeart(id, (tagHeart(id) + 1) % (maxTagHearts + 1));
 
+  /// 하트 모양 (lib/logic/heart_style.dart 의 id) — null = 아직 안 고름(기본). 한 번 고르면 기본으로 돌려도 'base' 로 적는다:
+  /// 값이 빠지면 기기 기록 동기화가 지움으로 보고, 다른 기기에서 고른 모양이 그대로 남아서. 2026-12-27
+  String? heartStyle;
+
+  /// 태그마다 따로 고른 하트 모양 (@ 앞 id → 모양 id) — 전체 모양보다 이긴다
+  final Map<String, String> heartStyleTags = {};
+
+  /// 내 하트 모양 한 벌 (그리기 · 같이 쓰는 도감에 싣기)
+  HeartStyleSet get heartStyles => HeartStyleSet(theme: heartStyle ?? '', tags: heartStyleTags);
+
+  void setHeartStyle(String id) {
+    if (!heartStyleIdOk(id) || id == heartStyle) return;
+    heartStyle = id;
+    _changed();
+  }
+
+  /// 이 태그만 따로 — null 이면 전체 모양을 따른다
+  void setTagHeartStyle(String id, String? style) {
+    final key = mzTagOf(id);
+    if (style == null ? heartStyleTags.remove(key) == null : !heartStyleIdOk(style) || heartStyleTags[key] == style) {
+      return;
+    }
+    if (style != null) heartStyleTags[key] = style;
+    _changed();
+  }
+
   bool isTagGone(String id) => tagGone.contains(mzTagOf(id));
 
   /// 숨긴 태그인가 — 켜 두었고, 못 구하고, 어느 지역 인쇄로도 안 가졌을 때

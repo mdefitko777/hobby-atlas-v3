@@ -11,6 +11,7 @@
 // │ HT-4  │ HeartBulkBar              │ 고른 태그 → 다른 단계 · 하트 삭제               │ P05         │
 // │ HT-5  │ SliverReorderableList     │ 순서 — 끌어서 단계 안 차례                      │ P05         │
 // │ HT-6  │ HeartWhoTabs              │ 나 · 상대 · 둘 다 (같이 쓰는 도감)              │ P02         │
+// │ HT-7  │ AppBar 팔레트             │ 하트 모양 (R-HS, r_heart_style_screen.dart)     │ P05         │
 // └────────────────────────────────────────────────────────────────────────────┘
 import 'package:flutter/material.dart';
 
@@ -23,6 +24,7 @@ import '../sync/books_service.dart' show SharedBook;
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_heart_parts.dart';
+import 'r_heart_style_screen.dart' show openHeartStyle;
 import 'r_mezastar_screen.dart' show TagCell, TagFilter, showTagFilter, showTagSheet;
 import 'r_mezastar_tools.dart' show MzData, loadMzData;
 
@@ -89,6 +91,13 @@ class _HeartScreenState extends State<HeartScreen> {
             _Mode.view => tr('하트 모음'),
           }),
           actions: [
+            if (_mode == _Mode.view)
+              IconButton(
+                key: const ValueKey('heart-style'),
+                tooltip: tr('하트 모양'),
+                icon: const Icon(Icons.palette_outlined),
+                onPressed: () => openHeartStyle(context),
+              ),
             if (_mode == _Mode.view && mine) ...[
               IconButton(
                 key: const ValueKey('heart-order'),
@@ -263,9 +272,7 @@ class _HeartScreenState extends State<HeartScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 24),
                 child: Text(
-                  who == HeartWho.me
-                      ? tr('추가를 누르거나 태그 상세에서 하트를 달면 여기에 모여요.')
-                      : tr('이 단계의 태그가 없어요'),
+                  who == HeartWho.me ? tr('추가를 누르거나 태그 상세에서 하트를 달면 여기에 모여요.') : tr('이 단계의 태그가 없어요'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
                 ),
@@ -320,7 +327,7 @@ class _LevelTile extends StatelessWidget {
         child: ExcludeSemantics(
           child: Column(
             children: [
-              HeartLevel(level, size: 16, compact: true, color: friend ? Gp.faint : null),
+              HeartLevel(level, size: 16, compact: true, friend: friend),
               const SizedBox(height: 4),
               Text(
                 '$count',
@@ -362,7 +369,10 @@ class _AddTile extends StatelessWidget {
                   children: [
                     Icon(Icons.add, size: 28, color: Gp.accent),
                     const SizedBox(height: 2),
-                    Text(tr('추가'), style: TextStyle(fontSize: Gp.t12, color: Gp.accent)),
+                    Text(
+                      tr('추가'),
+                      style: TextStyle(fontSize: Gp.t12, color: Gp.accent),
+                    ),
                   ],
                 ),
               ),
@@ -416,11 +426,7 @@ class _HeartPickScreenState extends State<HeartPickScreen> {
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            HeartLevel(widget.level, size: 18, compact: true),
-            const SizedBox(width: 6),
-            BarTitle(tr('추가')),
-          ],
+          children: [HeartLevel(widget.level, size: 18, compact: true), const SizedBox(width: 6), BarTitle(tr('추가'))],
         ),
       ),
       bottomNavigationBar: Material(
@@ -428,7 +434,9 @@ class _HeartPickScreenState extends State<HeartPickScreen> {
         child: SafeArea(
           top: false,
           child: Container(
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: Gp.line))),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: Gp.line)),
+            ),
             padding: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 8),
             child: Row(
               children: [

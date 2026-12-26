@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart';
 import '../data/user_store.dart';
 import '../json_util.dart';
 import '../l10n/l10n.dart';
+import '../logic/heart_style.dart' show HeartStyleSet;
 import '../models.dart' show CollectStatus;
 import 'friends_service.dart' show PublicProfile;
 import 'rpc.dart';
@@ -46,6 +47,8 @@ class SharedBook {
     required this.revision,
     this.myHearts,
     this.friendHearts,
+    this.myStyle,
+    this.friendStyle,
   });
 
   final String id;
@@ -73,6 +76,13 @@ class SharedBook {
 
   /// 상대 하트를 받을 수 있나
   bool get heartsShared => friendHearts != null;
+
+  /// 서버에 올린 내 하트 모양 · 상대 하트 모양 (전체 + 태그마다). null = 서버에 모양 칸이 없다 (book-hearts SQL 이 옛것) —
+  /// 상대 하트는 기본 모양으로 흐리게. 2026-12-27
+  final HeartStyleSet? myStyle, friendStyle;
+
+  /// 내 하트 모양을 올릴 수 있나
+  bool get stylesShared => friendStyle != null;
 
   bool get active => status == 'active';
   bool get pending => status == 'pending';
@@ -122,6 +132,8 @@ class SharedBook {
       revision: jInt(m['revision']),
       myHearts: _hearts(m['my_hearts']),
       friendHearts: _hearts(m['friend_hearts']),
+      myStyle: HeartStyleSet.parse(m['my_heart_style']),
+      friendStyle: HeartStyleSet.parse(m['friend_heart_style']),
     );
   }
 }
@@ -150,7 +162,7 @@ class BooksService extends ChangeNotifier {
   /// 이번 로그인에서 목록을 한 번이라도 받았나 (빈 목록 ≠ 아직 안 받음)
   bool loaded = false;
 
-  Timer? _pushTimer, _heartTimer;
+  Timer? _pushTimer, _heartTimer, _styleTimer;
   bool _applying = false;
   bool _pushing = false;
 
@@ -236,6 +248,7 @@ class BooksService extends ChangeNotifier {
   void clear() {
     _pushTimer?.cancel();
     _heartTimer?.cancel();
+    _styleTimer?.cancel();
     books = const [];
     loaded = false;
     unavailable = false;
@@ -249,6 +262,7 @@ class BooksService extends ChangeNotifier {
     final active = activeOf(bookKindMezastar);
     if (active != null) _pull(active);
     _checkHearts();
+    _checkStyle();
     notifyListeners();
   }
 
@@ -273,6 +287,39 @@ class BooksService extends ChangeNotifier {
     if (book == null || !book.heartsShared) return;
     try {
       final next = SharedBook.parse(await rpc()('gunpula_v3_book_hearts', {'p_book': book.id, 'p_hearts': _myHearts}));
+      if (next == null) return;
+      books = [for (final b in books) b.id == next.id ? next : b];
+      notifyListeners();
+    } on Object {
+      // 오프라인 · 함수 없음 · 끝난 책
+    }
+  }
+
+  /// 내 하트 모양 (메자스타 태그만)
+  HeartStyleSet get _myStyle => HeartStyleSet(
+    theme: store.heartStyle ?? '',
+    tags: {
+      for (final e in store.heartStyleTags.entries)
+        if (e.key.startsWith('mz-')) e.key: e.value,
+    },
+  );
+
+  /// 서버의 내 하트 모양이 지금과 다르면 (조금 기다렸다) 보낸다 — 하트와 같은 길
+  void _checkStyle() {
+    final book = activeOf(bookKindMezastar);
+    if (book == null || !book.stylesShared || book.myStyle == _myStyle) return;
+    _styleTimer?.cancel();
+    _styleTimer = Timer(debounce, () => _pushStyle().ignore());
+  }
+
+  /// 내 하트 모양을 보낸다 — 실패하면 조용히 (다음 변경 · 목록 때 다시)
+  Future<void> _pushStyle() async {
+    final book = activeOf(bookKindMezastar);
+    if (book == null || !book.stylesShared) return;
+    try {
+      final next = SharedBook.parse(
+        await rpc()('gunpula_v3_book_heart_style', {'p_book': book.id, 'p_style': _myStyle.toJson()}),
+      );
       if (next == null) return;
       books = [for (final b in books) b.id == next.id ? next : b];
       notifyListeners();
@@ -327,6 +374,7 @@ class BooksService extends ChangeNotifier {
 
   void _onStore() {
     _checkHearts();
+    _checkStyle();
     if (_applying || activeOf(bookKindMezastar) == null) return;
     if (store.bookSyncedId.isEmpty) return;
     if (_localChanges(bookKindMezastar).isEmpty) return;
@@ -370,6 +418,7 @@ class BooksService extends ChangeNotifier {
   void dispose() {
     _pushTimer?.cancel();
     _heartTimer?.cancel();
+    _styleTimer?.cancel();
     store.removeListener(_onStore);
     super.dispose();
   }

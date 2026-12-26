@@ -1,7 +1,6 @@
-// 뜻이 정해진 아이콘 — ♡ 좋아요 · 책갈피 구매함 · 인증 배지 · 채널 관리
+// 뜻이 정해진 아이콘 — ♡ 좋아요 · 책갈피 구매함 · 인증 배지 · 채널 관리 (태그 하트는 hearts.dart)
 import 'package:flutter/material.dart';
 
-import '../l10n/l10n.dart';
 import '../theme.dart';
 
 /// 예약 · 도착 · 재판매 — 같은 뜻은 어디서나 이 아이콘 (상세 · 컬렉션 · 캘린더 · 공유 카드 · 도움말)
@@ -69,32 +68,6 @@ class WantIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Icon(filled ? Icons.shopping_bag : Icons.shopping_bag_outlined, size: size, color: color);
-}
-
-/// 태그 하트 (호감도 0 ~ 3) — 켜진 수만큼 채운 ♥, 나머지는 빈 ♡. [compact] 면 켜진 것만 (칸 · 줄)
-class HeartLevel extends StatelessWidget {
-  const HeartLevel(this.level, {super.key, this.max = 3, this.size = 14, this.compact = false, this.color});
-  final int level;
-  final int max;
-  final double size;
-  final bool compact;
-
-  /// 없으면 포인트 색 (내 하트). 상대 하트는 흐린 색 (2026-12-27)
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: trf('하트 {n}', {'n': '$level'}),
-    child: ExcludeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < (compact ? level : max); i++)
-            Icon(i < level ? Icons.favorite : Icons.favorite_border, size: size, color: color ?? Gp.accent),
-        ],
-      ),
-    ),
-  );
 }
 
 /// 구매함 표시 (책갈피, 민트) — 상품 카드의 리본과 같은 뜻

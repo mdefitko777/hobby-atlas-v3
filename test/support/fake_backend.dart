@@ -190,6 +190,9 @@ class FakeServer implements RpcClient {
   // ── 같이 쓰는 도감 (docs/supabase-v3-books.sql 흉내). 사람은 @아이디, 나 = [handle] ──
   final List<Map<String, Object?>> books = [];
   int _bookSeq = 0;
+
+  /// docs/supabase-v3-book-hearts.sql 을 돌린 서버 — 사람마다 하트 · 하트 모양 (아이디 → 값)
+  bool bookHearts = false;
   String get _meH => handle ?? 'me';
 
   Map<String, Object?> _bookClean(Object? raw, String by, {bool allowNone = false}) => {
@@ -231,7 +234,19 @@ class FakeServer implements RpcClient {
           },
       },
       'revision': b['revision'],
+      if (bookHearts) ...{
+        'my_hearts': (b['hearts'] as Map?)?[me] ?? const {},
+        'friend_hearts': (b['hearts'] as Map?)?[owner ? b['partner'] : b['owner']] ?? const {},
+        'my_heart_style': (b['styles'] as Map?)?[me] ?? const {'t': '', 'tags': {}},
+        'friend_heart_style': (b['styles'] as Map?)?[owner ? b['partner'] : b['owner']] ?? const {'t': '', 'tags': {}},
+      },
     };
+  }
+
+  /// 친구가 하트 모양을 바꾼 것처럼 (서버 검사는 앱 쪽 검사와 같은 규칙만 흉내)
+  void bookFriendStyle(String id, String friend, Map<String, Object?> style) {
+    final b = _book(id);
+    b['styles'] = {...?(b['styles'] as Map<String, Object?>?), friend: style};
   }
 
   List<Object?> _booksOf(String me) => [
@@ -541,6 +556,28 @@ class FakeServer implements RpcClient {
         b['owner_seen'] = b['owner'] == _meH;
         b['partner_seen'] = b['partner'] == _meH || wasPending;
         return roundTrip(_booksOf(_meH));
+      case 'gunpula_v3_book_hearts' when bookHearts:
+        final b = _book(p['p_book']);
+        if (b['status'] != 'active') throw const RpcException('22023', 'gunpula book not active');
+        b['hearts'] = {...?(b['hearts'] as Map<String, Object?>?), _meH: p['p_hearts']};
+        return roundTrip(_bookJson(b, _meH));
+      case 'gunpula_v3_book_heart_style' when bookHearts:
+        final b = _book(p['p_book']);
+        if (b['status'] != 'active') throw const RpcException('22023', 'gunpula book not active');
+        final style = p['p_style'] as Map? ?? const {};
+        final ok = RegExp(r'^[a-z0-9:-]{1,80}$');
+        bool good(Object? v) => v is String && ok.hasMatch(v);
+        b['styles'] = {
+          ...?(b['styles'] as Map<String, Object?>?),
+          _meH: {
+            't': good(style['t']) ? style['t'] : '',
+            'tags': {
+              for (final e in (style['tags'] as Map? ?? const {}).entries)
+                if ('${e.key}'.startsWith('mz-') && good(e.value)) '${e.key}': e.value,
+            },
+          },
+        };
+        return roundTrip(_bookJson(b, _meH));
       case 'gunpula_v3_book_seen':
         final b = _book(p['p_book']);
         if (b['owner'] == _meH) b['owner_seen'] = true;

@@ -88,6 +88,8 @@ const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.map('tag_counts'),
   DeviceSection.map('tag_hearts'), // 태그 하트 (호감도) — 태그마다 늦은 쪽
   DeviceSection.map('tag_heart_rank'), // 하트 단계 안 순서 — 태그마다 늦은 쪽
+  DeviceSection.value('heart_style'), // 하트 모양 (전체) — 통째로 늦은 쪽
+  DeviceSection.map('heart_style_tags'), // 태그마다 따로 고른 하트 모양
   DeviceSection.set('tag_gone'), // 지금 못 구하는 태그. 숨기기(tag_gone_hidden)는 화면 상태라 기기에만
   DeviceSection.set('special_friends'),
   DeviceSection.value('my_channels', empty: defaultMyChannels),
