@@ -352,7 +352,8 @@ class _PhotoViewScreenState extends State<PhotoViewScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(tr('사진을 지울까요?')),
+        title: Text(tr('사진 삭제')),
+        content: Text(tr('사진을 지울까요?')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr('취소'))),
           FilledButton(

@@ -271,7 +271,7 @@ Future<void> markPreorderArrived(BuildContext context, Kit kit) async {
   final toOwned = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: Text(tr('도착했어요')),
+      title: Text(tr('예약 상품 도착')),
       content: Text(
         p.price == null ? tr('구매함으로 옮길까요?') : '${tr('구매함으로 옮길까요?')}\n${trf('내 구매가 {price}', {'price': won(p.price!)})}',
         style: const TextStyle(fontSize: Gp.t14),

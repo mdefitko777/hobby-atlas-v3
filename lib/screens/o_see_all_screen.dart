@@ -285,8 +285,8 @@ class _SectionListViewState extends State<SectionListView> {
       // O-6 P05
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(tr('최근 본 기록을 지울까요?')),
-        content: Text(tr('상품은 그대로이고 이 목록만 비워져요')),
+        title: Text(tr('최근 본 기록 삭제')),
+        content: Text('${tr('최근 본 기록을 지울까요?')}\n${tr('상품은 그대로이고 이 목록만 비워져요')}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('취소'))),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('삭제'))),

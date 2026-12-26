@@ -300,8 +300,11 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
       // F-7 P05
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_ownedTab ? trf('{n}개를 구매함에서 지울까요?', {'n': n}) : trf('{n}개를 좋아요에서 지울까요?', {'n': n})),
-        content: Text(tr('내 컬렉션에서만 빠져요 · 🗑 휴지통에서 30일 안에 복원할 수 있어요')),
+        title: Text(_ownedTab ? tr('구매함 삭제') : tr('좋아요 삭제')),
+        content: Text(
+          '${_ownedTab ? trf('{n}개를 구매함에서 지울까요?', {'n': n}) : trf('{n}개를 좋아요에서 지울까요?', {'n': n})}'
+          '\n${tr('내 컬렉션에서만 빠져요 · 🗑 휴지통에서 30일 안에 복원할 수 있어요')}',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('취소'))),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('삭제'))),

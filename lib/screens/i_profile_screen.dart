@@ -247,8 +247,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(trf('{name}님과 친구를 끊을까요?', {'name': m.name})),
-        content: Text(tr('서로의 컬렉션 · 사진이 더 이상 보이지 않아요')),
+        title: Text(tr('친구 해제')),
+        content: Text('${trf('{name}님과 친구를 끊을까요?', {'name': m.name})}\n${tr('서로의 컬렉션 · 사진이 더 이상 보이지 않아요')}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr('취소'))),
           FilledButton(
