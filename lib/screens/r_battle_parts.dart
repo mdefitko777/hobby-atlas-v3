@@ -630,7 +630,11 @@ class RankRow extends StatelessWidget {
     this.saved = false,
     this.gap = '',
     this.detail,
+    this.hearts,
   });
+
+  /// 「하트」 추천 — 태그마다 하트 수 (그림 아래). 2026-12-27
+  final List<int>? hearts;
 
   /// 키 꼬리 ('r0' · 'my')
   final String id;
@@ -694,7 +698,7 @@ class RankRow extends StatelessWidget {
                 children: [
                   for (final (i, c) in cards.indexed) ...[
                     if (i > 0) const SizedBox(width: 8),
-                    BattlePic(c, size: 54, missing: missing[i], turns: turnsOf(plan)[i]),
+                    _withHearts(BattlePic(c, size: 54, missing: missing[i], turns: turnsOf(plan)[i]), hearts, i),
                   ],
                 ],
               ),
@@ -709,6 +713,128 @@ class RankRow extends StatelessWidget {
             ?detail,
           ],
         ),
+      ),
+    ),
+  );
+}
+
+/// 그림 아래 하트 (0 이면 자리만)
+Widget _withHearts(Widget pic, List<int>? hearts, int i) => hearts == null
+    ? pic
+    : Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          pic,
+          SizedBox(
+            height: 13,
+            child: hearts[i] > 0 ? HeartLevel(hearts[i].clamp(1, 3), size: 11, compact: true) : null,
+          ),
+        ],
+      );
+
+/// RB-11b 가로 배열의 작은 조합 칸 (2026-12-27 주인: 추천 · 내 3장 조합을 옆으로 밀어 보기) —
+/// 순위 · 🏳 · 총피해 / 그림 셋(치는 턴) / 하트 / 「1턴 120 + …」. 누르면 고른다 (자세히는 아래에 크게)
+class PlanCard extends StatelessWidget {
+  const PlanCard({
+    super.key,
+    required this.cards,
+    required this.missing,
+    required this.plan,
+    required this.selected,
+    required this.onTap,
+    this.lead,
+    this.hearts,
+    this.auto,
+    this.width = 176,
+  });
+  final Widget? lead;
+  final List<TagCard> cards;
+  final List<bool> missing;
+  final MzPlan plan;
+  final bool selected;
+  final VoidCallback onTap;
+  final List<int>? hearts;
+
+  /// 내 3장 조합 — 앱이 채운 칸 (흐리게)
+  final List<bool>? auto;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final turns = turnsOf(plan);
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        color: Gp.panel,
+        borderRadius: BorderRadius.circular(Gp.radius),
+        border: Border.all(color: selected ? Gp.accent : Gp.line, width: selected ? 1.5 : 0.5),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Gp.radius),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (lead case final l?) ...[l, const SizedBox(width: 2)],
+                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: WinTag(plan))),
+                  const Spacer(),
+                  TotalHit(plan, size: Gp.t16),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  for (final (i, c) in cards.indexed) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    _withHearts(
+                      BattlePic(
+                        c,
+                        size: 46,
+                        missing: missing[i],
+                        faint: auto?[i] ?? false,
+                        turns: i < turns.length ? turns[i] : null,
+                      ),
+                      hearts,
+                      i,
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                totalCalc(plan),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Gp.t11, color: Gp.muted, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 가로 배열 줄 — 작은 조합 칸을 옆으로 밀기. 고른 칸이 보이게 처음에 그 자리로
+class PlanStrip extends StatelessWidget {
+  const PlanStrip({super.key, required this.children, this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter)});
+  final List<Widget> children;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: padding,
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(width: 8), w],
+        ],
       ),
     ),
   );

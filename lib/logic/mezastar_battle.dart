@@ -1044,16 +1044,21 @@ List<MzPlan> heartPlans(
   int limit = 5,
   int top = 8,
   MzLimit same = const MzLimit(),
+  Map<String, int> ranks = const {},
 }) {
   if (pool.isEmpty || s.foes.isEmpty) return const [];
   int h(MzFighter f) => hearts[f.id] ?? 0;
+  // 같은 하트면 하트 모음에서 정한 순서 → 강함 (2026-12-27)
+  int r(MzFighter f) => ranks[f.id] ?? 1 << 30;
   final loved =
       [
         for (final f in pool)
           if (h(f) > 0) f,
       ]..sort((a, b) {
         final d = h(b).compareTo(h(a));
-        return d != 0 ? d : soloScore(b, s.foes).compareTo(soloScore(a, s.foes));
+        if (d != 0) return d;
+        final o = r(a).compareTo(r(b));
+        return o != 0 ? o : soloScore(b, s.foes).compareTo(soloScore(a, s.foes));
       });
   if (loved.isEmpty) return bestPlans(pool, s, limit: limit, same: same);
   final plans = <MzPlan>[];
@@ -1101,9 +1106,22 @@ int _spareHit(MzPlan p) => p.spareTurns.fold(0, (a, x) {
 /// 채울 태그가 없으면 고른 것만으로 짠다
 MzPlan? fillTeam(List<MzFighter> must, List<MzFighter> pool, MzSetup s, {MzLimit same = const MzLimit()}) {
   if (must.isEmpty || s.foes.isEmpty) return null;
+  if (must.length >= 3) return bestForTeam(must, s);
+  return fillTeams(must, pool, s, same: same, limit: 1).firstOrNull ?? bestForTeam(must, s);
+}
+
+/// [fillTeam] 의 여러 가지 — 고른 태그는 그대로, 채운 태그가 다른 계획을 점수 순으로 [limit] 개 (2026-12-27 주인:
+/// 내 3장을 고른 뒤 추천이 하나뿐이라 적다 → 아래 줄에 다른 조합). 채울 것이 없으면 빈 목록
+List<MzPlan> fillTeams(
+  List<MzFighter> must,
+  List<MzFighter> pool,
+  MzSetup s, {
+  MzLimit same = const MzLimit(),
+  int limit = 5,
+}) {
+  if (must.isEmpty || must.length >= 3 || s.foes.isEmpty) return const [];
   final use = [for (var i = 0; i < must.length; i++) i];
   MzPlan? plan(List<MzFighter> team) => bestForTeam(team, s, use: use);
-  if (must.length >= 3) return bestForTeam(must, s);
 
   // 고른 것끼리 이미 같은 포켓몬이면 (직접 골랐으니 둔다) 채우는 태그만 본다
   final free = !fitsSame(must, same);
@@ -1118,11 +1136,11 @@ MzPlan? fillTeam(List<MzFighter> must, List<MzFighter> pool, MzSetup s, {MzLimit
     for (final f in pool)
       if (fits([f])) f,
   ]..sort((a, b) => score[b]!.compareTo(score[a]!))).take(n).toList();
-  MzPlan? best;
+  final found = <MzPlan>[];
   void tryAdd(List<MzFighter> add) {
     if (!fits(add)) return;
     final p = plan([...must, ...add]);
-    if (p != null && (best == null || p.score > best!.score)) best = p;
+    if (p != null) found.add(p);
   }
 
   if (must.length == 1) {
@@ -1132,12 +1150,50 @@ MzPlan? fillTeam(List<MzFighter> must, List<MzFighter> pool, MzSetup s, {MzLimit
       }
     }
   }
-  if (best == null) {
+  if (found.isEmpty) {
     for (final f in near) {
       tryAdd([f]);
     }
   }
-  return best ?? bestForTeam(must, s);
+  // 점수 순 (같으면 먼저 찾은 것 — 예전 하나만 고르던 것과 같은 1등), 같은 팀은 한 번
+  final order = [for (var i = 0; i < found.length; i++) i]
+    ..sort((a, b) {
+      final d = found[b].score.compareTo(found[a].score);
+      return d != 0 ? d : a.compareTo(b);
+    });
+  final seen = <String>{};
+  return [
+    for (final i in order)
+      if (seen.add(([for (final f in found[i].team) f.id]..sort()).join('|'))) found[i],
+  ].take(limit).toList();
+}
+
+/// 내 3장의 채운 칸 하나만 바꿀 후보 (2026-12-27 주인: 점선 칸을 누르면 그 칸 후보) — [team] 의 [k] 번째를
+/// [pool] 의 태그로 바꿔 본 계획, 점수 순 [limit] 개. [use] = 꼭 치는 칸 (직접 고른 태그). 같은 태그 · 같은 포켓몬 수 지킨다
+List<(MzFighter, MzPlan)> slotOptions(
+  List<MzFighter> team,
+  int k,
+  List<int> use,
+  List<MzFighter> pool,
+  MzSetup s, {
+  MzLimit same = const MzLimit(),
+  int limit = 8,
+  int near = 30,
+}) {
+  if (k < 0 || k >= team.length || s.foes.isEmpty) return const [];
+  final ids = {for (final f in team) f.id};
+  final rest = [...team]..removeAt(k);
+  final cand = ([
+    for (final f in pool)
+      if (!ids.contains(f.id) && fitsSame([...rest, f], same)) f,
+  ]..sort((a, b) => soloScore(b, s.foes).compareTo(soloScore(a, s.foes)))).take(near);
+  final out = <(MzFighter, MzPlan)>[];
+  for (final f in cand) {
+    final t = [...team]..[k] = f;
+    if (bestForTeam(t, s, use: use) case final p?) out.add((f, p));
+  }
+  out.sort((a, b) => b.$2.score.compareTo(a.$2.score));
+  return out.take(limit).toList();
 }
 
 /// 팀 하나로 가장 좋은 계획 — 순서(피로 규칙) · 기믹 켤 턴(· 둘이서면 같이 하는 사람 순서)을 다 해 본다.

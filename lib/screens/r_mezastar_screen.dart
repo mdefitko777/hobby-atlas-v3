@@ -57,6 +57,8 @@ import '../sync/books_service.dart' show bookKindMezastar;
 import '../theme.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart' show allChannelId;
+import 'r_heart_parts.dart' show HeartBulkBar, applyHearts, heartBook;
+import 'u_social.dart' show FriendAvatar, MyAvatar;
 import 'r_mezastar_tools.dart' show MzToolRow;
 import 'r_tag_facts.dart';
 
@@ -825,6 +827,9 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
   /// R-5c 프렌다 그림을 마지막으로 부탁한 탄 (같은 탄은 한 번만)
   String? _imagesFor;
 
+  /// R-5e 여러 장 고르기 (메자스타 · 격자에서 길게 누르기) → 아래 줄로 하트 한 번에. null = 고르기 아님. 2026-12-27
+  Set<String>? _picked;
+
   @override
   void dispose() {
     _ctrl.dispose();
@@ -850,31 +855,61 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
   @override
   Widget build(BuildContext context) {
     final store = Marks.of(context).store; // 좋아요 · 구매함이 바뀌면 다시 그린다
-    return Scaffold(
-      appBar: AppBar(
-        // 수집 n / m 은 두지 않는다 (2026-11-20 주인: 도감 화면에 숫자 · 진행 없이 — 칸의 ♡ · 리본으로)
-        title: BarTitle(widget.game == TagGame.mezastar ? '${widget.game.label} ${_region.id}' : widget.game.label),
-        actions: [
-          HelpButton(tour: tagTour(widget.game.label)),
-          const SizedBox(width: 6),
-        ], // R-10
-      ),
-      body: FutureBuilder<TagBook>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const LoadingView(); // R-9
-          if (snap.hasError) {
-            return ErrorView(
-              message: '${snap.error}',
-              onRetry: () => setState(() => _future = TagAtlas.book(widget.game, _region)),
+    final picked = _picked;
+    return PopScope(
+      canPop: picked == null,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) setState(() => _picked = null); // STATE: 뒤로 = 고르기 끝
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: picked == null
+              ? null
+              : IconButton(
+                  key: const ValueKey('tag-pick-close'),
+                  tooltip: tr('닫기'),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() => _picked = null), // STATE: 고르기 끝
+                ),
+          // 수집 n / m 은 두지 않는다 (2026-11-20 주인: 도감 화면에 숫자 · 진행 없이 — 칸의 ♡ · 리본으로)
+          title: BarTitle(
+            picked != null
+                ? trf('{n}개', {'n': '${picked.length}'})
+                : widget.game == TagGame.mezastar
+                ? '${widget.game.label} ${_region.id}'
+                : widget.game.label,
+          ),
+          actions: [
+            if (picked == null) HelpButton(tour: tagTour(widget.game.label)),
+            const SizedBox(width: 6),
+          ], // R-10
+        ),
+        bottomNavigationBar: picked == null
+            ? null
+            : HeartBulkBar(
+                count: picked.length,
+                onPick: (n) {
+                  applyHearts(context, picked, n);
+                  setState(() => _picked = null); // STATE: 하트 → 고르기 끝
+                },
+              ),
+        body: FutureBuilder<TagBook>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) return const LoadingView(); // R-9
+            if (snap.hasError) {
+              return ErrorView(
+                message: '${snap.error}',
+                onRetry: () => setState(() => _future = TagAtlas.book(widget.game, _region)),
+              );
+            }
+            // R-5c 프렌다 그림이 도착하면 칸을 다시 그린다
+            return ListenableBuilder(
+              listenable: FriendaImages.instance,
+              builder: (context, _) => _body(snap.data!, store),
             );
-          }
-          // R-5c 프렌다 그림이 도착하면 칸을 다시 그린다
-          return ListenableBuilder(
-            listenable: FriendaImages.instance,
-            builder: (context, _) => _body(snap.data!, store),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -1069,13 +1104,23 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
               itemCount: cards.length,
               itemBuilder: (context, i) {
                 final c = cards[i];
+                final picked = _picked;
                 return TagCell(
                   // R-5 P01
+                  key: ValueKey('tag-cell-${c.id}'),
                   card: c,
                   status: store.tagStatus(c.id),
-                  onTap: () => showTagSheet(context, c, book: book), // R-5b → R-6
+                  selected: picked?.contains(c.id),
+                  onTap: picked != null
+                      ? () => setState(() => picked.contains(c.id) ? picked.remove(c.id) : picked.add(c.id))
+                      : () => showTagSheet(context, c, book: book), // R-5b → R-6
                   onLike: () => toggleTagLike(context, c), // R-5d
                   onOwn: () => toggleTagOwn(context, c),
+                  // R-5e 길게 누르면 여러 장 고르기 (메자스타 — 하트는 메자스타만)
+                  onLongPress: book.game == TagGame.mezastar && picked == null
+                      ? () =>
+                            setState(() => _picked = {c.id}) // STATE: 고르기 시작
+                      : null,
                 );
               },
             ),
@@ -1963,6 +2008,36 @@ class _HeartRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = Marks.of(context).store.tagHeart(card.id);
+    // 같이 쓰는 도감 상대 하트 — 보기만, 아바타 + 흐린 하트 (2026-12-27)
+    final book = heartBook(context);
+    final theirs = book?.friendHearts?[mzTagOf(card.id)] ?? 0;
+    final mine = _mine(context, n, book != null);
+    if (book == null) return mine;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        mine,
+        Semantics(
+          label: '${book.friend.name} ${trf('하트 {n}', {'n': '$theirs'})}',
+          child: ExcludeSemantics(
+            child: Padding(
+              key: const ValueKey('tag-heart-friend'),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Row(
+                children: [
+                  FriendAvatar(handle: book.friend.handle, name: book.friend.name, size: 24),
+                  const SizedBox(width: 10),
+                  HeartLevel(theirs, size: 18, color: Gp.faint),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mine(BuildContext context, int n, bool shared) {
     return Semantics(
       button: true,
       label: trf('하트 {n}', {'n': '$n'}),
@@ -1981,6 +2056,7 @@ class _HeartRow extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                if (shared) ...[const MyAvatar(size: 24, ringWidth: 1.5), const SizedBox(width: 10)],
                 HeartLevel(n, size: 20),
                 const SizedBox(width: 10),
                 Text(
