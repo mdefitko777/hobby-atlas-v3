@@ -25,6 +25,7 @@ import '../logic/photo_crop.dart';
 import '../marks.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'r_heart_screen.dart' show HeartScreen;
 import 'r_battle_screen.dart';
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter;
 import 'r_play_log_screen.dart';
@@ -257,6 +258,7 @@ class MzToolRow extends StatelessWidget {
       (const Key('mz-tool-log'), Icons.edit_note_outlined, '배틀 기록', (_) => const PlayLogScreen()),
       (const Key('mz-tool-stats'), Icons.insights_outlined, '통계', (_) => const PlayStatsScreen()),
       (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', (_) => const QrWalletScreen()),
+      (const Key('mz-tool-hearts'), Icons.favorite_border, '하트', (_) => const HeartScreen()),
     ],
   );
 }

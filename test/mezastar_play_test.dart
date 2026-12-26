@@ -30,6 +30,8 @@ import 'package:hobby_atlas/screens/r_play_log_screen.dart';
 import 'package:hobby_atlas/widgets.dart' show SplitView, showGpSheet;
 import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter, pokemonGen;
+import 'package:hobby_atlas/models.dart' show CollectStatus;
+import 'package:hobby_atlas/screens/r_heart_screen.dart';
 import 'package:hobby_atlas/screens/r_tagstar_screen.dart';
 import 'package:hobby_atlas/screens/r_qr_wallet.dart';
 import 'package:hobby_atlas/screens/r_rank_screen.dart';
@@ -256,6 +258,28 @@ void main() {
         final megas = p.turns.where((t) => t.ours?.gimmick == MzGimmick.mega).length;
         expect(megas, lessThanOrEqualTo(1));
       }
+    });
+
+    // 2026-12-26 주인: 배틀 추천 「하트」 — 하트 많은 태그부터, 같은 하트면 센 쪽
+    test('하트 조합: 하트 합이 큰 팀 먼저 · 하트 태그가 모자라면 채운다 · 하트가 없으면 가장 센 조합', () {
+      final foes = [
+        _f('foe', ['Fire'], hp: 400),
+      ];
+      final pool = [
+        _f('water', ['Water'], move: 'Water', atk: 160),
+        _f('rock', ['Rock'], move: 'Rock', atk: 150),
+        _f('bug1', ['Bug'], move: 'Bug', atk: 60),
+        _f('bug2', ['Grass'], move: 'Grass', atk: 60),
+        _f('bug3', ['Ice'], move: 'Ice', atk: 60),
+      ];
+      final s = MzSetup(foes: foes);
+      final loved = heartPlans(pool, {'bug1': 3, 'bug2': 2, 'bug3': 1}, s);
+      expect(loved.first.team.map((f) => f.id), unorderedEquals(['bug1', 'bug2', 'bug3']));
+      final one = heartPlans(pool, {'bug1': 3}, s);
+      expect(one.first.team.map((f) => f.id), contains('bug1'));
+      expect(one.first.team.map((f) => f.id), contains('water')); // 빈 칸은 센 태그로
+      final none = heartPlans(pool, const {}, s);
+      expect(none.first.team.map((f) => f.id).toSet(), bestPlans(pool, s).first.team.map((f) => f.id).toSet());
     });
 
     test('좋은 볼 노리기: ★6 를 끝까지 남기는 쪽 점수가 오른다', () {
@@ -526,6 +550,7 @@ void main() {
       final raw = _withBattle();
       TagAtlas.source = (file) async => file == mezastarIntlFile ? raw : null;
       battlePlanner = (m, s, n) async => bestPlans(m, s, same: n, limit: 6);
+      heartPlanner = (m, h, s, n) async => heartPlans(m, h, s, same: n, limit: 6);
       battleUpgrader = (o, a, s, n) async => upgrades(o, a, s, same: n);
       battleFiller = (u, m, s, n) async => fillTeam(u, m, s, same: n);
       ticketBytes = (_) async => null;
@@ -538,7 +563,7 @@ void main() {
       }
     });
 
-    testWidgets('입구 줄 5칸이 각 화면을 연다', (tester) async {
+    testWidgets('입구 줄 6칸이 각 화면을 연다', (tester) async {
       await _pump(tester, const Scaffold(body: MzToolRow()), UserStore.memory());
       for (final (key, screen) in [
         ('mz-tool-battle', BattleScreen),
@@ -546,6 +571,7 @@ void main() {
         ('mz-tool-log', PlayLogScreen),
         ('mz-tool-stats', PlayStatsScreen),
         ('mz-tool-qr', QrWalletScreen),
+        ('mz-tool-hearts', HeartScreen),
       ]) {
         await tester.tap(find.byKey(Key(key)));
         await _settle(tester);
@@ -558,7 +584,7 @@ void main() {
     testWidgets('배틀 추천: 도감 전체에서 추천 · 없는 태그 표시 · 저장 → 배틀 기록 · 칸 눌러 순서 · 3턴 · 다시 열면 그대로', (tester) async {
       final empty = UserStore.memory();
       await _pump(tester, const BattleScreen(), empty);
-      await tester.tap(find.byKey(const Key('battle-only-mine')));
+      await tester.tap(find.byKey(const ValueKey('battle-pick-mine')));
       await _settle(tester);
       expect(find.text('구매함에 메자스타 태그를 넣으면 추천해 드려요'), findsOneWidget);
 
@@ -842,11 +868,11 @@ void main() {
       };
       await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
       expect(pools.last, hasLength(3)); // 내 태그만
-      expect(store.mzBattle['mine'], isNull); // 고른 적 없음
+      expect(store.mzBattle['pick'], isNull); // 고른 적 없음
 
-      await tester.tap(find.byKey(const Key('battle-only-mine')));
+      await tester.tap(find.byKey(const ValueKey('battle-pick-all')));
       await _settle(tester);
-      expect(store.mzBattle['mine'], false); // 끈 것도 기억한다
+      expect(store.mzBattle['pick'], 'all'); // 전체로 바꾼 것도 기억한다
       final all = pools.last.length;
       expect(all, greaterThan(3));
 
@@ -1852,6 +1878,59 @@ void main() {
       await tester.tap(find.text('되돌리기'));
       await _settle(tester);
       expect(MzQrStore.instance.has(mzAccountQr), isTrue);
+    });
+
+    // 2026-12-26 주인: 태그 하트 3단계 (구매함 · 갖고 싶음과 따로) · 하트 모음 · 배틀 추천 「하트」
+    testWidgets('하트: 상세에서 누를 때마다 1 → 2 → 3 → 없음 · 구매함과 같이 · 하트 모음 단계별 수', (tester) async {
+      final store = UserStore.memory()..setTagOwned('mz-intl:1-1-001@KR', true);
+      store.setTagHeart('mz-intl:1-1-002@KR', 1);
+      await _pump(tester, const HeartScreen(), store);
+      expect(find.byKey(const ValueKey('heart-level-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('heart-tag-mz-intl:1-1-002')), findsNothing); // 고른 단계는 3
+      await tester.tap(find.byKey(const ValueKey('heart-level-1')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('heart-tag-mz-intl:1-1-002')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('heart-tag-mz-intl:1-1-002')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('tag-heart')));
+      await _settle(tester);
+      expect(store.tagHeart('mz-intl:1-1-002@KR'), 2);
+      await tester.tap(find.byKey(const ValueKey('tag-heart')));
+      await tester.tap(find.byKey(const ValueKey('tag-heart')));
+      await _settle(tester);
+      expect(store.tagHeart('mz-intl:1-1-002@KR'), 0);
+      await tester.tap(find.byKey(const ValueKey('tag-heart')));
+      await tester.tap(find.byKey(const ValueKey('tag-heart')));
+      await tester.tap(find.byKey(const ValueKey('tag-heart')));
+      await _settle(tester);
+      expect(store.tagHeart('mz-intl:1-1-002@KR'), 3);
+      // 구매함 · 갖고 싶음은 그대로 따로
+      await tester.tap(find.byKey(const ValueKey('tag-want')));
+      await _settle(tester);
+      expect(store.tagStatus('mz-intl:1-1-002@KR'), CollectStatus.wanted);
+      expect(store.tagHeart('mz-intl:1-1-002@KR'), 3);
+      expect((store.toJson()['local_state']! as Map)['tag_hearts'], {'mz-intl:1-1-002': 3});
+    });
+
+    testWidgets('배틀 추천 「하트」: 하트 지도를 넘기고 고른 것을 기억한다', (tester) async {
+      final store =
+          _battleStore(mode: 'duo') // 상대는 1-1-001 하나 — 나머지 둘이 내 태그
+            ..setTagOwned('mz-intl:1-1-002@KR', true)
+            ..setTagOwned('mz-intl:1-1-003@KR', true)
+            ..setTagHeart('mz-intl:1-1-003@KR', 3);
+      Map<String, int>? sent;
+      heartPlanner = (m, h, s, n) async {
+        sent = h;
+        return heartPlans(m, h, s, same: n, limit: 6);
+      };
+      await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
+      await tester.tap(find.byKey(const ValueKey('battle-pick-hearts')));
+      await _settle(tester);
+      expect(store.mzBattle['pick'], 'hearts');
+      expect(sent, isNotNull);
+      expect(sent!['mz-intl:1-1-003'], 3);
+      expect(tester.takeException(), isNull);
     });
 
     // 2026-12-26 주인: 위젯은 태그스타 화면만 (앱 화면을 닫지 않고), 뒤로는 바탕 화면, QR 과 배틀 추천을 같이

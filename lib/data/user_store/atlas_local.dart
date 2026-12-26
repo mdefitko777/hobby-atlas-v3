@@ -1,6 +1,9 @@
 // 도감 쪽 기기 기록 — 베이 부품 · 베이 연결 · 베이 조합 · 덱 · 도감 손으로 켜기 · 메자스타 · 프렌다 태그 (payload 에 넣지 않음)
 part of '../user_store.dart';
 
+/// 태그 하트 단계 수
+const maxTagHearts = 3;
+
 mixin _AtlasLocal on ChangeNotifier {
   void _changed();
   String _now();
@@ -34,6 +37,24 @@ mixin _AtlasLocal on ChangeNotifier {
 
   /// 위 태그를 도감 · 배틀 추천 · 순위에서 숨길까 (가진 태그는 늘 보인다). 기기에만
   bool tagGoneHidden = false;
+
+  /// 하트 (호감도 1 ~ 3) — 인쇄를 가리지 않게 @ 앞 id → 하트 수. 0 은 안 적는다.
+  /// 구매함 · 갖고 싶음과 따로 (가진 태그에도 하트). 하트 모음 · 배틀 추천 「하트」 가 쓴다. 2026-12-26
+  final Map<String, int> tagHearts = {};
+
+  /// 하트 수 (0 ~ 3)
+  int tagHeart(String id) => tagHearts[mzTagOf(id)] ?? 0;
+
+  void setTagHeart(String id, int n) {
+    final v = n.clamp(0, maxTagHearts);
+    final key = mzTagOf(id);
+    if (v == (tagHearts[key] ?? 0)) return;
+    v == 0 ? tagHearts.remove(key) : tagHearts[key] = v;
+    _changed();
+  }
+
+  /// 하트 누르기: 1 → 2 → 3 → 없음
+  void cycleTagHeart(String id) => setTagHeart(id, (tagHeart(id) + 1) % (maxTagHearts + 1));
 
   bool isTagGone(String id) => tagGone.contains(mzTagOf(id));
 

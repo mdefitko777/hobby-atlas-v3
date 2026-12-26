@@ -86,6 +86,7 @@ const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.set('tag_owned'),
   DeviceSection.set('tag_liked'),
   DeviceSection.map('tag_counts'),
+  DeviceSection.map('tag_hearts'), // 태그 하트 (호감도) — 태그마다 늦은 쪽
   DeviceSection.set('tag_gone'), // 지금 못 구하는 태그. 숨기기(tag_gone_hidden)는 화면 상태라 기기에만
   DeviceSection.set('special_friends'),
   DeviceSection.value('my_channels', empty: defaultMyChannels),

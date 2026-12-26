@@ -18,8 +18,11 @@ class MarkOverlay extends StatelessWidget {
     required this.onLike,
     this.onOwn,
     this.size = 28,
+    this.want = false,
   });
 
+  /// 태그(메자스타 · 프렌다): ♡ 대신 장바구니 = 갖고 싶음 (♡ 는 태그 하트가 쓴다 — 2026-12-26)
+  final bool want;
   final bool liked;
   final bool owned;
   final VoidCallback onLike;
@@ -65,7 +68,7 @@ class MarkOverlay extends StatelessWidget {
               ),
             ),
           ),
-        _HeartButton(liked: liked, onLike: onLike, size: size),
+        _HeartButton(liked: liked, onLike: onLike, size: size, want: want),
       ],
     );
   }
@@ -73,7 +76,8 @@ class MarkOverlay extends StatelessWidget {
 
 /// 사진 왼쪽 아래 ♡ 누르는 칸 (누르는 자리 44 × 44) — [MarkOverlay] · [QuickMarks] 같은 자리 · 모양
 class _HeartButton extends StatelessWidget {
-  const _HeartButton({required this.liked, required this.onLike, required this.size});
+  const _HeartButton({required this.liked, required this.onLike, required this.size, this.want = false});
+  final bool want;
   final bool liked;
   final VoidCallback onLike;
   final double size;
@@ -87,7 +91,7 @@ class _HeartButton extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: liked,
-        label: tr('좋아요'),
+        label: want ? tr('갖고 싶음') : tr('좋아요'),
         child: GestureDetector(
           onTap: onLike,
           behavior: HitTestBehavior.opaque,
@@ -96,7 +100,7 @@ class _HeartButton extends StatelessWidget {
             height: 44,
             alignment: Alignment.bottomLeft,
             padding: EdgeInsets.only(left: inset, bottom: inset),
-            child: _Heart(on: liked, size: size),
+            child: _Heart(on: liked, size: size, want: want),
           ),
         ),
       ),
@@ -107,7 +111,8 @@ class _HeartButton extends StatelessWidget {
 /// 보기만 하는 표시 (누르지 않는 칸 · 도움말 견본) — 켜진 것만, [MarkOverlay] 와 같은 자리 · 모양 · 색:
 /// 왼쪽 위 리본 ✓ = 구매함 · 왼쪽 아래 ♡ = 좋아요. 둘 다 아니면 아무것도 없다 (칸 그림은 늘 컬러)
 class StatusMarks extends StatelessWidget {
-  const StatusMarks({super.key, required this.liked, required this.owned, this.size = 22});
+  const StatusMarks({super.key, required this.liked, required this.owned, this.size = 22, this.want = false});
+  final bool want;
   final bool liked;
   final bool owned;
   final double size;
@@ -132,8 +137,8 @@ class StatusMarks extends StatelessWidget {
               left: inset,
               bottom: inset,
               child: Semantics(
-                label: tr('좋아요'),
-                child: _Heart(on: true, size: size),
+                label: want ? tr('갖고 싶음') : tr('좋아요'),
+                child: _Heart(on: true, size: size, want: want),
               ),
             ),
         ],
@@ -164,7 +169,8 @@ class _Ribbon extends StatelessWidget {
 
 /// 동그라미 ♡ (켜짐 = 흰 바탕 파랑 ♥, 꺼짐 = 옅은 막 + 흰 ♡)
 class _Heart extends StatelessWidget {
-  const _Heart({required this.on, required this.size});
+  const _Heart({required this.on, required this.size, this.want = false});
+  final bool want;
   final bool on;
   final double size;
 
@@ -174,7 +180,11 @@ class _Heart extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(shape: BoxShape.circle, color: on ? Gp.panel : Gp.scrimLight),
-    child: Icon(on ? Icons.favorite : Icons.favorite_border, size: size * 0.6, color: on ? Gp.accent : Colors.white),
+    child: Icon(
+      want ? (on ? Icons.shopping_bag : Icons.shopping_bag_outlined) : (on ? Icons.favorite : Icons.favorite_border),
+      size: size * 0.6,
+      color: on ? Gp.accent : Colors.white,
+    ),
   );
 }
 

@@ -1033,6 +1033,63 @@ List<MzPlan> bestPlans(
   return best.values.toList();
 }
 
+/// 배틀 추천 「하트」 (2026-12-26 주인): 하트 많은 태그를 먼저 내보낸다.
+/// [hearts] = 태그 id([MzFighter.id]) → 하트 수 (1 ~ 3). 팀의 하트 합이 큰 계획 먼저, 같으면 센 계획 먼저.
+/// 하트 태그가 셋 이상이면 하트 태그끼리(하트 많은 [top] 장 안에서), 모자라면 하트 태그를 넣고 빈 칸을 [pool] 에서 채운다.
+/// 하트 태그가 없으면 [bestPlans] 와 같다
+List<MzPlan> heartPlans(
+  List<MzFighter> pool,
+  Map<String, int> hearts,
+  MzSetup s, {
+  int limit = 5,
+  int top = 8,
+  MzLimit same = const MzLimit(),
+}) {
+  if (pool.isEmpty || s.foes.isEmpty) return const [];
+  int h(MzFighter f) => hearts[f.id] ?? 0;
+  final loved =
+      [
+        for (final f in pool)
+          if (h(f) > 0) f,
+      ]..sort((a, b) {
+        final d = h(b).compareTo(h(a));
+        return d != 0 ? d : soloScore(b, s.foes).compareTo(soloScore(a, s.foes));
+      });
+  if (loved.isEmpty) return bestPlans(pool, s, limit: limit, same: same);
+  final plans = <MzPlan>[];
+  final seen = <String>{};
+  void add(MzPlan? p) {
+    if (p == null) return;
+    if (seen.add(([for (final f in p.team) f.id]..sort()).join('|'))) plans.add(p);
+  }
+
+  final best = loved.take(top).toList();
+  if (best.length >= 3) {
+    for (var a = 0; a < best.length; a++) {
+      for (var b = a + 1; b < best.length; b++) {
+        for (var c = b + 1; c < best.length; c++) {
+          final team = [best[a], best[b], best[c]];
+          if (fitsSame(team, same)) add(bestForTeam(team, s));
+        }
+      }
+    }
+  }
+  if (plans.isEmpty) {
+    // 하트 태그가 한두 장 (또는 같은 포켓몬이라 셋을 못 짬) — 하트 태그를 꼭 넣고 나머지를 채운다
+    add(fillTeam(best.take(2).toList(), pool, s, same: same));
+    if (best.length > 1) add(fillTeam([best.first], pool, s, same: same));
+  }
+  for (final p in bestPlans(pool, s, limit: limit, same: same)) {
+    add(p);
+  }
+  int sum(MzPlan p) => p.team.fold(0, (n, f) => n + h(f));
+  plans.sort((a, b) {
+    final d = sum(b).compareTo(sum(a));
+    return d != 0 ? d : b.score.compareTo(a.score);
+  });
+  return plans.take(limit).toList();
+}
+
 /// 못 끝냈을 때 남은 턴에 주는 피해
 int _spareHit(MzPlan p) => p.spareTurns.fold(0, (a, x) {
   final h = x.$1.turns[x.$2].ours;

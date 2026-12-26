@@ -72,6 +72,65 @@ List<MzPlan> _plan((List<MzFighter>, MzSetup, MzLimit) a) => bestPlans(a.$1, a.$
 List<MzUpgrade> _upgrade((List<MzFighter>, List<MzFighter>, MzSetup, MzLimit) a) =>
     upgrades(a.$1, a.$2, a.$3, same: a.$4);
 
+List<MzPlan> _heartPlan((List<MzFighter>, Map<String, int>, MzSetup, MzLimit) a) =>
+    heartPlans(a.$1, a.$2, a.$3, same: a.$4, limit: 6);
+
+/// 배틀 추천 「하트」 — (고를 수 있는 태그, 태그 id → 하트, 조건, 같은 포켓몬 최대)
+@visibleForTesting
+Future<List<MzPlan>> Function(List<MzFighter> pool, Map<String, int> hearts, MzSetup setup, MzLimit same) heartPlanner =
+    (m, h, s, n) => compute(_heartPlan, (m, h, s, n));
+
+/// 배틀 추천에 쓸 태그 (2026-12-26 주인 — 이름은 명사로): 전체 = 한국 도감 전부에서 가장 센 조합,
+/// 보유 = 구매함 안에서 가장 센 조합, 하트 = 구매함 안에서 하트 많은 태그부터 ([heartPlans])
+enum MzPick {
+  all(Icons.menu_book_outlined, '전체'),
+  mine(Icons.bookmark_border, '보유'),
+  hearts(Icons.favorite_border, '하트');
+
+  const MzPick(this.icon, this.label);
+  final IconData icon;
+  final String label;
+}
+
+/// 추천 고르기 칸 하나 — 아이콘 + 글자, 고른 것은 파랑 · 굵게
+class _PickTab extends StatelessWidget {
+  const _PickTab({super.key, required this.pick, required this.selected, required this.onTap});
+  final MzPick pick;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? Gp.accent : Gp.faint;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Gp.radius),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(pick.icon, size: Gp.iS, color: color),
+              const SizedBox(width: 4),
+              Text(
+                tr(pick.label),
+                style: TextStyle(
+                  fontSize: Gp.t14,
+                  color: selected ? Gp.ink : Gp.faint,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 계산 돌리기 — 테스트는 같은 isolate 에서 바로 돌린다
 @visibleForTesting
 Future<List<MzPlan>> Function(List<MzFighter> pool, MzSetup setup, MzLimit same) battlePlanner = (m, s, n) =>
@@ -117,10 +176,12 @@ class _BattleScreenState extends State<BattleScreen> {
   /// 선공 · 없는 태그 등급 · 같은 포켓몬 · 상대와 같은 태그 — 순위 화면과 같이 쓴다 (r_battle_rules.dart)
   MzShared _rules = const MzShared();
 
-  /// 내 태그만 — 고른 적이 없으면(null) 가진 태그가 3장 이상일 때 켠다 (처음 열 때 [_mineDefault] 로 정한다)
-  bool? _mineSet;
+  /// 추천에 쓸 태그 — 전체 · 보유 · 하트. 고른 적이 없으면(null) 가진 태그가 3장 이상일 때 보유
+  /// (처음 열 때 [_mineDefault] 로 정한다). 2026-12-26 주인: 「내 태그만」 단추 → 세 가지
+  MzPick? _pickSet;
   bool _mineDefault = false;
-  bool get _onlyMine => _mineSet ?? _mineDefault;
+  MzPick get _pick => _pickSet ?? (_mineDefault ? MzPick.mine : MzPick.all);
+  bool get _onlyMine => _pick != MzPick.all;
 
   /// 추천에 쓸 태그 거르기 (탄 · 세대 · 등급 · 타입) — 아직 안 나온 세대를 빼려고
   TagFilter _poolFilter = TagFilter();
@@ -255,7 +316,9 @@ class _BattleScreenState extends State<BattleScreen> {
     _normOrder();
     _rules = MzShared.of(m);
     final mine = m['mine'];
-    _mineSet = mine is bool ? mine : null;
+    _pickSet =
+        MzPick.values.where((p) => p.name == m['pick']).firstOrNull ??
+        (mine is bool ? (mine ? MzPick.mine : MzPick.all) : null);
     _mineDefault = data.mine(Marks.read(context).store.tagOwned).length >= 3;
     _poolFilter = TagFilter.fromJson(m['pool']);
     final support = m['support'];
@@ -291,7 +354,7 @@ class _BattleScreenState extends State<BattleScreen> {
     if (_goal != MzGoal.all) 'goal': _goal.name,
     if (_order.isNotEmpty) 'order': [..._order],
     ..._rules.toJson(),
-    'mine': ?_mineSet,
+    'pick': ?_pickSet?.name,
     if (_poolFilter.count > 0) 'pool': _poolFilter.toJson(),
     'support': ?_supportId,
     if (_playId.isNotEmpty) 'play': _playId,
@@ -702,8 +765,9 @@ class _BattleScreenState extends State<BattleScreen> {
     final setup = _makeSetup();
     final limit = MzLimit(maxSame: _rules.maxSame, copies: copies, strict: _onlyMine);
     final my = _myFighters();
+    final hearts = {for (final f in pool) f.id: store.tagHeart(f.id)};
     final (plans, myPlan) = await (
-      battlePlanner(pool, setup, limit),
+      _pick == MzPick.hearts ? heartPlanner(pool, hearts, setup, limit) : battlePlanner(pool, setup, limit),
       my.isEmpty
           ? Future<MzPlan?>.value()
           : my.length >= 3
@@ -1153,13 +1217,6 @@ class _BattleScreenState extends State<BattleScreen> {
         children: [
           if (_busy) ...[MiniSpinner(), const SizedBox(width: 6)],
           _HeadIcon(
-            key: const Key('battle-only-mine'),
-            tip: tr('내 태그만'),
-            icon: _onlyMine ? Icons.bookmark : Icons.bookmark_border,
-            color: _onlyMine ? Gp.own : Gp.muted,
-            onTap: () => _change(data, () => _mineSet = !_onlyMine), // STATE: 내 태그만
-          ),
-          _HeadIcon(
             key: const Key('battle-settings'),
             tip: tr('설정'),
             icon: Icons.settings_outlined,
@@ -1187,13 +1244,23 @@ class _BattleScreenState extends State<BattleScreen> {
     if (_pool(data, store).isEmpty) {
       return [
         header,
+        _pickRow(data),
         EmptyView(message: _onlyMine && data.mine(owned).isEmpty ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('맞는 태그 없음')),
       ];
     }
-    if (_foeFighters().isEmpty) return [header];
+    if (_foeFighters().isEmpty) return [header, _pickRow(data)];
     final plans = _plans;
     return [
       header,
+      _pickRow(data),
+      if (_pick == MzPick.hearts && !owned.any((id) => store.tagHeart(id) > 0))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 4),
+          child: Text(
+            tr('구매함 태그에 하트를 달면 하트 많은 태그부터 추천해요'),
+            style: TextStyle(fontSize: Gp.t12, color: Gp.faint),
+          ),
+        ),
       if (_foeCards().any((c) => c.battle == null))
         Padding(
           padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 4),
@@ -1206,6 +1273,22 @@ class _BattleScreenState extends State<BattleScreen> {
       ..._rankRows(data, store),
     ];
   }
+
+  /// 추천 고르기 줄 — 전체 · 보유 · 하트 (아이콘 + 글자는 여기서만, 밑줄은 맨 위 모드 줄만 쓰므로 굵기 · 색으로)
+  Widget _pickRow(MzData data) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gp.gutter - 8, 0, Gp.gutter, 6),
+    child: Row(
+      children: [
+        for (final p in MzPick.values)
+          _PickTab(
+            key: ValueKey('battle-pick-${p.name}'),
+            pick: p,
+            selected: _pick == p,
+            onTap: () => _change(data, () => _pickSet = p), // STATE: 추천에 쓸 태그
+          ),
+      ],
+    ),
+  );
 
   /// 순위 줄 · 내 3장 · A·B 버튼. [sheet] = 고르기 시트 안 — 내 3장이 먼저, 펼친 칸 없이, 고르면 닫힌다
   List<Widget> _rankRows(MzData data, UserStore store, {BuildContext? sheet}) {
@@ -1491,7 +1574,7 @@ class _BattleScreenState extends State<BattleScreen> {
               store.setTagStatus(
                 card.id,
                 store.tagStatus(card.id) == CollectStatus.wanted ? CollectStatus.none : CollectStatus.wanted,
-              ); // 좋아요 ↔ 없음 (가진 태그는 여기 안 나온다)
+              ); // 갖고 싶음 ↔ 없음 (가진 태그는 여기 안 나온다)
             },
           ),
     ];
@@ -2019,8 +2102,8 @@ class _UpgradeRow extends StatelessWidget {
           ),
           IconButton(
             key: ValueKey('battle-up-like-${card.tagId}'),
-            tooltip: tr('좋아요'),
-            icon: Icon(liked ? Icons.favorite : Icons.favorite_border, color: liked ? Gp.danger : Gp.muted),
+            tooltip: tr('갖고 싶음'),
+            icon: WantIcon(filled: liked, color: liked ? Gp.accent : Gp.muted),
             onPressed: onLike,
           ),
         ],

@@ -78,7 +78,7 @@ CellTier tagTier(CollectStatus s) => switch (s) {
   CollectStatus.none => CellTier.none,
 };
 
-/// ♡ 누르기 + 토스트(되돌리기) — 상품 Marks.toggleLike 와 같은 말
+/// 장바구니(갖고 싶음) 누르기 + 토스트(되돌리기). 태그의 ♡ 는 하트(호감도) — [cycleHeart] (2026-12-26)
 void toggleTagLike(BuildContext context, TagCard c) {
   final store = Marks.read(context).store;
   final before = store.tagStatus(c.id);
@@ -86,11 +86,24 @@ void toggleTagLike(BuildContext context, TagCard c) {
   showToast(
     context,
     before == CollectStatus.wanted
-        ? tr('좋아요를 취소했어요')
+        ? tr('갖고 싶음에서 뺐어요')
         : before == CollectStatus.owned
-        ? trf('「{name}」 구매함 → 좋아요로 옮겼어요', {'name': c.name})
-        : trf('「{name}」 좋아요', {'name': c.name}),
+        ? trf('「{name}」 구매함 → 갖고 싶음으로 옮겼어요', {'name': c.name})
+        : trf('「{name}」 갖고 싶음', {'name': c.name}),
     onUndo: () => store.setTagStatus(c.id, before),
+  );
+}
+
+/// 하트 누르기: 1 → 2 → 3 → 없음 (구매함 · 갖고 싶음과 따로). 되돌리기 토스트
+void cycleHeart(BuildContext context, TagCard c) {
+  final store = Marks.read(context).store;
+  final before = store.tagHeart(c.id);
+  store.cycleTagHeart(c.id); // STATE: 하트 → 하트 모음 · 배틀 추천 「하트」
+  final now = store.tagHeart(c.id);
+  showToast(
+    context,
+    now == 0 ? tr('하트를 뺐어요') : trf('「{name}」 하트 {n}', {'name': c.name, 'n': '$now'}),
+    onUndo: () => store.setTagHeart(c.id, before),
   );
 }
 
@@ -1171,7 +1184,7 @@ class TagCell extends StatelessWidget {
         if (card.badge.isNotEmpty) Positioned(right: 4, top: 4, child: TagPill(tr(card.badge), filled: true)),
         if (onLike != null && onOwn != null)
           Positioned.fill(
-            child: MarkOverlay(size: 22, liked: liked, owned: owned, onLike: onLike!, onOwn: onOwn!),
+            child: MarkOverlay(size: 22, liked: liked, owned: owned, onLike: onLike!, onOwn: onOwn!, want: true),
           )
         else
           tierMarks(tagTier(status)),
@@ -1179,6 +1192,8 @@ class TagCell extends StatelessWidget {
       caption: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (card.game == TagGame.mezastar && Marks.of(context).store.tagHeart(card.id) > 0)
+            Center(child: HeartLevel(Marks.of(context).store.tagHeart(card.id), size: 11, compact: true)), // 하트만
           Text(
             card.number,
             maxLines: 1,
@@ -1201,7 +1216,7 @@ class TagCell extends StatelessWidget {
 
 // ── R-6 태그 시트 ─────────────────────────────────────────────────────────────────
 
-/// 태그 상세 — 큰 그림 · 이름 · 번호 · 탄 · 등급 + ♡ 좋아요 · 구매함 (상품 상세와 같은 버튼).
+/// 태그 상세 — 큰 그림 · 이름 · 번호 · 탄 · 등급 + 하트 · 갖고 싶음 · 구매함.
 /// [onOpenBook] = 검색 · 컬렉션에서 열었을 때 "도감에서 보기"
 /// [extra] = 배틀 추천이 아래에 붙이는 것 (기술 · 상대마다 피해)
 Future<void> showTagSheet(
@@ -1320,14 +1335,17 @@ class _TagSheet extends StatelessWidget {
             ),
             if (card.battle case final b?) ...[const SizedBox(height: 10), TagStats(b), TagFacts(card)],
             const SizedBox(height: 14),
+            // R-6h 하트 (호감도) — 누를 때마다 1 → 2 → 3 → 없음. 아이콘 + 글자는 여기서만 (다른 곳은 하트만)
+            if (card.game == TagGame.mezastar) ...[_HeartRow(card: card), const SizedBox(height: 8)],
             Row(
               children: [
                 Expanded(
                   child: TogglePill(
-                    // R-6a 상품 상세와 같은 두 버튼
-                    label: tr('좋아요'),
-                    icon: Icons.favorite_border,
-                    activeIcon: Icons.favorite,
+                    // R-6a 갖고 싶음 · 구매함 (태그의 ♡ 는 하트가 쓴다)
+                    key: const ValueKey('tag-want'),
+                    label: tr('갖고 싶음'),
+                    icon: Icons.shopping_bag_outlined,
+                    activeIcon: Icons.shopping_bag,
                     active: status == CollectStatus.wanted,
                     onTap: () => toggleTagLike(context, card),
                   ),
@@ -1595,7 +1613,7 @@ class _TagListSaveButtonState extends State<_TagListSaveButton> {
 
 // ── R-8b 태그 줄 (목록 보기 · 검색 · 컬렉션) ─────────────────────────────────────────────
 
-/// 줄 오른쪽 ♡ · 리본 두 개 — 상품 줄의 KitMarkButtons 와 같은 모양 (켜짐 = 채운 색, 꺼짐 = 회색 테두리)
+/// 줄 오른쪽 하트 · 장바구니 · 리본 — 상품 줄의 KitMarkButtons 와 같은 모양 (켜짐 = 채운 색, 꺼짐 = 회색 테두리)
 class TagMarkButtons extends StatelessWidget {
   const TagMarkButtons({super.key, required this.card});
   final TagCard card;
@@ -1605,14 +1623,24 @@ class TagMarkButtons extends StatelessWidget {
     final s = Marks.of(context).store.tagStatus(card.id);
     final liked = s == CollectStatus.wanted;
     final owned = s == CollectStatus.owned;
+    final hearts = Marks.of(context).store.tagHeart(card.id);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (card.game == TagGame.mezastar)
+          IconButton(
+            tooltip: tr('하트'),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => cycleHeart(context, card),
+            icon: hearts == 0
+                ? Icon(Icons.favorite_border, size: Gp.iM, color: Gp.muted)
+                : HeartLevel(hearts, size: Gp.iS, compact: true),
+          ),
         IconButton(
-          tooltip: tr('좋아요'),
+          tooltip: tr('갖고 싶음'),
           visualDensity: VisualDensity.compact,
           onPressed: () => toggleTagLike(context, card),
-          icon: LikedIcon(filled: liked, size: Gp.iM, color: liked ? Gp.accent : Gp.muted),
+          icon: WantIcon(filled: liked, size: Gp.iM, color: liked ? Gp.accent : Gp.muted),
         ),
         IconButton(
           tooltip: tr('구매함'),
@@ -1888,3 +1916,44 @@ CoachTour tagTour(String title) => CoachTour('tag-atlas', title, [
 bool _readable(String s) => !(L10n.isZh ? _notZh : _notKo).hasMatch(s);
 final _notKo = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
 final _notZh = RegExp(r'[\u3040-\u30ff\uac00-\ud7a3]');
+
+/// R-6h 하트 줄 — ♥♥♡ + 「하트」. 누를 때마다 1 → 2 → 3 → 없음
+class _HeartRow extends StatelessWidget {
+  const _HeartRow({required this.card});
+  final TagCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = Marks.of(context).store.tagHeart(card.id);
+    return Semantics(
+      button: true,
+      label: trf('하트 {n}', {'n': '$n'}),
+      child: InkWell(
+        key: const ValueKey('tag-heart'),
+        borderRadius: BorderRadius.circular(Gp.radius),
+        onTap: () => cycleHeart(context, card),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Gp.radius),
+            border: Border.all(color: n > 0 ? Gp.accent : Gp.line),
+          ),
+          child: ExcludeSemantics(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                HeartLevel(n, size: 20),
+                const SizedBox(width: 10),
+                Text(
+                  tr('하트'),
+                  style: TextStyle(fontSize: Gp.t14, color: n > 0 ? Gp.accent : Gp.ink),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

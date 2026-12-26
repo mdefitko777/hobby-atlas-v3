@@ -199,6 +199,12 @@ class UserStore extends ChangeNotifier
       ..clear()
       ..addAll(jList(local['tag_gone']).whereType<String>());
     tagGoneHidden = local['tag_gone_hidden'] == true;
+    tagHearts
+      ..clear()
+      ..addAll({
+        for (final e in jMap(local['tag_hearts']).entries)
+          if (jInt(e.value).clamp(0, maxTagHearts) case final n when n > 0) e.key: n,
+      });
     tagCounts
       ..clear()
       ..addAll({
@@ -273,6 +279,7 @@ class UserStore extends ChangeNotifier
       if (tagCounts.isNotEmpty) 'tag_counts': {...tagCounts},
       if (tagGone.isNotEmpty) 'tag_gone': tagGone.toList(),
       if (tagGoneHidden) 'tag_gone_hidden': true,
+      if (tagHearts.isNotEmpty) 'tag_hearts': {...tagHearts},
       'my_channels': myChannels,
       'special_friends': specialFriends.toList(),
       // 처음 값(recent)도 늘 적는다 — 빠지면 동기화가 '지움'으로 보고 다른 기기의 '전부'가 되살아난다

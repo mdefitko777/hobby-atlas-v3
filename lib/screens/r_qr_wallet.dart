@@ -157,22 +157,38 @@ class _QrCard extends StatelessWidget {
                       : ColoredBox(color: Colors.white, child: CroppedImage(e.bytes, e.box)),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    e == null ? tr('사진으로 넣기') : tr('누르면 크게'),
-                    style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
-                  ),
-                ),
+                // 글자 없이 — 칸을 누르면 크게 (없을 때는 사진 추가). 2026-12-26 주인: 동사 조각 금지
+                if (e == null)
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(Icons.add_a_photo_outlined, size: Gp.iM, color: Gp.ink),
+                        const SizedBox(width: 6),
+                        Text(
+                          tr('사진 추가'),
+                          style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  const Spacer(),
                 if (e != null) ...[
                   IconButton(
+                    key: const Key('qr-account-crop'),
+                    tooltip: tr('범위 조정'),
+                    icon: const Icon(Icons.crop),
+                    onPressed: () => cropQr(context, mzAccountQr),
+                  ),
+                  IconButton(
                     key: const Key('qr-account-change'),
-                    tooltip: tr('바꾸기'),
-                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: tr('사진 교체'),
+                    icon: const Icon(Icons.add_a_photo_outlined),
                     onPressed: onAdd,
                   ),
                   IconButton(
                     key: const Key('qr-account-remove'),
-                    tooltip: tr('지우기'),
+                    tooltip: tr('삭제'),
                     icon: const Icon(Icons.delete_outline),
                     onPressed: onRemove,
                   ),
@@ -201,6 +217,16 @@ Future<void> addQrPhoto(BuildContext context, String key) async {
   }
   unawaited(MzQrStore.instance.put(key, photo, box));
   if (context.mounted) showToast(context, tr('QR 을 넣었어요'));
+}
+
+/// 넣어 둔 QR 사진의 틀만 다시 (사진은 그대로) — 2026-12-26 주인: 다시 고르지 않고 바로 자르기
+Future<void> cropQr(BuildContext context, String key) async {
+  final e = MzQrStore.instance[key];
+  if (e == null) return;
+  final box = await pickPhotoCrop(context, e.bytes, e.box, title: tr('QR 범위'), hint: tr('QR 만 들어가게 모서리를 끌어 주세요'));
+  if (box == null || !context.mounted) return;
+  unawaited(MzQrStore.instance.put(key, e.bytes, box));
+  showToast(context, tr('QR 범위를 바꿨어요'), onUndo: () => MzQrStore.instance.put(key, e.bytes, e.box));
 }
 
 /// QR-4 크게 보기
@@ -241,9 +267,15 @@ class QrFullScreen extends StatelessWidget {
         actions: [
           if (e != null) ...[
             IconButton(
+              key: const Key('qr-full-crop'),
+              tooltip: tr('범위 조정'),
+              icon: const Icon(Icons.crop),
+              onPressed: () => cropQr(context, qrKey),
+            ),
+            IconButton(
               key: const Key('qr-full-change'),
-              tooltip: tr('바꾸기'),
-              icon: const Icon(Icons.edit_outlined),
+              tooltip: tr('사진 교체'),
+              icon: const Icon(Icons.add_a_photo_outlined),
               onPressed: () async {
                 await addQrPhoto(context, qrKey);
                 if (context.mounted && !embedded) Navigator.pop(context);
@@ -251,7 +283,7 @@ class QrFullScreen extends StatelessWidget {
             ),
             IconButton(
               key: const Key('qr-full-remove'),
-              tooltip: tr('지우기'),
+              tooltip: tr('삭제'),
               icon: const Icon(Icons.delete_outline),
               onPressed: () {
                 final old = MzQrStore.instance[qrKey];
