@@ -263,7 +263,7 @@ class _TagEdgePanel extends StatelessWidget {
               child: Row(
                 children: [
                   const Spacer(),
-                  IconButton(tooltip: tr('닫기'), icon: const Icon(Icons.close), onPressed: onClose),
+                  IconButton(tooltip: tr('종료'), icon: const Icon(Icons.close), onPressed: onClose),
                 ],
               ),
             ),
@@ -352,7 +352,7 @@ Future<void> showTagEdgeIntro(BuildContext context, UserStore store) async {
                   key: const Key('tag-edge-off'),
                   onPressed: () => Navigator.pop(sheet, false),
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                  child: Text(tr('끄기')),
+                  child: Text(tr('끔')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -360,7 +360,7 @@ Future<void> showTagEdgeIntro(BuildContext context, UserStore store) async {
                 // 앱의 주 단추와 같은 모양 (내 기록 시트의 저장과 같다)
                 child: GradientButton(
                   key: const Key('tag-edge-on'),
-                  label: tr('켜기'),
+                  label: tr('켬'),
                   onPressed: () => Navigator.pop(sheet, true),
                 ),
               ),

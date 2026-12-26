@@ -393,12 +393,12 @@ void main() {
       await tester.tap(find.descendant(of: find.byType(TagCell), matching: find.text('뮤츠')));
       await _settle(tester);
       expect(store.tagOwned, isEmpty);
-      expect(find.widgetWithText(TogglePill, '좋아요'), findsOneWidget);
+      expect(find.widgetWithText(TogglePill, '갖고 싶음'), findsOneWidget);
       expect(find.widgetWithText(TogglePill, '구매함'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TogglePill, '좋아요')); // R-6a
+      await tester.tap(find.widgetWithText(TogglePill, '갖고 싶음')); // R-6a
       await _settle(tester);
       expect(store.tagStatus('mz-intl:1-1-001@KR'), CollectStatus.wanted);
-      expect(tester.widget<TogglePill>(find.widgetWithText(TogglePill, '좋아요')).active, isTrue);
+      expect(tester.widget<TogglePill>(find.widgetWithText(TogglePill, '갖고 싶음')).active, isTrue);
       await tester.tapAt(const Offset(195, 40)); // 시트 닫기
       await _settle(tester);
       expect(cell().liked, isTrue);
@@ -416,8 +416,8 @@ void main() {
       await tester.tap(quick.last); // ♡ → 구매함에서 좋아요로 옮김
       await _settle(tester);
       expect(store.tagStatus('mz-intl:1-1-001@KR'), CollectStatus.wanted);
-      expect(find.text('「뮤츠」 구매함 → 좋아요로 옮겼어요'), findsOneWidget);
-      await tester.tap(find.text('되돌리기'));
+      expect(find.text('「뮤츠」 구매함 → 갖고 싶음으로 옮겼어요'), findsOneWidget);
+      await tester.tap(find.text('실행 취소'));
       await _settle(tester);
       expect(store.tagStatus('mz-intl:1-1-001@KR'), CollectStatus.owned);
 
@@ -580,7 +580,7 @@ void main() {
       expect(cell.card.large, ['https://pokemonfrienda.com/new/img/${cell.card.number}.webp']);
       expect(FriendaImages.instance.of('frienda:1-1-001'), isNull); // 다른 탄은 열 때
       // 같은 탄을 다시 그려도 다시 받지 않는다 (7일)
-      await tester.tap(find.byTooltip('목록으로 보기'));
+      await tester.tap(find.byTooltip('목록'));
       await _settle(tester);
       expect(asked, hasLength(1));
       expect(tester.takeException(), isNull);
@@ -591,7 +591,7 @@ void main() {
       await _pump(tester, const TagAtlasScreen(game: TagGame.frienda), store);
       expect(find.byType(TagCell), findsNWidgets(2)); // 엑스트레저 2탄
       expect(find.text('KR'), findsNothing); // 프렌다는 지역 고르기 없음
-      await tester.tap(find.byTooltip('목록으로 보기'));
+      await tester.tap(find.byTooltip('목록'));
       await _settle(tester);
       expect(find.byType(TagCell), findsNothing);
       expect(find.text('아르세우스'), findsOneWidget);
@@ -600,13 +600,13 @@ void main() {
       expect(find.byType(MineStateLabel), findsNWidgets(4)); // 상품 필터와 같은 상태 줄
       await tester.tap(find.text('아직 없음'));
       await _settle(tester);
-      await tester.tap(find.text('1개 보기'));
+      await tester.tap(find.text('결과 1개'));
       await _settle(tester);
       expect(find.text('아르세우스'), findsNothing);
       expect(find.text('디아루가'), findsOneWidget);
       // 목록 줄 오른쪽 ♡ · 리본 (상품 줄과 같음)
       final row = find.ancestor(of: find.text('디아루가'), matching: find.byType(TagRow));
-      await tester.tap(find.descendant(of: row, matching: find.byTooltip('좋아요')));
+      await tester.tap(find.descendant(of: row, matching: find.byTooltip('갖고 싶음')));
       await _settle(tester);
       expect(store.tagStatus('frienda:3-2-002'), CollectStatus.wanted);
       expect(find.text('디아루가'), findsNothing); // 아직 필터에서 빠진다
@@ -615,7 +615,7 @@ void main() {
       await _settle(tester);
       await tester.tap(find.byTooltip('좋아요').last);
       await _settle(tester);
-      await tester.tap(find.text('1개 보기'));
+      await tester.tap(find.text('결과 1개'));
       await _settle(tester);
       expect(find.text('디아루가'), findsOneWidget);
       expect(find.text('아르세우스'), findsNothing);
@@ -766,7 +766,7 @@ void main() {
       expect(find.text('아르세우스  3-2-001'), findsOneWidget);
       expect(find.text('뮤츠  1-1-001'), findsNothing);
       // 줄의 ♡ → 구매함에서 좋아요로 옮기면 구매함 탭에서 빠진다
-      await tester.tap(find.descendant(of: find.byType(TagRow), matching: find.byTooltip('좋아요')));
+      await tester.tap(find.descendant(of: find.byType(TagRow), matching: find.byTooltip('갖고 싶음')));
       await _settle(tester);
       expect(store.tagStatus('frienda:3-2-001'), CollectStatus.wanted);
       expect(find.byType(TagRow), findsNothing);
@@ -785,7 +785,7 @@ void main() {
       await tester.tap(find.text('뮤츠  1-1-001'));
       await _settle(tester);
       expect(find.widgetWithText(TogglePill, '구매함'), findsOneWidget);
-      expect(find.text('도감에서 보기'), findsOneWidget);
+      expect(find.text('도감'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -856,7 +856,7 @@ void main() {
       expect(find.text('뮤츠  1-1-001'), findsNWidgets(3)); // KR · HK · TW
       // 줄 오른쪽 ♡ · 리본 (상품 줄과 같음)
       final rows = find.byType(TagRow);
-      await tester.tap(find.descendant(of: rows.at(1), matching: find.byTooltip('좋아요')));
+      await tester.tap(find.descendant(of: rows.at(1), matching: find.byTooltip('갖고 싶음')));
       await _settle(tester);
       expect(store.tagLiked, {'mz-intl:1-1-001@EN'});
       await tester.tap(find.text('뮤츠  1-1-001').first);

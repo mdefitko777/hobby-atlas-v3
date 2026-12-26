@@ -134,7 +134,7 @@ class _ShopSheetState extends State<_ShopSheet> {
           ListTile(
             key: const Key('shop-typed'),
             leading: const Icon(Icons.edit_outlined),
-            title: Text(trf('「{q}」 그대로 쓰기', {'q': q})),
+            title: Text(trf('「{q}」 직접 입력', {'q': q})),
             onTap: () => Navigator.pop(context, q.length > 30 ? q.substring(0, 30) : q),
           ),
           for (final s in mzFindShops(q).take(60)) _tile(s),

@@ -91,7 +91,7 @@ void main() {
     auth.signedIn = false;
     await show(tester, const SignInScreen());
     await tester.enterText(find.byType(TextField), 'brother@example.com');
-    await tester.tap(find.text('코드 받기'));
+    await tester.tap(find.text('코드 요청'));
     await settle(tester);
     expect(auth.sentTo, ['brother@example.com']);
     await tester.enterText(find.byType(TextField).last, '000000');
@@ -219,7 +219,7 @@ void main() {
     await tester.tap(find.byTooltip('아이디로 친구 추가'));
     await settle(tester);
     await tester.enterText(find.widgetWithText(TextField, '친구 아이디'), 'New_One');
-    await tester.tap(find.text('찾기'));
+    await tester.tap(find.text('검색'));
     await settle(tester);
     expect(find.text('새친구'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '친구 요청'));
@@ -260,10 +260,10 @@ void main() {
     await loadMe(tester);
     await show(tester, ProfileScreen(loaders: _loaders, onJump: (_) {}));
     expect(find.text('아이디 없음'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, '아이디 정하기'));
+    await tester.tap(find.widgetWithText(FilledButton, '아이디 설정'));
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'bbang_2');
-    await tester.tap(find.widgetWithText(FilledButton, '정하기'));
+    await tester.tap(find.widgetWithText(FilledButton, '설정'));
     await settle(tester);
     expect(server.handle, 'bbang_2');
     expect(find.text('@bbang_2'), findsWidgets);
@@ -276,9 +276,9 @@ void main() {
     await show(tester, ProfileScreen(friend: friend, loaders: _loaders));
     expect(find.text('Lv.1'), findsOneWidget); // lit 2 → 1 + 4 ~/ 5
     expect(find.text('1'), findsWidgets); // 좋아요 1 · 구매함 1
-    await tester.tap(find.text('친구 끊기'));
+    await tester.tap(find.text('친구 해제'));
     await settle(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '친구 끊기'));
+    await tester.tap(find.widgetWithText(FilledButton, '친구 해제'));
     await settle(tester);
     expect(server.friends, isEmpty);
     expect(tester.takeException(), isNull);

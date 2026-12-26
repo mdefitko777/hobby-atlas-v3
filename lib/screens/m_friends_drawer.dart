@@ -201,7 +201,7 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
                     icon: Icon(Icons.person_add_alt_1_outlined, color: Gp.ink),
                   ),
                   IconButton(
-                    tooltip: tr('닫기'),
+                    tooltip: tr('종료'),
                     onPressed: () => Navigator.pop(context),
                     icon: Icon(Icons.close, color: Gp.ink),
                   ),
@@ -794,8 +794,8 @@ CoachTour get friendsTour => CoachTour('friends', tr('친구'), [
   CoachStep(Icons.person_add_alt_outlined, tr('받은 요청'), tr('받은 친구 요청에 답할 수 있어요.')),
   CoachStep.dot(Gp.accent, tr('새 사진'), tr('이 표시는 지난번에 본 뒤 올라온 새 사진이에요.')),
   CoachStep(Icons.star_rounded, tr('특별 관심'), tr('별을 켜면 그 친구 소식을 따로 모아 볼 수 있어요.'), color: Gp.star),
-  CoachStep(Icons.style_outlined, tr('도감 같이 쓰기'), tr('둘이 같은 메자스타 도감에 좋아요와 구매함을 표시해요.'), card: true),
-  CoachStep(Icons.merge_type, tr('합치기'), tr('시작할 때 두 사람 표시를 합치고 둘 다 표시한 칸은 구매함이 남아요.'), card: true),
+  CoachStep(Icons.style_outlined, tr('도감 공유'), tr('둘이 같은 메자스타 도감에 좋아요와 구매함을 표시해요.'), card: true),
+  CoachStep(Icons.merge_type, tr('병합'), tr('시작할 때 두 사람 표시를 합치고 둘 다 표시한 칸은 구매함이 남아요.'), card: true),
   CoachStep(Icons.history, tr('이름'), tr('친구가 표시한 칸에는 친구 이름이 보여요.'), card: true),
-  CoachStep(Icons.logout, tr('그만두기'), tr('언제든 그만둘 수 있고 내 기기의 표시는 그대로 남아요.'), card: true),
+  CoachStep(Icons.logout, tr('중단'), tr('언제든 그만둘 수 있고 내 기기의 표시는 그대로 남아요.'), card: true),
 ]);

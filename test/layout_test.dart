@@ -234,7 +234,7 @@ void main() {
     expect(overlay, findsOneWidget);
     final field = tester.widget<TextField>(find.descendant(of: overlay, matching: find.byType(TextField)));
     expect(field.focusNode?.hasFocus, isTrue);
-    expect(find.text('설명으로 찾기'), findsOneWidget);
+    expect(find.text('설명 검색'), findsOneWidget);
     expect(find.byIcon(Icons.calendar_today_outlined).hitTestable(), findsNothing); // 아래 탭 바도 덮인다
     await tester.tap(find.byKey(const ValueKey('search-close')));
     for (var i = 0; i < 5; i++) {

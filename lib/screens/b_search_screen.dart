@@ -493,7 +493,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
             tr('최근 검색'),
             padding: const EdgeInsets.fromLTRB(16, 16, 4, 10),
             trailing: IconButton(
-              tooltip: tr('모두 지우기'),
+              tooltip: tr('전체 삭제'),
               visualDensity: VisualDensity.compact,
               onPressed: () => _clearRecent(me),
               icon: Icon(Icons.delete_sweep_outlined, size: Gp.iM, color: Gp.muted),
@@ -525,7 +525,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
               onTap: () => openKitDetail(context, k, loaders: widget.loaders, list: fresh),
             ),
         ],
-        SectionHeader(tr('설명으로 찾기'), padding: const EdgeInsets.fromLTRB(16, 24, 12, 10)), // B-5 P10
+        SectionHeader(tr('설명 검색'), padding: const EdgeInsets.fromLTRB(16, 24, 12, 10)), // B-5 P10
         wrap([
           for (final example in byLang(ko: sentenceExamples, zh: sentenceExamplesZh))
             _chip(example, icon: Icons.manage_search, onTap: () => _search(example)),
@@ -570,7 +570,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                   key: const ValueKey('did-you-mean'),
                   onPressed: () => _setQuery(fix),
                   icon: const Icon(Icons.search, size: Gp.iM),
-                  label: Text(trf('「{q}」로 찾기', {'q': fix})),
+                  label: Text(trf('「{q}」 검색', {'q': fix})),
                 ),
               ),
             ),
@@ -582,8 +582,8 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                 ? tr('이름 대신 생김새 · 작품을 문장으로 적어 보세요')
                 : trf('지금은 {channel} 안에서만 찾고 있어요', {'channel': tr(channelOf(channel).label)}),
             action: channel == allChannelId
-                ? OutlinedButton(onPressed: () => _setQuery(''), child: Text(tr('검색어 지우기')))
-                : OutlinedButton(onPressed: () => selectChannel(allChannelId), child: Text(tr('전체 채널에서 찾기'))),
+                ? OutlinedButton(onPressed: () => _setQuery(''), child: Text(tr('검색어 삭제')))
+                : OutlinedButton(onPressed: () => selectChannel(allChannelId), child: Text(tr('전체 채널 검색'))),
           ),
         ],
       );
@@ -609,7 +609,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                 ),
                 onPressed: () => setState(() => _grouped = !_grouped), // STATE: 결과 묶기
                 icon: Icon(_grouped ? Icons.account_tree : Icons.account_tree_outlined, size: Gp.iS),
-                label: Text(_grouped ? tr('기체별로 묶는 중') : tr('기체별로 묶기'), style: const TextStyle(fontSize: Gp.t12)),
+                label: Text(_grouped ? tr('기체별로 묶는 중') : tr('기체별 묶음'), style: const TextStyle(fontSize: Gp.t12)),
               ),
             ),
           ),
@@ -740,7 +740,7 @@ CoachTour get searchTour => CoachTour('search', tr('검색'), [
   CoachStep(Icons.photo_camera_outlined, tr('카메라'), tr('카메라나 바코드 그리고 앨범 사진으로 상품을 찾을 수 있어요.')),
   CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
   CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('결과를 격자나 목록으로 볼 수 있어요.')),
-  CoachStep(Icons.account_tree_outlined, tr('기체별로 묶기'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
-  CoachStep(Icons.manage_search, tr('설명으로 찾기'), tr('「빨간 자쿠」처럼 생김새를 적어도 찾을 수 있어요.'), card: true),
+  CoachStep(Icons.account_tree_outlined, tr('기체별 묶음'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
+  CoachStep(Icons.manage_search, tr('설명 검색'), tr('「빨간 자쿠」처럼 생김새를 적어도 찾을 수 있어요.'), card: true),
   CoachStep(Icons.toys_outlined, tr('레고 범위'), tr('레고 채널에서는 최근 정식 세트만 볼지 전부 볼지 고를 수 있어요.')),
 ]);

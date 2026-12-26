@@ -143,12 +143,12 @@ void main() {
     addTearDown(() => photoPicker = (_) async => null);
     await loadMe(tester);
     await show(tester, ProfileScreen(loaders: _loaders, onJump: (_) {}));
-    await tester.tap(find.byTooltip('사진 넣기'));
+    await tester.tap(find.byTooltip('사진 추가'));
     await settle(tester);
     await tester.tap(find.text('갤러리'));
     await settle(tester);
     // 찍은 뒤 자르기 화면 (2026-12-26) — 틀은 전체, 확인하면 사진 그대로
-    expect(find.text('사진 자르기'), findsOneWidget);
+    expect(find.text('사진 편집'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('crop-done')));
     await settle(tester);
     expect(asked, ImageSource.gallery);
@@ -173,7 +173,7 @@ void main() {
     await settle(tester);
     expect(storage.objects, hasLength(1));
     await show(tester, PhotoViewScreen(mine: p.id));
-    expect(find.text('친구에게 보이기'), findsOneWidget);
+    expect(find.text('친구 공개'), findsOneWidget);
     expect(find.text('HA · @bbang'), findsWidgets); // 워터마크 스위치 + 미리보기
     await tester.tap(find.byKey(const ValueKey('photo-shared')));
     await tester.pump(const Duration(seconds: 1));
@@ -206,7 +206,7 @@ void main() {
     await settle(tester);
     expect(find.byType(PhotoViewScreen), findsOneWidget);
     expect(find.text('HA · @gomdol'), findsOneWidget); // 친구가 정한 워터마크
-    expect(find.text('친구에게 보이기'), findsNothing); // 친구 사진은 스위치 없음
+    expect(find.text('친구 공개'), findsNothing); // 친구 사진은 스위치 없음
     expect(tester.takeException(), isNull);
   });
 

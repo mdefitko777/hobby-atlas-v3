@@ -93,7 +93,7 @@ class BookInviteRow extends StatelessWidget {
           smallSize: 9,
           child: Icon(Icons.style_outlined, size: Gp.iL, color: Gp.channelColor('pokemon')),
         ),
-        title: Text(tr('메자스타 도감 같이 쓰기'), style: const TextStyle(fontSize: Gp.t16)),
+        title: Text(tr('메자스타 도감 공유'), style: const TextStyle(fontSize: Gp.t16)),
         subtitle: live == null
             ? null
             : Text(
@@ -166,7 +166,7 @@ class _BookCardState extends State<_BookCard> {
           style: _btn,
           key: const ValueKey('book-invite'),
           onPressed: _busy ? null : () => _do((s) => s.invite(handle), trf('{name}님에게 요청을 보냈어요', {'name': name})),
-          child: Text(tr('요청 보내기')),
+          child: Text(tr('요청 전송')),
         )
       else if (b.incoming) ...[
         OutlinedButton(
@@ -184,7 +184,7 @@ class _BookCardState extends State<_BookCard> {
           onPressed: _busy
               ? null
               : () => _do((s) => s.respond(b, accept: true), trf('{name}님과 같이 쓰기 시작했어요', {'name': name})),
-          child: Text(tr('같이 쓰기')),
+          child: Text(tr('공유')),
         ),
       ] else if (b.pending)
         OutlinedButton(
@@ -198,7 +198,7 @@ class _BookCardState extends State<_BookCard> {
           key: const ValueKey('book-end'),
           style: _btn.copyWith(foregroundColor: WidgetStatePropertyAll(Gp.danger)),
           onPressed: _busy ? null : () => _do((s) => s.end(b), tr('같이 쓰기를 그만뒀어요 · 표시는 그대로예요')),
-          child: Text(tr('그만 쓰기')),
+          child: Text(tr('공유 중지')),
         )
       else
         FilledButton(style: _btn, onPressed: () => Navigator.of(context).pop(), child: Text(tr('확인'))),
@@ -264,7 +264,7 @@ class _Link extends StatelessWidget {
     final color = Gp.channelColor('pokemon');
     return Semantics(
       key: const ValueKey('book-status'),
-      label: joinDot([tr('메자스타 도감 같이 쓰기'), if (b != null) bookStatusLine(b)]),
+      label: joinDot([tr('메자스타 도감 공유'), if (b != null) bookStatusLine(b)]),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

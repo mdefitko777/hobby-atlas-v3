@@ -113,7 +113,7 @@ class _SignInScreenState extends State<SignInScreen> {
             FilledButton(
               onPressed: _busy ? null : _send,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-              child: Text(_busy ? tr('보내는 중…') : tr('코드 받기')),
+              child: Text(_busy ? tr('보내는 중…') : tr('코드 요청')),
             )
           else ...[
             TextField(
@@ -146,7 +146,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       _sent = false; // STATE: 이메일 다시 쓰기
                       _code.clear();
                     }),
-              child: Text(tr('이메일 바꾸기 · 코드 다시 받기')),
+              child: Text(tr('이메일 변경 · 코드 재전송')),
             ),
           ],
           if (_error.isNotEmpty)

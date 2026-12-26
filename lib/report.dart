@@ -156,7 +156,7 @@ class _ReportSheetState extends State<_ReportSheet> {
             onPressed: () => Navigator.pop(context, (_problem, _detail.text)),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
             icon: const Icon(Icons.north_east, size: Gp.iM),
-            label: Text(tr('GitHub 에서 보내기')),
+            label: Text(tr('GitHub 제보')),
           ),
         ],
       ),

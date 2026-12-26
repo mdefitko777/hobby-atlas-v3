@@ -620,7 +620,7 @@ class _BattleScreenState extends State<BattleScreen> {
             ? null
             : _HeadIcon(
                 key: const Key('battle-photo'),
-                tip: tr('화면 찍어 채우기'),
+                tip: tr('화면 촬영 입력'),
                 icon: Icons.photo_camera_outlined,
                 onTap: () => _fromPhoto(data),
               ),
@@ -935,7 +935,7 @@ class _BattleScreenState extends State<BattleScreen> {
   }
 
   Future<void> _pickFoe(MzData data, int i) async {
-    final c = await pickMzTag(context, data.foePool, title: tr('상대 고르기'), sets: data.kr.sets);
+    final c = await pickMzTag(context, data.foePool, title: tr('상대 선택'), sets: data.kr.sets);
     if (c == null || !mounted) return;
     _change(data, () => _foes[i] = c); // STATE: 상대 칸
   }
@@ -989,7 +989,7 @@ class _BattleScreenState extends State<BattleScreen> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('취소'))),
-            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('받기'))),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('다운로드'))),
           ],
         ),
       );
@@ -1150,7 +1150,7 @@ class _BattleScreenState extends State<BattleScreen> {
               TextButton.icon(
                 key: const Key('battle-calib-clear'),
                 icon: const Icon(Icons.delete_outline),
-                label: Text(tr('기록 지우기')),
+                label: Text(tr('기록 삭제')),
                 onPressed: () {
                   _change(data, _records.clear); // STATE: 실제 결과 기록 지움
                   setSheet(() {});
@@ -1698,7 +1698,7 @@ class _TopRow extends StatelessWidget {
                 ),
                 PopupMenuButton<String>(
                   key: const Key('battle-support-pick'),
-                  tooltip: tr('서포트 바꾸기'),
+                  tooltip: tr('서포트 변경'),
                   icon: Icon(Icons.expand_more, color: Gp.muted),
                   onSelected: onSupport,
                   itemBuilder: (_) => [

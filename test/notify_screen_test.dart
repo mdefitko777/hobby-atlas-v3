@@ -130,7 +130,7 @@ void main() {
     expect(store.unreadCount(mine), 0);
     expect(store.isRead('feed-2026-10-25-mg-noir'), isTrue);
     await tester.pump(const Duration(milliseconds: 500)); // 토스트가 올라올 때까지
-    await tester.tap(find.text('되돌리기'));
+    await tester.tap(find.text('실행 취소'));
     await tester.pump();
     expect(store.unreadCount(mine), 3);
   });

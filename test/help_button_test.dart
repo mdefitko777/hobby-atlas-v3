@@ -99,7 +99,7 @@ void main() {
     await tester.tap(find.byKey(const Key('coach-layer'))); // 아무 데나 눌러도 다음
     await tester.tap(find.byKey(const Key('coach-next')));
     await tester.pumpAndSettle();
-    expect(find.text('닫기'), findsOneWidget); // 마지막 장 (화면에 없는 깃발 → 카드)
+    expect(find.text('확인'), findsOneWidget); // 마지막 장 (화면에 없는 깃발 → 카드)
     expect(find.byKey(const Key('coach-dim')), findsOneWidget);
     await tester.tap(find.byKey(const Key('coach-next')));
     await tester.pumpAndSettle();
@@ -159,7 +159,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 / 6'), findsNothing);
     var n = 1;
-    while (find.text('닫기').evaluate().isEmpty) {
+    while (find.text('확인').evaluate().isEmpty) {
       await tester.tap(find.byKey(const Key('coach-next')));
       await tester.pumpAndSettle();
       n++;

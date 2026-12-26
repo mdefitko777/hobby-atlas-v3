@@ -296,13 +296,13 @@ void main() {
           expect(y(order[i - 1]), lessThan(y(order[i])), reason: '${order[i - 1]} → ${order[i]}');
         }
         expect(y('아직 없음'), lessThan(y('라인'))); // 상태가 맨 위
-        expect(find.text('3개 보기'), findsOneWidget);
+        expect(find.text('결과 3개'), findsOneWidget);
         await t.tap(find.text('아직 없음'));
         await _settle(t, 2);
-        expect(find.text('1개 보기'), findsOneWidget);
+        expect(find.text('결과 1개'), findsOneWidget);
         await t.tap(find.text('초기화'));
         await _settle(t, 2);
-        expect(find.text('3개 보기'), findsOneWidget);
+        expect(find.text('결과 3개'), findsOneWidget);
         expect(t.takeException(), isNull);
       });
     }

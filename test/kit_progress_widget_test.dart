@@ -238,7 +238,7 @@ void main() {
     expect(find.byKey(const ValueKey('scan-dup')), findsOneWidget);
     expect(find.text('이미 구매함에 있어요 ×2'), findsOneWidget);
     expect(find.text('조립 중'), findsNothing); // 기록은 있어도 화면에서 뺐다 (2026-11-20)
-    await tester.tap(find.text('다시 찍기'));
+    await tester.tap(find.text('재촬영'));
     await _settle(tester);
     expect(result, isFalse);
 

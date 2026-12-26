@@ -65,12 +65,12 @@ class _SavedRow extends StatelessWidget {
                 child: Tooltip(message: tr('내 부품으로 만들 수 있음'), child: OwnedIcon()),
               ),
             IconButton(
-              tooltip: tr('이름 바꾸기'),
+              tooltip: tr('이름 변경'),
               onPressed: onRename,
               icon: Icon(Icons.edit_outlined, size: Gp.iM, color: Gp.muted),
             ),
             IconButton(
-              tooltip: tr('지우기'),
+              tooltip: tr('삭제'),
               onPressed: onDelete,
               icon: Icon(Icons.delete_outline, size: Gp.iM, color: Gp.muted),
             ),
@@ -93,7 +93,7 @@ class _DeckTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final add = ToolIcon(
       icon: Icons.add,
-      tip: tr('덱 만들기'),
+      tip: tr('새 덱'),
       onTap: () => store.saveBbxDeck(
         Deck(id: bbxNewId('d'), name: trf('덱 {n}', {'n': store.bbxDecks.length + 1}), comboIds: const ['', '', '']),
       ),
@@ -156,7 +156,7 @@ class _DeckCard extends StatelessWidget {
                 color: check.legal ? Gp.own : (check.lines.any((l) => l.$1) ? Gp.danger : Gp.faint),
               ),
               IconButton(
-                tooltip: tr('이름 바꾸기'),
+                tooltip: tr('이름 변경'),
                 onPressed: () async {
                   final name = await _askName(context, title: tr('덱 이름'), initial: deck.name);
                   if (name == null) return;
@@ -167,7 +167,7 @@ class _DeckCard extends StatelessWidget {
                 icon: Icon(Icons.edit_outlined, size: Gp.iM, color: Gp.muted),
               ),
               IconButton(
-                tooltip: tr('덱 지우기'),
+                tooltip: tr('덱 삭제'),
                 onPressed: () {
                   final combos = List.of(store.bbxCombos), decks = List.of(store.bbxDecks);
                   store.deleteBbxDeck(deck.id);
@@ -252,7 +252,7 @@ class _DeckCard extends StatelessWidget {
               title: trf('{n}번 조합', {'n': i + 1}),
               values: ['', for (final x in store.bbxCombos) x.id],
               current: id,
-              label: (v) => v.isEmpty ? tr('비우기') : bbxComboTitle(store.bbxCombo(v)!, cat),
+              label: (v) => v.isEmpty ? tr('초기화') : bbxComboTitle(store.bbxCombo(v)!, cat),
             );
             if (picked != null) _put(i, picked);
           },
@@ -275,7 +275,7 @@ class _DeckCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    c == null ? tr('조합 고르기') : bbxComboTitle(c, cat),
+                    c == null ? tr('조합 선택') : bbxComboTitle(c, cat),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w600, color: c == null ? Gp.faint : Gp.ink),

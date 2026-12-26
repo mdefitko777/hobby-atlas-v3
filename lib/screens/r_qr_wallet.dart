@@ -311,7 +311,7 @@ class QrFullScreen extends StatelessWidget {
                       key: const Key('qr-full-add'),
                       onPressed: () => addQrPhoto(context, qrKey),
                       icon: const Icon(Icons.add_a_photo_outlined),
-                      label: Text(tr('넣기')),
+                      label: Text(tr('추가')),
                     ),
                   ],
                 )

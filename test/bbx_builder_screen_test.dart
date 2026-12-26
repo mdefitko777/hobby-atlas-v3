@@ -141,7 +141,7 @@ void main() {
     expect(find.byKey(const Key('bbx-legal')), findsNothing);
 
     // 래칫을 단순 래칫으로 바꾸면 맞는 조합
-    await tester.tap(find.descendant(of: find.byKey(const Key('bbx-slot-ratchet')), matching: find.byTooltip('비우기')));
+    await tester.tap(find.descendant(of: find.byKey(const Key('bbx-slot-ratchet')), matching: find.byTooltip('초기화')));
     await tester.pumpAndSettle();
     await _choose(tester, Slot.ratchet, 'RC-PRD-990154-01', search: '9-65');
     expect(reason, findsNothing);
@@ -187,7 +187,7 @@ void main() {
     // 이름 바꾸기
     await tester.tap(_tab('저장'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('이름 바꾸기'));
+    await tester.tap(find.byTooltip('이름 변경'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('bbx-name-field')), '새 이름');
     await tester.tap(find.text('확인'));
@@ -195,11 +195,11 @@ void main() {
     expect(again.bbxCombos.single.nickname, '새 이름');
 
     // 지우기 → 되돌리기
-    await tester.tap(find.byTooltip('지우기'));
+    await tester.tap(find.byTooltip('삭제'));
     await tester.pumpAndSettle();
     expect(again.bbxCombos, isEmpty);
     expect(find.text('저장한 조합이 없어요'), findsOneWidget);
-    await tester.tap(find.text('되돌리기'));
+    await tester.tap(find.text('실행 취소'));
     await tester.pumpAndSettle();
     expect(again.bbxCombos.single.nickname, '새 이름');
     await _drainToasts(tester);
@@ -215,7 +215,7 @@ void main() {
     await tester.tap(_tab('덱'));
     await tester.pumpAndSettle();
     expect(find.text('덱이 없어요'), findsOneWidget);
-    await tester.tap(find.byTooltip('덱 만들기'));
+    await tester.tap(find.byTooltip('새 덱'));
     await tester.pumpAndSettle();
     expect(store.bbxDecks, hasLength(1));
     final deckId = store.bbxDecks.single.id;

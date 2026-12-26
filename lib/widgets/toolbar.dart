@@ -60,7 +60,7 @@ class GpSearchBar extends StatelessWidget {
       textInputAction: TextInputAction.search,
       style: _textStyle,
       decoration: InputDecoration(
-        hintText: hint ?? tr('이름 · 번호 · 생김새로 찾기'),
+        hintText: hint ?? tr('이름 · 번호 · 생김새 검색'),
         hintStyle: _hintStyle,
         filled: false,
         isDense: true,
@@ -70,7 +70,7 @@ class GpSearchBar extends StatelessWidget {
     );
     return Semantics(
       button: onTap != null,
-      label: onTap != null ? tr('검색 열기') : null,
+      label: onTap != null ? tr('검색') : null,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
@@ -91,7 +91,7 @@ class GpSearchBar extends StatelessWidget {
                       : IconButton(
                           // 40 칸 — 검색 덮개 줄(← · 아이콘 세 칸)과 함께 320dp 폰에 들어가게
                           visualDensity: VisualDensity.compact,
-                          tooltip: tr('지우기'), // P03
+                          tooltip: tr('삭제'), // P03
                           icon: Icon(Icons.cancel, size: Gp.iM, color: Gp.faint),
                           onPressed: () {
                             c.clear();
@@ -269,10 +269,10 @@ class CarryNote extends StatelessWidget {
         ),
         Semantics(
           button: true,
-          label: tr('지우기'),
+          label: tr('삭제'),
           excludeSemantics: true,
           child: Tooltip(
-            message: tr('지우기'),
+            message: tr('삭제'),
             child: InkWell(
               key: const ValueKey('carry-clear'),
               onTap: () => onChanged(c.cleared()),
@@ -348,7 +348,7 @@ class _CarrySheetState extends State<_CarrySheet> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: tr('지우기'),
+                    tooltip: tr('삭제'),
                     icon: Icon(Icons.close, size: Gp.iM, color: Gp.muted),
                     onPressed: () => _remove(c),
                   ),
@@ -371,12 +371,12 @@ class _CarrySheetState extends State<_CarrySheet> {
                   child: OutlinedButton(
                     key: const ValueKey('carry-clear-all'),
                     onPressed: _clear,
-                    child: Text(tr('지우기')),
+                    child: Text(tr('삭제')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(tr('닫기'))),
+                  child: OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(tr('종료'))),
                 ),
               ],
             ),

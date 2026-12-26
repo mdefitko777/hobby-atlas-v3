@@ -99,8 +99,8 @@ class ListToolIcons extends StatelessWidget {
           onChanged: (list) => tools.setGrid(!list), // STATE: 보기 방식
           allIcon: Icons.grid_view_outlined,
           mineIcon: Icons.view_list_outlined,
-          allTip: tr('격자로 보기'),
-          mineTip: tr('목록으로 보기'),
+          allTip: tr('격자'),
+          mineTip: tr('목록'),
         ),
         CarryNote(
           carry: tools.carry,
@@ -289,7 +289,7 @@ class _SectionListViewState extends State<SectionListView> {
         content: Text(tr('상품은 그대로이고 이 목록만 비워져요')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('취소'))),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('지우기'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('삭제'))),
         ],
       ),
     );
@@ -353,10 +353,10 @@ class _SectionListViewState extends State<SectionListView> {
                   ),
                 ),
                 if (widget.history && _kits.isNotEmpty)
-                  TextButton(onPressed: _clearHistory, child: Text(tr('기록 지우기'))), // O-6
+                  TextButton(onPressed: _clearHistory, child: Text(tr('기록 삭제'))), // O-6
                 if (anns == null && _kits.isNotEmpty && widget.tools == null) ...[
                   IconButton(
-                    tooltip: _grid ? tr('목록으로 보기') : tr('격자로 보기'),
+                    tooltip: _grid ? tr('목록') : tr('격자'),
                     onPressed: () => setState(() => _grid = !_grid), // STATE: 보기 방식
                     icon: Icon(_grid ? Icons.view_list_outlined : Icons.grid_view_outlined, color: Gp.muted),
                   ),

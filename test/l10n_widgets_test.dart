@@ -34,7 +34,7 @@ void main() {
       ),
     );
     expect(find.text('重置'), findsOneWidget);
-    expect(find.text('查看 3 个'), findsOneWidget);
+    expect(find.text('3 个结果'), findsOneWidget);
     expect(find.text('食玩'), findsOneWidget, reason: '자료 값은 보이는 자리에서만 번역');
     expect(find.text('没有可显示的内容'), findsOneWidget);
     expect(pickSummary({}), '全部');

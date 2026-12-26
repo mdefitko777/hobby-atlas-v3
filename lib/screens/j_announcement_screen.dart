@@ -249,12 +249,12 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
         final ok = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text(tr('번역 모델 받기')),
+            title: Text(tr('번역 모델 다운로드')),
             // 번역은 화면 언어로 (lib/data/page_translate.dart) — 중국어 화면이면 일본어 · 중국어 모델
             content: Text(tr('일본어 · 한국어 번역 모델(약 60 MB)을 한 번 받아요. 그다음부터는 인터넷 없이도 이 기기 안에서 번역해요. 와이파이에서 받는 것을 권해요.')),
             actions: [
               TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('나중에'))),
-              TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('받기'))),
+              TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('다운로드'))),
             ],
           ),
         );
@@ -349,7 +349,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
           ? tr('예약 시작 30분쯤 전에 알려 드릴게요')
           : store.config.enabled
           ? tr('다음 단계가 되면 알려 드릴게요')
-          : tr('다음 단계가 되면 알림함에 · 휴대폰 알림은 설정에서'),
+          : tr('다음 단계가 되면 알림함에 알려 드려요. 휴대폰 알림은 설정에서 켤 수 있어요.'),
       onUndo: () => set(before),
     );
   }
@@ -593,7 +593,7 @@ class _BottomBar extends StatelessWidget {
             children: [
               Expanded(
                 child: TogglePill(
-                  label: on ? tr('알림 받는 중') : tr('알림 받기'),
+                  label: on ? tr('알림 받는 중') : tr('알림 신청'),
                   icon: Icons.notifications_none,
                   activeIcon: Icons.notifications_active,
                   active: on,
@@ -638,7 +638,7 @@ class _BottomBar extends StatelessWidget {
                         icon: Icon(Icons.translate, size: Gp.iM, color: translateOn ? Gp.accent : Gp.muted),
                       ),
               IconButton(
-                tooltip: tr('브라우저로 열기'),
+                tooltip: tr('브라우저'),
                 onPressed: onOutside,
                 icon: Icon(Icons.open_in_new, size: Gp.iM, color: Gp.muted),
               ),
@@ -671,7 +671,7 @@ class _Summary extends StatelessWidget {
             children: [
               if (failed) ...[
                 Text(
-                  tr('앱 안에서 열 수 없는 페이지 · 아래 ↗ 로 브라우저에서'),
+                  tr('앱 안에서 열 수 없는 페이지예요. 아래 ↗ 로 브라우저에서 열 수 있어요.'),
                   style: TextStyle(fontSize: Gp.t12, color: Gp.danger),
                 ),
                 const SizedBox(height: 12),

@@ -82,7 +82,7 @@ class GpPickSheet extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
           child: GradientButton(
-            label: hits == 0 ? noHitLabel : trf('{n}개 보기', {'n': hits}),
+            label: hits == 0 ? noHitLabel : trf('결과 {n}개', {'n': hits}),
             onPressed: hits == 0 ? null : onApply,
           ),
         ),

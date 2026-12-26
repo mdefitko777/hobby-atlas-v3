@@ -169,7 +169,7 @@ void main() {
         reason: t,
       );
     }
-    await tester.tap(find.text('되돌리기'));
+    await tester.tap(find.text('실행 취소'));
     await _settle(tester);
     expect(row, findsNothing);
     expect(store.entry('gu06')?.containsKey('storage'), isFalse);

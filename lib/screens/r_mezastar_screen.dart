@@ -290,13 +290,13 @@ class TagCountStepper extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
-          button('tag-count-minus', Icons.remove, tr('한 장 빼기'), n > 0 ? () => add(-1) : null),
+          button('tag-count-minus', Icons.remove, tr('한 장 제외'), n > 0 ? () => add(-1) : null),
           Text(
             key: ValueKey('tag-count-${card.tagId}'),
             n > 0 ? trf('{n}장', {'n': '$n'}) : tr('없음'),
             style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: n > 0 ? Gp.own : Gp.danger),
           ),
-          button('tag-count-plus', Icons.add, tr('한 장 더하기'), n < 99 ? () => add(1) : null),
+          button('tag-count-plus', Icons.add, tr('한 장 추가'), n < 99 ? () => add(1) : null),
         ],
       ),
     );
@@ -904,7 +904,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                 ? GpSearchBar(
                     controller: _ctrl,
                     autofocus: _query.isEmpty,
-                    hint: tr('이름 · 번호로 찾기'),
+                    hint: tr('이름 · 번호 검색'),
                     onChanged: (v) => setState(() => _query = v.trim()), // STATE: 찾기 → 칸 거르기
                   )
                 : widget.game.regions.length > 1
@@ -934,7 +934,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
               ToolIcon(
                 key: const ValueKey('tag-search-toggle'),
                 icon: _searching ? Icons.close : Icons.search,
-                tip: _searching ? tr('찾기 닫기') : tr('찾기'),
+                tip: _searching ? tr('검색 종료') : tr('검색'),
                 onTap: () => setState(() {
                   // STATE: 🔍 펼치기 · ✕ 닫고 검색어 지우기
                   _searching = !_searching;
@@ -950,7 +950,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                   key: const ValueKey('tag-gone-hide'),
                   icon: store.tagGoneHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                   color: store.tagGoneHidden ? Gp.accent : null,
-                  tip: store.tagGoneHidden ? tr('지금 못 구하는 태그 보기') : tr('지금 못 구하는 태그 숨기기'),
+                  tip: store.tagGoneHidden ? tr('지금 못 구하는 태그 표시') : tr('지금 못 구하는 태그 숨김'),
                   onTap: () => store.setTagGoneHidden(!store.tagGoneHidden), // STATE: 못 구하는 태그 숨기기
                 ),
               ViewIconToggle(
@@ -958,8 +958,8 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                 onChanged: (v) => setState(() => _list = v), // STATE: 보기 방식
                 allIcon: Icons.grid_view_outlined,
                 mineIcon: Icons.view_list_outlined,
-                allTip: tr('격자로 보기'),
-                mineTip: tr('목록으로 보기'),
+                allTip: tr('격자'),
+                mineTip: tr('목록'),
               ),
               FilterButton(
                 count: _filter.count,
@@ -1033,7 +1033,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                         _setChosen = true;
                         _set = null;
                       }),
-                      child: Text(tr('전체 탄에서 찾기')),
+                      child: Text(tr('전체 탄 검색')),
                     )
                   : null,
             ),
@@ -1393,7 +1393,7 @@ class _TagSheet extends StatelessWidget {
                   onOpenBook!();
                 },
                 icon: const Icon(Icons.grid_view_outlined, size: Gp.iM),
-                label: Text(tr('도감에서 보기')),
+                label: Text(tr('도감')),
               ),
             ],
           ],
@@ -1808,10 +1808,7 @@ class _TagSearchSectionState extends State<TagSearchSection> {
                   if (hits.length > _few && !_more)
                     TextButton(
                       onPressed: () => setState(() => _more = true), // STATE: 태그 결과 더 보기
-                      child: Text(
-                        trf('{n}개 더 보기', {'n': hits.length - _few}),
-                        style: const TextStyle(fontSize: Gp.t12),
-                      ),
+                      child: Text(trf('나머지 {n}개', {'n': hits.length - _few}), style: const TextStyle(fontSize: Gp.t12)),
                     ),
                 ],
               ),
@@ -1884,7 +1881,7 @@ class _TagCollectionSectionState extends State<TagCollectionSection> {
               if (cards.length > _few && !_more)
                 TextButton(
                   onPressed: () => setState(() => _more = true), // STATE: 컬렉션 태그 더 보기
-                  child: Text(trf('{n}개 더 보기', {'n': cards.length - _few}), style: const TextStyle(fontSize: Gp.t12)),
+                  child: Text(trf('나머지 {n}개', {'n': cards.length - _few}), style: const TextStyle(fontSize: Gp.t12)),
                 ),
             ],
           ),

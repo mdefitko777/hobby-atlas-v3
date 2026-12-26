@@ -152,7 +152,7 @@ void main() {
     await _pump(tester, KitDetailScreen(kit: kit, loaders: fakeLoaders));
     final link = find.byKey(const ValueKey('guide-link'));
     await tester.scrollUntilVisible(link, 300, scrollable: find.byType(Scrollable).first);
-    expect(find.text('도감에서 보기'), findsOneWidget);
+    expect(find.text('도감'), findsOneWidget);
     await tester.tap(link);
     await _settle(tester);
     expect(find.byType(WorkGuideScreen), findsOneWidget);

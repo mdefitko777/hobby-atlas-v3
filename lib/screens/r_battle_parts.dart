@@ -482,7 +482,7 @@ Future<void> showBattleTag(
                   child: OutlinedButton.icon(
                     key: const Key('battle-tag-change'),
                     icon: const Icon(Icons.swap_horiz),
-                    label: Text(tr('바꾸기')),
+                    label: Text(tr('변경')),
                     onPressed: () {
                       Navigator.pop(sheet);
                       onChange();
@@ -495,7 +495,7 @@ Future<void> showBattleTag(
                   child: OutlinedButton.icon(
                     key: const Key('battle-tag-clear'),
                     icon: const Icon(Icons.close),
-                    label: Text(tr('비우기')),
+                    label: Text(tr('초기화')),
                     onPressed: () {
                       Navigator.pop(sheet);
                       onClear();
@@ -1267,7 +1267,7 @@ Future<void> showDeckSheet(
                                   IconButton(
                                     key: ValueKey('battle-deck-rename-${d.id}'),
                                     visualDensity: VisualDensity.compact,
-                                    tooltip: tr('이름 바꾸기'),
+                                    tooltip: tr('이름 변경'),
                                     icon: Icon(Icons.edit_outlined, size: Gp.iS, color: Gp.muted),
                                     onPressed: () async {
                                       final n = await _askName(context, d.name);
@@ -1279,7 +1279,7 @@ Future<void> showDeckSheet(
                                   IconButton(
                                     key: ValueKey('battle-deck-delete-${d.id}'),
                                     visualDensity: VisualDensity.compact,
-                                    tooltip: tr('지우기'),
+                                    tooltip: tr('삭제'),
                                     icon: Icon(Icons.delete_outline, size: Gp.iS, color: Gp.muted),
                                     onPressed: () {
                                       onDelete(d);
@@ -1309,7 +1309,7 @@ Future<void> showDeckSheet(
                                     IconButton(
                                       key: ValueKey('battle-deck-foes-${d.id}'),
                                       visualDensity: VisualDensity.compact,
-                                      tooltip: tr('그때 상대로 불러오기'),
+                                      tooltip: tr('당시 상대 복원'),
                                       icon: Icon(Icons.history, size: Gp.iM, color: Gp.accent),
                                       onPressed: () {
                                         Navigator.pop(context);
@@ -1513,7 +1513,7 @@ class _PhotoFoeSheetState extends State<PhotoFoeSheet> {
             FilledButton(
               key: const Key('battle-photo-apply'),
               onPressed: g == null ? null : () => Navigator.pop(context, [..._pick]),
-              child: Text(tr('넣기')),
+              child: Text(tr('추가')),
             ),
           ],
         ),

@@ -495,12 +495,12 @@ void main() {
       expect(await team(), contains(lugia));
 
       await _tap(tester, find.byKey(const Key('rank-settings')));
-      await _tap(tester, find.descendant(of: find.byKey(const Key('battle-self')), matching: find.text('숨기기')));
+      await _tap(tester, find.descendant(of: find.byKey(const Key('battle-self')), matching: find.text('숨김')));
       expect(store.mzBattle, {'mine': true, 'self': false}); // 배틀 추천의 다른 값은 그대로
       expect(await team(), isNot(contains(lugia)));
 
       store.setTagGone('mz-intl:1-3-002@KR', true);
-      await _tap(tester, find.descendant(of: find.byKey(const Key('battle-gone')), matching: find.text('숨기기')));
+      await _tap(tester, find.descendant(of: find.byKey(const Key('battle-gone')), matching: find.text('숨김')));
       expect(store.tagGoneHidden, isTrue);
       expect(await team(), isNot(contains('mz-intl:1-3-002')));
       expect(_k('rank-wall-mz-intl:1-3-002'), findsNothing);

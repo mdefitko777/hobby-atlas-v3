@@ -929,7 +929,7 @@ class _MonthCalendar extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        tr(monthOpen ? '한 주 보기' : '한 달 보기'),
+                        tr(monthOpen ? '주간' : '월간'),
                         style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
                       ),
                     ],
@@ -1114,7 +1114,7 @@ class _EventRow extends StatelessWidget {
 /// H-12 캘린더 안내 — 필터 · 한 달 보기 · 점 뜻 (모양: 꽉 찬 점 = 발매, 속 빈 동그라미 = 예고 — 2026-11-22 주인)
 CoachTour get calendarTour => CoachTour('calendar', tr('캘린더'), [
   CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 보고 싶은 일정만 남겨 보세요.')),
-  CoachStep(Icons.keyboard_arrow_down, tr('한 달 보기'), tr('누르거나 아래로 밀면 한 달을 한눈에 볼 수 있어요.')),
+  CoachStep(Icons.keyboard_arrow_down, tr('월간'), tr('누르거나 아래로 밀면 한 달을 한눈에 볼 수 있어요.')),
   CoachStep.dot(_Mark.other.color, tr('점 모양'), tr('꽉 찬 점은 발매일이고 속이 빈 동그라미는 예고예요.'), hollow: true),
   CoachStep.dot(_Mark.mine.color, tr('내 발매'), tr('좋아요나 예약한 상품이 나오는 날은 이 색이에요.')),
   CoachStep.dot(_Mark.pbClose.color, tr('PB 마감'), tr('프리미엄 반다이 예약이 끝나는 날은 이 색이에요.')),

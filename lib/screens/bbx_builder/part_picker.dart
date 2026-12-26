@@ -60,7 +60,7 @@ class _SlotRow extends StatelessWidget {
                     style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
                   ),
                   Text(
-                    m?.name(bbxNameLang) ?? tr('고르기'),
+                    m?.name(bbxNameLang) ?? tr('선택'),
                     style: TextStyle(fontWeight: FontWeight.w600, color: m == null ? Gp.faint : Gp.ink),
                   ),
                   if (m != null)
@@ -80,7 +80,7 @@ class _SlotRow extends StatelessWidget {
               ),
             if (m != null)
               IconButton(
-                tooltip: tr('비우기'),
+                tooltip: tr('초기화'),
                 onPressed: onClear,
                 icon: Icon(Icons.close, size: Gp.iM, color: Gp.faint),
               )
@@ -205,7 +205,7 @@ class _PartPickerSheetState extends State<_PartPickerSheet> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: GpSearchBar(hint: tr('이름 · 번호로 찾기'), onChanged: (v) => setState(() => _query = v.trim())),
+              child: GpSearchBar(hint: tr('이름 · 번호 검색'), onChanged: (v) => setState(() => _query = v.trim())),
             ),
             Expanded(
               child: molds.isEmpty

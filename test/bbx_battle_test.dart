@@ -131,7 +131,7 @@ void main() {
     await tester.tap(find.byKey(const Key('bbx-finish-lose-spin')));
     await tester.pumpAndSettle();
     expect(store.bbxBattles, hasLength(2));
-    await tester.tap(find.text('되돌리기').last);
+    await tester.tap(find.text('실행 취소').last);
     await tester.pumpAndSettle();
     expect(store.bbxBattles, hasLength(1));
     await tester.pump(const Duration(seconds: 3));

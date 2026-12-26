@@ -251,7 +251,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('이 바코드의 상품이 아직 없어요'), findsOneWidget);
-      await tester.tap(find.byTooltip('다시 찍기'));
+      await tester.tap(find.byTooltip('재촬영'));
       await tester.pump();
       expect(find.text('이 바코드의 상품이 아직 없어요'), findsNothing);
       scan('4573102720030');
@@ -406,7 +406,7 @@ void main() {
     expect(find.text('사자비'), findsOneWidget);
     expect(find.text('자주 찾은 검색어'), findsOneWidget);
     expect(find.text('×2'), findsOneWidget);
-    expect(find.text('설명으로 찾기'), findsOneWidget);
+    expect(find.text('설명 검색'), findsOneWidget);
     expect(find.textContaining('AI'), findsNothing);
     await tester.tap(find.descendant(of: find.widgetWithText(InputChip, '사자비'), matching: find.byIcon(Icons.close)));
     await tester.pump(const Duration(milliseconds: 300));

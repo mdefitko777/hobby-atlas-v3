@@ -132,7 +132,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
             // B-23a 검색 결과와 같은 줄
             field: GpSearchBar(
               controller: _controller,
-              hint: trf('{name}에서 찾기', {'name': widget.title}),
+              hint: trf('{name} 검색', {'name': widget.title}),
               onChanged: (q) => setState(() => _query = q.trim()), // STATE: 찾기 → 상품
             ),
             tools: [
@@ -187,7 +187,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
               _index ??= widget.loaders.guideIndex().catchError((Object _) => GuideIndex.empty);
             }),
             icon: Icon(_grouped ? Icons.account_tree : Icons.account_tree_outlined, size: Gp.iS),
-            label: Text(_grouped ? tr('기체별로 묶는 중') : tr('기체별로 묶기'), style: const TextStyle(fontSize: Gp.t12)),
+            label: Text(_grouped ? tr('기체별로 묶는 중') : tr('기체별 묶음'), style: const TextStyle(fontSize: Gp.t12)),
           ),
       ],
     ),
@@ -231,7 +231,7 @@ CoachTour categoryProductsTour({bool groupByUnit = false}) => CoachTour('categor
   CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('상품을 격자나 목록으로 볼 수 있어요.')),
   CoachStep(Icons.swap_vert, tr('정렬'), tr('최신순이나 발매일순 또는 가격순으로 바꿀 수 있어요.')),
   CoachStep(Icons.segment, tr('세부 시리즈'), tr('위 줄에서 HGUC나 HGCE 같은 세부 시리즈를 고를 수 있어요.')),
-  if (groupByUnit) CoachStep(Icons.account_tree_outlined, tr('기체별로 묶기'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
+  if (groupByUnit) CoachStep(Icons.account_tree_outlined, tr('기체별 묶음'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
   CoachStep(Icons.favorite_border, tr('좋아요'), tr('사진 왼쪽 아래 하트를 눌러 갖고 싶은 상품을 모아 보세요.'), color: Gp.accent),
   CoachStep(Icons.bookmark_border, tr('구매함'), tr('사진 왼쪽 위 리본을 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
 ]);

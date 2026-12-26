@@ -87,7 +87,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('올해'));
     await t.pumpAndSettle();
-    expect(find.text('${hits('2026-01', '2026-12')}개 보기'), findsOneWidget);
+    expect(find.text('결과 ${hits('2026-01', '2026-12')}개'), findsOneWidget);
 
     await t.ensureVisible(find.byKey(const ValueKey('period-from')));
     await t.pumpAndSettle();
@@ -101,7 +101,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('month-1')));
     await t.pumpAndSettle();
     expect(find.text('시작 · 2025.01'), findsOneWidget);
-    expect(find.text('${hits('2025-01', '2026-12')}개 보기'), findsOneWidget);
+    expect(find.text('결과 ${hits('2025-01', '2026-12')}개'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

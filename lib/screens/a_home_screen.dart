@@ -333,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen> with ChannelScope {
               detail: ids.isEmpty ? tr('채널 관리에서 채널을 추가해 보세요') : tr('상품이 들어오면 여기에 먼저 보여요'),
               action: channel == allChannelId
                   ? null
-                  : OutlinedButton(onPressed: () => selectChannel(allChannelId), child: Text(tr('전체 보기'))),
+                  : OutlinedButton(onPressed: () => selectChannel(allChannelId), child: Text(tr('전체'))),
             ),
           ],
         ),

@@ -254,7 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Gp.danger),
             onPressed: () => Navigator.pop(dialog, true),
-            child: Text(tr('친구 끊기')),
+            child: Text(tr('친구 해제')),
           ),
         ],
       ),
@@ -410,7 +410,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _Hint(
             icon: Icons.alternate_email,
             text: tr('아이디가 없어요'),
-            action: tr('아이디 정하기'),
+            action: tr('아이디 설정'),
             onTap: () => askHandle(context),
           ),
         const _Gap(),
@@ -461,7 +461,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             if (signedIn) _privacyButton(store),
             IconButton(
-              tooltip: tr('사진 넣기'),
+              tooltip: tr('사진 추가'),
               visualDensity: VisualDensity.compact,
               onPressed: () => addMyPhoto(context),
               icon: Icon(Icons.add_a_photo_outlined, size: Gp.iM, color: Gp.ink),
@@ -620,7 +620,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onPressed: () => _unfriend(m),
               style: OutlinedButton.styleFrom(foregroundColor: Gp.danger),
               icon: const Icon(Icons.person_remove_outlined, size: Gp.iM),
-              label: Text(tr('친구 끊기')),
+              label: Text(tr('친구 해제')),
             ),
           ),
       ],
@@ -1024,5 +1024,5 @@ List<CoachStep> friendProfileSteps() => [
   CoachStep.widget(OwnedIcon(size: Gp.iL), tr('친구의 구매함'), tr('친구가 가진 상품을 볼 수 있어요.')),
   CoachStep(Icons.auto_awesome_mosaic_outlined, tr('도감 비교'), tr('친구와 내 도감을 나란히 비교할 수 있어요.')),
   CoachStep(Icons.photo_library_outlined, tr('친구 사진'), tr('친구가 공개한 사진을 볼 수 있어요.')),
-  CoachStep(Icons.person_remove_outlined, tr('친구 끊기'), tr('더 이상 친구로 두지 않을 수 있어요.')),
+  CoachStep(Icons.person_remove_outlined, tr('친구 해제'), tr('더 이상 친구로 두지 않을 수 있어요.')),
 ];

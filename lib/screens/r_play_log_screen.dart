@@ -92,7 +92,7 @@ class _PlayLogScreenState extends State<PlayLogScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         key: const Key('play-add'),
-        tooltip: tr('새 판 적기'),
+        tooltip: tr('새 판 기록'),
         onPressed: () => split ? _show('') : openPage(context, const PlayEditScreen()),
         child: const Icon(Icons.add),
       ),
@@ -388,7 +388,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
         if (widget.play != null)
           IconButton(
             key: const Key('play-delete'),
-            tooltip: tr('지우기'),
+            tooltip: tr('삭제'),
             icon: const Icon(Icons.delete_outline),
             onPressed: _delete,
           ),
@@ -420,7 +420,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
                   const SizedBox(width: 10),
                   // 산 태그를 구매함에 한 장씩 더할지 (초록 = 넣음)
                   Tooltip(
-                    message: tr('산 태그를 구매함에 넣기'),
+                    message: tr('산 태그 → 구매함'),
                     child: Semantics(
                       toggled: _toOwned,
                       child: Material(
@@ -518,7 +518,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          _store.isEmpty ? tr('가게 고르기') : _store,
+                          _store.isEmpty ? tr('가게 선택') : _store,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: Gp.t14, color: _store.isEmpty ? Gp.faint : Gp.ink),
@@ -696,7 +696,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
           SizedBox(
             width: double.infinity,
             child: Semantics(
-              label: paid ? tr('샀어요') : tr('사기'),
+              label: paid ? tr('샀어요') : tr('구매'),
               toggled: paid,
               child: Material(
                 color: paid ? Gp.own : Gp.bg,

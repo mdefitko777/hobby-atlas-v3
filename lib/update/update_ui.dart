@@ -155,7 +155,7 @@ Future<void> showUpdateSheet(BuildContext context, UpdateInfo info, {AppUpdate? 
                           showToast(context, tr('설정 › 앱 › 버전에서 받을 수 있어요'));
                         },
                         style: TextButton.styleFrom(foregroundColor: Gp.muted),
-                        child: Text(tr('이 버전 건너뛰기'), style: const TextStyle(fontSize: Gp.t12)),
+                        child: Text(tr('이 버전 생략'), style: const TextStyle(fontSize: Gp.t12)),
                       ),
                     ),
                     // 나중에 · 건너뛰기를 눌러 ⬇ 가 사라져도 받을 길을 알 수 있게 한 줄 (건너뛴 뒤 토스트와 같은 글).

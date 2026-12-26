@@ -24,7 +24,7 @@ void showToast(BuildContext context, String message, {VoidCallback? onUndo, Stri
         content: Text(message),
         duration: const Duration(milliseconds: 2500),
         persist: false, // 되돌리기가 있어도 몇 초 뒤 저절로 사라지게
-        action: onUndo == null ? null : SnackBarAction(label: undoLabel ?? tr('되돌리기'), onPressed: onUndo),
+        action: onUndo == null ? null : SnackBarAction(label: undoLabel ?? tr('실행 취소'), onPressed: onUndo),
       ),
     );
 }

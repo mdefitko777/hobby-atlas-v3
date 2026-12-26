@@ -480,7 +480,7 @@ class _Bar extends StatelessWidget {
         TextButton(
           key: const Key('coach-skip'),
           onPressed: onClose,
-          child: Text(last ? tr('닫기') : tr('건너뛰기'), style: const TextStyle(color: white)),
+          child: Text(last ? tr('확인') : tr('생략'), style: const TextStyle(color: white)),
         ),
         Expanded(
           child: count > 8

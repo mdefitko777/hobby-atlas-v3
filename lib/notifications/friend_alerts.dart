@@ -28,7 +28,7 @@ SystemAlert friendAlertOf(FriendNotice n) => SystemAlert(
   title: n.friend.name,
   body: switch (n.kind) {
     FriendNoticeKind.friendRequest => tr('친구 요청'),
-    FriendNoticeKind.bookRequest => tr('메자스타 도감 같이 쓰기'),
+    FriendNoticeKind.bookRequest => tr('메자스타 도감 공유'),
     FriendNoticeKind.bookAccepted => tr('메자스타 도감 · 같이 쓰는 중'),
     FriendNoticeKind.bookDeclined => tr('메자스타 도감 · 거절했어요'),
     FriendNoticeKind.bookEnded => tr('메자스타 도감 · 그만 썼어요'),

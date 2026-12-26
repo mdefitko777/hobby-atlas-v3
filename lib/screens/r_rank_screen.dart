@@ -321,7 +321,7 @@ class _RankScreenState extends State<RankScreen> {
     final close = ToolIcon(
       key: const Key('rank-search-toggle'),
       icon: _searching ? Icons.close : Icons.search,
-      tip: _searching ? tr('찾기 닫기') : tr('찾기'),
+      tip: _searching ? tr('검색 종료') : tr('검색'),
       onTap: () {
         setState(() => _searching ? _closeSearch() : _searching = true); // STATE: 🔍 펼치기 · ✕ 닫기
         if (_searching) WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
@@ -336,7 +336,7 @@ class _RankScreenState extends State<RankScreen> {
               child: GpSearchBar(
                 controller: _ctrl,
                 focusNode: _focus,
-                hint: tr('이름 · 번호로 찾기'),
+                hint: tr('이름 · 번호 검색'),
                 onChanged: (v) => setState(() => _q = v.trim()), // STATE: 찾기 → 줄 거르기 (순위 숫자는 그대로)
               ),
             ),
@@ -572,7 +572,7 @@ class _RankScreenState extends State<RankScreen> {
               TextButton(
                 key: const Key('rank-pull-more'),
                 onPressed: () => setState(() => _moreWins = true), // STATE: 새로 이기는 태그 더 보기
-                child: Text(trf('{n}개 더 보기', {'n': wins - shown})),
+                child: Text(trf('나머지 {n}개', {'n': wins - shown})),
               ),
             ),
           if (rows.length > wins) _box(SectionHeader(tr('남은 HP'), padding: rankHeadPad)),

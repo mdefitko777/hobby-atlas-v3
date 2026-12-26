@@ -119,7 +119,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                 action(Icons.download_outlined, tr('저장'), _save, key: const ValueKey('share-card-save')),
                 if (widget.onLink case final link?) ...[
                   const SizedBox(width: 24),
-                  action(Icons.link, tr('링크 보내기'), link, key: const ValueKey('share-card-link')),
+                  action(Icons.link, tr('링크 공유'), link, key: const ValueKey('share-card-link')),
                 ],
               ],
             ),

@@ -64,7 +64,7 @@ void main() {
     textReader = (_) async => aerialBox;
     final store = UserStore.memory();
     await _pump(tester, PhotoFindScreen(photo: _png, loaders: _loaders, onGoSearch: () {}), store);
-    expect(find.text('사진으로 찾기'), findsOneWidget);
+    expect(find.text('사진 검색'), findsOneWidget);
     expect(find.textContaining('아직 없어요'), findsNothing); // 옛 "사진 인식 없음" 안내는 없다
     // E-12 읽은 조각
     expect(find.text('XVX-016'), findsOneWidget);
@@ -98,7 +98,7 @@ void main() {
   testWidgets('글자가 없으면 "글자를 찾지 못했어요 · 이름으로 찾기" → 이름으로 찾기', (tester) async {
     textReader = (_) async => '';
     await _pump(tester, PhotoFindScreen(photo: _png, loaders: _loaders, onGoSearch: () {}), UserStore.memory());
-    expect(find.text('글자를 찾지 못했어요 · 이름으로 찾기'), findsOneWidget);
+    expect(find.text('글자를 찾지 못했어요. 이름으로 찾아 주세요.'), findsOneWidget);
     expect(find.text('후보'), findsNothing);
     await tester.enterText(find.byType(TextField), '사자비');
     await _settle(tester);
@@ -108,7 +108,7 @@ void main() {
   testWidgets('읽기에 실패하면 (웹 · 모델 없음) 솔직하게 → 이름으로 찾기', (tester) async {
     textReader = (_) async => throw UnsupportedError('no');
     await _pump(tester, PhotoFindScreen(photo: _png, loaders: _loaders, onGoSearch: () {}), UserStore.memory());
-    expect(find.text('글자를 읽지 못했어요 · 이름으로 찾기'), findsOneWidget);
+    expect(find.text('글자를 읽지 못했어요. 이름으로 찾아 주세요.'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
   });
 
@@ -116,7 +116,7 @@ void main() {
     textReader = (_) async => '今日の天気\nWEATHER REPORT';
     await _pump(tester, PhotoFindScreen(photo: _png, loaders: _loaders, onGoSearch: () {}), UserStore.memory());
     expect(find.text('후보'), findsNothing);
-    expect(find.text('맞는 상품을 못 찾았어요 · 이름으로 찾기'), findsOneWidget);
+    expect(find.text('맞는 상품을 못 찾았어요. 이름으로 찾아 주세요.'), findsOneWidget);
   });
 
   testWidgets('공유로 받은 주소 → 그 상품 100% (주소), 글 칸', (tester) async {
@@ -129,7 +129,7 @@ void main() {
       ),
       UserStore.memory(),
     );
-    expect(find.text('공유로 찾기'), findsOneWidget);
+    expect(find.text('공유 이미지 검색'), findsOneWidget);
     expect(find.byIcon(Icons.link), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);
     expect(find.text('주소'), findsOneWidget);
@@ -141,7 +141,7 @@ void main() {
     ShareIntake.instance.incoming.value = const SharedText('RG サザビー');
     await _pump(tester, AppShell(loaders: fakeLoaders), UserStore.memory());
     expect(find.byType(PhotoFindScreen), findsOneWidget);
-    expect(find.text('공유로 찾기'), findsOneWidget);
+    expect(find.text('공유 이미지 검색'), findsOneWidget);
     expect(ShareIntake.instance.incoming.value, isNull);
   });
 

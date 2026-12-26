@@ -308,7 +308,7 @@ class _ChannelSheet extends StatelessWidget {
                       leading: const Icon(Icons.notifications_active_outlined, size: Gp.iM),
                       title: Text(conditionLabel(x)),
                       trailing: IconButton(
-                        tooltip: tr('지우기'),
+                        tooltip: tr('삭제'),
                         icon: Icon(Icons.close, size: 18, color: Gp.faint),
                         onPressed: () => store.removeCondition(x.id), // STATE: 조건 지우기 (저장)
                       ),

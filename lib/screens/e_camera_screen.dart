@@ -210,7 +210,7 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
   Future<void> _link() async {
     final code = _unknown;
     final store = Marks.read(context).store;
-    final kit = await pickKit(context, title: tr('이 바코드의 상품 고르기'), loaders: widget.loaders);
+    final kit = await pickKit(context, title: tr('이 바코드의 상품 선택'), loaders: widget.loaders);
     if (kit == null || !mounted) return;
     store.linkBarcode(code, kit.id); // STATE: 바코드 → 상품
     showToast(context, tr('바코드를 연결했어요'), onUndo: () => store.unlinkBarcode(code));
@@ -251,7 +251,7 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog), child: Text(tr('취소'))),
-          FilledButton(onPressed: () => Navigator.pop(dialog, c.text), child: Text(tr('찾기'))),
+          FilledButton(onPressed: () => Navigator.pop(dialog, c.text), child: Text(tr('검색'))),
         ],
       ),
     ).whenComplete(c.dispose);
@@ -343,7 +343,7 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
                         child: Row(
                           children: [
                             RaisedCircleButton(
-                              tooltip: tr('닫기'), // P03
+                              tooltip: tr('종료'), // P03
                               size: 40,
                               onTap: () => Navigator.of(context).maybePop(),
                               child: Icon(Icons.close, size: Gp.iM, color: Gp.ink),
@@ -484,8 +484,8 @@ class _UnknownBarcode extends StatelessWidget {
           ),
           act(Icons.add_link, tr('상품 연결'), onLink),
           act(Icons.flag_outlined, tr('제보'), onReport),
-          act(Icons.search, tr('이름으로 찾기'), onSearch),
-          act(Icons.refresh, tr('다시 찍기'), onRetry),
+          act(Icons.search, tr('이름 검색'), onSearch),
+          act(Icons.refresh, tr('재촬영'), onRetry),
         ],
       ),
     );

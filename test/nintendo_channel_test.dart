@@ -157,7 +157,7 @@ void main() {
     expect(tr('닌텐도'), '任天堂');
     expect(tr('닌텐도 전체'), '全部任天堂');
     expect(tr('본체 · 주변기기'), '主机 · 周边设备');
-    expect(tr('채널 맞춰 보기'), '频道同步');
+    expect(tr('채널 동기화'), '频道同步');
     expect(kitPrice(byId('nintendo-kr-14917')), '₩74,800');
     // 데이터 값: 한국 가게 브랜드 · amiibo 시리즈 (세부 시리즈 칸은 tr 로 보인다)
     expect(tr('반다이남코코리아'), '万代南梦宫韩国');

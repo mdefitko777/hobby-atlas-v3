@@ -309,7 +309,7 @@ class _BattleRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: tr('지우기'),
+            tooltip: tr('삭제'),
             onPressed: onDelete,
             icon: Icon(Icons.delete_outline, size: Gp.iM, color: Gp.faint),
           ),

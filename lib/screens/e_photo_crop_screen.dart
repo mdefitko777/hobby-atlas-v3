@@ -17,7 +17,7 @@ Future<CropBox?> pickPhotoCrop(
   BuildContext context,
   Uint8List photo,
   CropBox current, {
-  String title = '찾을 부분 고르기',
+  String title = '검색 범위',
   String hint = '물건만 들어가게 모서리를 끌어 주세요',
 }) => Navigator.of(context).push<CropBox>(
   MaterialPageRoute(
@@ -32,7 +32,7 @@ class PhotoCropScreen extends StatefulWidget {
     super.key,
     required this.photo,
     this.initial = fullCrop,
-    this.title = '찾을 부분 고르기',
+    this.title = '검색 범위',
     this.hint = '물건만 들어가게 모서리를 끌어 주세요',
   });
   final Uint8List photo;

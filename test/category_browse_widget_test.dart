@@ -394,7 +394,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(GpPickSheet), matching: find.byKey(const ValueKey('toggle-liked'))));
     await t.pumpAndSettle();
-    await t.tap(find.text('1개 보기'));
+    await t.tap(find.text('결과 1개'));
     await t.pumpAndSettle();
     expect(find.byType(ProductTile), findsOneWidget);
     expect(t.widget<FilterButton>(find.byType(FilterButton)).count, 1);
@@ -686,7 +686,7 @@ void main() {
         await t.tap(_cat('gundam', 'HG'));
         await _frames(t);
         expect(t.takeException(), isNull);
-        await t.tap(find.byTooltip('목록으로 보기'));
+        await t.tap(find.byTooltip('목록'));
         await _frames(t, 2);
         expect(find.byType(ThumbRow), findsWidgets);
         expect(t.takeException(), isNull);

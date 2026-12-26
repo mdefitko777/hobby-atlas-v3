@@ -105,7 +105,7 @@ void main() {
     expect(find.text('HG 스트라이크 건담'), findsOneWidget);
     expect(find.text('ROBOT魂 스트라이크 건담'), findsOneWidget);
     expect(find.text('관련 상품'), findsOneWidget);
-    expect(find.text('손으로 켜기'), findsOneWidget); // gget 기체
+    expect(find.text('직접 표시'), findsOneWidget); // gget 기체
 
     // G-5a 첫 상품 ♡ → 좋아요, 리본 → 구매함
     await t.tap(find.byTooltip('좋아요').first);
@@ -164,8 +164,8 @@ void main() {
     expect(find.text('도감 필터'), findsOneWidget);
     await t.tap(find.byWidgetPredicate((w) => w is OwnedIcon).first); // 상태: 구매함
     await _settle(t, 2);
-    expect(find.text('1개 보기'), findsOneWidget);
-    await t.tap(find.text('1개 보기'));
+    expect(find.text('결과 1개'), findsOneWidget);
+    await t.tap(find.text('결과 1개'));
     await _settle(t);
     expect(ctrl.filter.tier, GuideTier.owned);
     expect(_dir('SEED'), findsOneWidget);

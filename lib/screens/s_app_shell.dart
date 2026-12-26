@@ -1162,13 +1162,13 @@ class AddSheet extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.qr_code_scanner),
               title: Text(tr('바코드')),
-              subtitle: Text(tr('상자 뒷면 바코드로 정확히 찾기')),
+              subtitle: Text(tr('상자 뒷면 바코드로 정확히 찾을 수 있어요.')),
               onTap: () => onPick('barcode'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
               title: Text(tr('앨범')),
-              subtitle: Text(tr('저장해 둔 사진 · 캡처로 찾기')),
+              subtitle: Text(tr('저장한 사진 · 캡처 검색')),
               onTap: () => onPick('album'),
             ),
           ],

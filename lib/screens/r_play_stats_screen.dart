@@ -141,7 +141,7 @@ class _PlayStatsScreenState extends State<PlayStatsScreen> {
         const Spacer(),
         IconButton(
           key: const Key('stats-store'),
-          tooltip: tr('가게 고르기'),
+          tooltip: tr('가게 선택'),
           icon: Icon(
             _store == null ? Icons.storefront_outlined : Icons.storefront,
             color: _store == null ? Gp.ink : Gp.accent,

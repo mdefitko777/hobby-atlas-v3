@@ -120,11 +120,11 @@ class _VisualMatchesState extends State<VisualMatches> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(tr('생김새 모델 지우기')),
+        title: Text(tr('생김새 모델 삭제')),
         content: Text(tr('받아 둔 생김새 모델(약 105 MB)을 지워요. 다시 쓰려면 또 받아야 해요.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('취소'))),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('지우기'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('삭제'))),
         ],
       ),
     );
@@ -149,7 +149,7 @@ class _VisualMatchesState extends State<VisualMatches> {
       trailing: _vs.state == VisualState.ready
           ? IconButton(
               key: const ValueKey('visual-remove'),
-              tooltip: tr('생김새 모델 지우기'),
+              tooltip: tr('생김새 모델 삭제'),
               visualDensity: VisualDensity.compact,
               onPressed: _remove,
               icon: Icon(Icons.delete_outline, size: Gp.iM, color: Gp.faint),
@@ -298,7 +298,7 @@ class _Offer extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        FilledButton.tonal(onPressed: onTap, child: Text(tr('받기'))),
+        FilledButton.tonal(onPressed: onTap, child: Text(tr('다운로드'))),
       ],
     ),
   );
@@ -340,10 +340,7 @@ class _Note extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
     child: Row(
       children: [
-        if (icon == null)
-          MiniSpinner(size: Gp.iS, color: Gp.accent)
-        else
-          Icon(icon, size: Gp.iS, color: Gp.faint),
+        if (icon == null) MiniSpinner(size: Gp.iS, color: Gp.accent) else Icon(icon, size: Gp.iS, color: Gp.faint),
         const SizedBox(width: 6),
         Expanded(
           child: Text(

@@ -55,7 +55,7 @@ class _KitPickerState extends State<_KitPicker> {
         padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 8),
         child: GpSearchBar(
           controller: _text,
-          hint: tr('이름으로 찾기'),
+          hint: tr('이름 검색'),
           onChanged: (q) => setState(() => _query = q.trim()), // STATE: 찾기 글자 → 목록
         ),
       ),

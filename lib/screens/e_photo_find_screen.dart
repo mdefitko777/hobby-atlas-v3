@@ -280,7 +280,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
             child: Icon(Icons.check_circle, size: Gp.iM, color: Gp.accent),
           )
         : IconButton(
-            tooltip: tr('내 사진 넣기'),
+            tooltip: tr('내 사진 추가'),
             visualDensity: VisualDensity.compact,
             onPressed: () => _attach(k),
             icon: Icon(Icons.add_photo_alternate_outlined, size: Gp.iM, color: Gp.ink),
@@ -301,8 +301,8 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
   Widget _status({bool found = false}) {
     final (icon, text) = switch (_read) {
       _Read.reading => (null, tr('글자 읽는 중…')),
-      _Read.failed => (Icons.text_fields, tr('글자를 읽지 못했어요 · 이름으로 찾기')),
-      _Read.done when _tokens.isEmpty && !found => (Icons.text_fields, tr('글자를 찾지 못했어요 · 이름으로 찾기')),
+      _Read.failed => (Icons.text_fields, tr('글자를 읽지 못했어요. 이름으로 찾아 주세요.')),
+      _Read.done when _tokens.isEmpty && !found => (Icons.text_fields, tr('글자를 찾지 못했어요. 이름으로 찾아 주세요.')),
       _Read.done => (null, ''),
     };
     if (text.isEmpty) return const SizedBox.shrink();
@@ -328,7 +328,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
     final shared = widget.photo == null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(shared ? tr('공유로 찾기') : tr('사진으로 찾기')),
+        title: Text(shared ? tr('공유 이미지 검색') : tr('사진 검색')),
         actions: [
           HelpButton(tour: photoFindTour()), // E-17
           const SizedBox(width: 6),
@@ -399,7 +399,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
                                         bottom: 8,
                                         child: RaisedCircleButton(
                                           key: const ValueKey('visual-crop'),
-                                          tooltip: tr('찾을 부분 고르기'),
+                                          tooltip: tr('검색 범위'),
                                           onTap: () => _pickCrop(photo),
                                           child: Icon(Icons.crop, size: Gp.iM, color: Gp.ink),
                                         ),
@@ -463,9 +463,11 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
                       children: [
                         Icon(Icons.search_off, size: Gp.iS, color: Gp.faint),
                         const SizedBox(width: 6),
-                        Text(
-                          tr('맞는 상품을 못 찾았어요 · 이름으로 찾기'),
-                          style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                        Expanded(
+                          child: Text(
+                            tr('맞는 상품을 못 찾았어요. 이름으로 찾아 주세요.'),
+                            style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                          ),
                         ),
                       ],
                     ),
@@ -486,7 +488,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
                   child: GpSearchBar(
                     // 다른 화면과 같은 검색창
                     controller: _search,
-                    hint: tr('이름으로 찾기'),
+                    hint: tr('이름 검색'),
                     onChanged: (q) => setState(() => _query = q.trim()), // STATE: 찾기 → 결과
                   ),
                 ),
@@ -522,18 +524,18 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
 }
 
 /// E-17 사진으로 찾기 안내 — 글자 조각 · 줄 오른쪽 아이콘
-CoachTour photoFindTour() => CoachTour('photo-find', tr('사진으로 찾기'), [
+CoachTour photoFindTour() => CoachTour('photo-find', tr('사진 검색'), [
   CoachStep(Icons.touch_app_outlined, tr('글자 조각'), tr('사진에서 읽은 글자를 누르면 끄고 길게 누르면 그 이름으로 찾아요.'), card: true),
   CoachStep(Icons.link, tr('공유 주소'), tr('공유로 받은 주소는 그 상품을 바로 찾아 줘요.'), card: true),
   CoachStep(Icons.image_search, tr('비슷한 상품'), tr('생김새가 비슷한 상품을 기기 안에서 찾아 주고 사진은 밖으로 나가지 않아요.')),
   CoachStep(Icons.crop, tr('찾을 부분'), tr('물건만 틀에 넣으면 생김새를 더 잘 찾을 수 있어요.')),
-  CoachStep(Icons.add_photo_alternate_outlined, tr('사진 넣기'), tr('이 사진을 구매함 상품의 내 사진으로 넣을 수 있어요.')),
+  CoachStep(Icons.add_photo_alternate_outlined, tr('사진 추가'), tr('이 사진을 구매함 상품의 내 사진으로 넣을 수 있어요.')),
   CoachStep.widget(
     OwnedIcon(size: Gp.iL, filled: false, color: Gp.muted),
     tr('좋아요 · 구매함'),
     tr('결과 줄 오른쪽에서 바로 좋아요나 구매함을 누를 수 있어요.'),
   ),
-  CoachStep(Icons.delete_outline, tr('모델 지우기'), tr('받아 둔 생김새 모델을 지워 공간을 비울 수 있어요.')),
+  CoachStep(Icons.delete_outline, tr('모델 삭제'), tr('받아 둔 생김새 모델을 지워 공간을 비울 수 있어요.')),
 ]);
 
 /// E-15 공유로 받은 글 (세 줄까지)

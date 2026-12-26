@@ -535,7 +535,7 @@ class TileClear extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: tr('비우기'),
+    message: tr('초기화'),
     child: InkWell(
       customBorder: const CircleBorder(),
       onTap: onTap,

@@ -136,7 +136,7 @@ class _BbxGuideState extends State<BbxGuide> {
           ToolIcon(
             // G-6a → T 조합 만들기
             icon: Icons.build_outlined,
-            tip: tr('조합 만들기'),
+            tip: tr('새 조합'),
             onTap: () => Navigator.of(
               context,
             ).push(MaterialPageRoute<void>(builder: (_) => BbxBuilderScreen(loaders: widget.loaders))),
@@ -178,7 +178,7 @@ class _BbxGuideState extends State<BbxGuide> {
 CoachTour get bbxGuideTour => CoachTour('bbx-guide', tr('베이블레이드 X 도감'), [
   CoachStep.widget(tierHelpCell(CellTier.owned), tr('칸 표시'), tr('하트는 갖고 싶은 부품이고 리본은 가진 부품이에요.')),
   CoachStep(Icons.menu_open, tr('묶음'), tr('왼쪽 묶음을 누르면 그 묶음의 칸만 보여요.')),
-  CoachStep(Icons.build_outlined, tr('조합 만들기'), tr('가진 부품으로 나만의 조합을 만들어 보세요.')),
+  CoachStep(Icons.build_outlined, tr('새 조합'), tr('가진 부품으로 나만의 조합을 만들어 보세요.')),
 ]);
 
 class _TopSheet extends StatelessWidget {

@@ -308,17 +308,17 @@ void main() {
 
     testWidgets('종류 칸의 × 는 그 종류를 빼고, 이름을 누르면 빼기가 풀려 고르기로 바뀐다', (t) async {
       await _show(t, FilterSheet(kits: _gundam, initial: KitFilter()));
-      expect(find.text('4개 보기'), findsOneWidget);
+      expect(find.text('결과 4개'), findsOneWidget);
       t.widget<CheckGrid>(_key('filter-types')).onExclude!('피규어');
       await t.pump();
       expect(t.widget<CheckGrid>(_key('filter-types')).excluded, {'피규어'});
-      expect(find.text('3개 보기'), findsOneWidget); // ROBOT魂 피규어가 빠진다
+      expect(find.text('결과 3개'), findsOneWidget); // ROBOT魂 피규어가 빠진다
       t.widget<CheckGrid>(_key('filter-types')).onToggle('피규어');
       await t.pump();
       final grid = t.widget<CheckGrid>(_key('filter-types'));
       expect(grid.excluded, isEmpty);
       expect(grid.selected, {'피규어'});
-      expect(find.text('1개 보기'), findsOneWidget);
+      expect(find.text('결과 1개'), findsOneWidget);
     });
 
     testWidgets('접은 라인 줄 요약에 뺀 값이 보인다 (MG · HG 제외)', (t) async {
@@ -335,7 +335,7 @@ void main() {
     testWidgets('뺀 칸이 걸린 조건으로 열면 풀린다 (보이지 않는 조건에 갇히지 않게)', (t) async {
       final hidden = KitFilter(sale: SaleState.base, release: ReleaseState.thisMonth, mine: MineState.none);
       await _show(t, FilterSheet(kits: _gundam, initial: hidden));
-      expect(find.text('4개 보기'), findsOneWidget);
+      expect(find.text('결과 4개'), findsOneWidget);
     });
   });
 
@@ -361,7 +361,7 @@ void main() {
         await t.tap(f);
         await t.pump(const Duration(milliseconds: 300));
       }
-      await t.tap(find.textContaining(RegExp(r'^\d+개 보기$')));
+      await t.tap(find.textContaining(RegExp(r'^결과 \d+개$')));
       await t.pumpAndSettle();
     }
 

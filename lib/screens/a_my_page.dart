@@ -101,7 +101,7 @@ class _MyPageViewState extends State<MyPageView> {
                   key: const Key('my-page-go-search'),
                   onPressed: widget.onGoSearch,
                   icon: const Icon(Icons.search, size: Gp.iM),
-                  label: Text(tr('검색하러 가기')),
+                  label: Text(tr('검색')),
                 ),
               ],
             ),

@@ -54,7 +54,7 @@ Future<bool> ensureVisualModel(BuildContext context) async {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('취소'))),
-        FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('받기'))),
+        FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('다운로드'))),
       ],
     ),
   );

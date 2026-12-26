@@ -71,7 +71,7 @@ extension on NoticeType {
 /// N-10 알림 안내 — 사진 귀퉁이 아이콘 · 밀기 · ⚙. 열 때마다 만든다 (화면 언어가 바뀔 수 있다)
 CoachTour get notificationsTour => CoachTour('notifications', tr('알림'), [
   CoachStep(Icons.campaign_outlined, tr('아이콘'), tr('사진 귀퉁이 아이콘으로 어떤 소식인지 알 수 있어요.'), card: true),
-  CoachStep(Icons.swipe_left_outlined, tr('지우기'), tr('왼쪽으로 밀면 알림을 지울 수 있어요.'), card: true),
+  CoachStep(Icons.swipe_left_outlined, tr('삭제'), tr('왼쪽으로 밀면 알림을 지울 수 있어요.'), card: true),
   CoachStep(Icons.settings_outlined, tr('알림 설정'), tr('내 채널 소식만 받거나 알림 규칙을 정할 수 있어요.')),
 ]);
 
@@ -456,7 +456,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: _NoticeRow(
               notice: row,
               read: _isRead(row),
-              time: row.id.startsWith('req-') ? tr('누르면 수락 · 거절') : noticeTime(row.at),
+              time: row.id.startsWith('req-') ? tr('수락 · 거절') : noticeTime(row.at),
               onTap: () => _open(row),
             ),
           );

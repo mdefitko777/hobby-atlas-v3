@@ -1667,7 +1667,7 @@ void main() {
       expect(store.tagOwned.map(mzTagOf), ['mz-intl:1-1-002']); // 산 것만 구매함에
       expect(find.byKey(ValueKey('play-row-${p.id}')), findsOneWidget);
 
-      await tester.tap(find.text('되돌리기'));
+      await tester.tap(find.text('실행 취소'));
       await _settle(tester);
       expect(store.mzPlays, isEmpty);
       expect(store.tagOwned, isEmpty);
@@ -1875,7 +1875,7 @@ void main() {
       await tester.tap(find.byKey(const Key('qr-full-remove')));
       await _settle(tester);
       expect(MzQrStore.instance.has(mzAccountQr), isFalse);
-      await tester.tap(find.text('되돌리기'));
+      await tester.tap(find.text('실행 취소'));
       await _settle(tester);
       expect(MzQrStore.instance.has(mzAccountQr), isTrue);
     });

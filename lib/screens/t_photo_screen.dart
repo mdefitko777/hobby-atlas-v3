@@ -57,7 +57,7 @@ typedef PhotoCropStep = Future<Uint8List?> Function(BuildContext context, Uint8L
 PhotoCropStep photoCropStep = _cropWithScreen;
 
 Future<Uint8List?> _cropWithScreen(BuildContext context, Uint8List photo) async {
-  final box = await pickPhotoCrop(context, photo, fullCrop, title: '사진 자르기', hint: '남길 부분만 들어가게 모서리를 끌어 주세요');
+  final box = await pickPhotoCrop(context, photo, fullCrop, title: '사진 편집', hint: '남길 부분만 들어가게 모서리를 끌어 주세요');
   if (box == null) return null;
   if (isFullCrop(box)) return photo;
   return compute(_cropJob, (photo, box));
@@ -189,7 +189,7 @@ class PhotoWall extends StatelessWidget {
               ?extra,
               if (onAdd != null)
                 IconButton(
-                  tooltip: tr('사진 넣기'),
+                  tooltip: tr('사진 추가'),
                   visualDensity: VisualDensity.compact,
                   onPressed: onAdd,
                   icon: Icon(Icons.add_a_photo_outlined, size: Gp.iM, color: Gp.ink),
@@ -358,7 +358,7 @@ class _PhotoViewScreenState extends State<PhotoViewScreen> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Gp.danger),
             onPressed: () => Navigator.pop(dialog, true),
-            child: Text(tr('지우기')),
+            child: Text(tr('삭제')),
           ),
         ],
       ),
@@ -460,7 +460,7 @@ class _PhotoViewScreenState extends State<PhotoViewScreen> {
           ),
           if (p != null)
             IconButton(
-              tooltip: tr('지우기'),
+              tooltip: tr('삭제'),
               onPressed: () => _delete(p),
               icon: const Icon(Icons.delete_outline, size: Gp.iL),
             ),
@@ -493,7 +493,7 @@ class _PhotoViewScreenState extends State<PhotoViewScreen> {
               ),
               title: Row(
                 children: [
-                  Text(tr('친구에게 보이기'), style: const TextStyle(fontSize: Gp.t14)),
+                  Text(tr('친구 공개'), style: const TextStyle(fontSize: Gp.t14)),
                   if (p.shared && account.photos.warn) ...[
                     const SizedBox(width: 6),
                     Tooltip(
@@ -621,7 +621,7 @@ class KitPhotoStrip extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         children: [
           Tooltip(
-            message: tr('내 사진 넣기'),
+            message: tr('내 사진 추가'),
             child: InkWell(
               borderRadius: BorderRadius.circular(Gp.rSmall),
               onTap: () => addMyPhoto(context, kitId: kitId),

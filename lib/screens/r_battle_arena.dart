@@ -1577,7 +1577,7 @@ class RecordBar extends StatelessWidget {
     const SizedBox(width: 12),
     Flexible(
       child: Text(
-        tr('이 판 기록하기'),
+        tr('이 판 기록'),
         style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Colors.white),
       ),
     ),
@@ -1593,7 +1593,7 @@ class RecordBar extends StatelessWidget {
       ),
     Expanded(
       child: Text(
-        tr('볼 적기'),
+        tr('볼 기록'),
         textAlign: TextAlign.end,
         style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.own),
       ),

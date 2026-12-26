@@ -493,7 +493,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                 ChipButton(
                   key: const ValueKey('chip-market'),
                   icon: marketIcon,
-                  label: tr('시세 찾아보기'),
+                  label: tr('시세 검색'),
                   onTap: _openMarket,
                 ),
                 if (!_owned && !hasPreorder)
@@ -502,7 +502,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                     key: const ValueKey('chip-preorder'),
                     icon: preorderIcon,
                     color: Gp.reserve,
-                    label: tr('예약 적기'),
+                    label: tr('예약 입력'),
                     onTap: () => showPreorderSheet(context, k),
                   ),
                 if (_owned && !hasMyRecord(record))
@@ -511,7 +511,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                     key: const ValueKey('chip-paid'),
                     icon: paidIcon,
                     color: Gp.own,
-                    label: tr('내 기록 적기'),
+                    label: tr('내 기록 입력'),
                     onTap: () => showMyRecordSheet(context, k),
                   ),
               ],
@@ -619,7 +619,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
           child: TextButton.icon(
             onPressed: _report, // D-12 P09
             icon: Icon(Icons.flag_outlined, size: Gp.iM, color: Gp.muted),
-            label: Text(tr('정보가 틀렸나요? 제보하기'), style: TextStyle(color: Gp.muted)),
+            label: Text(tr('정보 오류 제보'), style: TextStyle(color: Gp.muted)),
           ),
         ),
       ),
@@ -774,7 +774,7 @@ class _MarketCard extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                tr('모은 시세가 없어요 · 상품명으로 찾아보기'), // P09
+                tr('모은 시세가 없어요. 상품명으로 찾아보세요.'), // P09
                 style: TextStyle(color: Gp.muted),
               ),
             ),
@@ -832,7 +832,7 @@ class _QtyStepper extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        step(Icons.remove, tr('하나 빼기'), qty - 1),
+        step(Icons.remove, tr('하나 제외'), qty - 1),
         SizedBox(
           width: 28,
           child: Text(
@@ -1119,7 +1119,7 @@ class _GuideLinkState extends State<_GuideLink> {
         child: ThumbRow(
           key: const ValueKey('guide-link'),
           image: u.image,
-          title: tr('도감에서 보기'),
+          title: tr('도감'),
           subtitle: joinDot([u.name, index.work(u.workId)!.name]),
           size: 44,
           trailing: Icon(Icons.chevron_right, size: Gp.iM, color: Gp.muted),

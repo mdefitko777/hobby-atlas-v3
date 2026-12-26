@@ -73,7 +73,7 @@ class _WorkGuideScreenState extends State<WorkGuideScreen> {
         children: [
           FindBar(
             // G-9
-            hint: tr('도감에서 찾기'),
+            hint: tr('도감 검색'),
             initial: widget.initialQuery,
             onQuery: (q) => setState(() => _query = q), // STATE: 찾기 → 작품 · 기체 칸 거르기
             filterCount: _ctrl.filter.count,
@@ -350,7 +350,7 @@ class _WorkUnitsState extends State<WorkUnits> {
                   // G-4c 모아 보기 ↔ 화수별로 보기 (지금 아닌 쪽 아이콘 — 머리 줄이 좁아 두 칸 대신 한 칸)
                   key: const ValueKey('guide-chapters'),
                   icon: _byChapter ? Icons.grid_view_outlined : Icons.format_list_numbered,
-                  tip: _byChapter ? tr('모아 보기') : tr('화수별로 보기'),
+                  tip: _byChapter ? tr('모음') : tr('화수별'),
                   onTap: () => setState(() => _byChapter = !_byChapter), // STATE: 모아 보기 ↔ 화수별로 보기
                 ),
               ToolIcon(
@@ -528,7 +528,7 @@ class _UnitSheet extends StatelessWidget {
                 if (unit.ggetIds.isNotEmpty) ...[
                   Expanded(
                     child: TogglePill(
-                      label: tr('손으로 켜기'),
+                      label: tr('직접 표시'),
                       icon: Icons.bookmark_add_outlined,
                       activeIcon: Icons.bookmark_added,
                       color: Gp.own,
@@ -555,7 +555,7 @@ class _UnitSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    photo == null ? '' : tr('다시 누르면 사진 바꾸기'),
+                    photo == null ? '' : tr('다시 누르면 사진이 바뀌어요.'),
                     style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
                   ),
                 ),
@@ -563,7 +563,7 @@ class _UnitSheet extends StatelessWidget {
                   TextButton(
                     onPressed: onRemovePhoto,
                     style: TextButton.styleFrom(foregroundColor: Gp.muted, visualDensity: VisualDensity.compact),
-                    child: Text(tr('사진 내리기')),
+                    child: Text(tr('사진 비공개')),
                   ),
               ],
             ),
@@ -632,9 +632,9 @@ CoachTour get workGuideTour => CoachTour('work-guide', tr('작품 도감'), [
   guideDirStep,
   CoachStep(Icons.ios_share, tr('공유 카드'), tr('내 도감을 그림으로 저장하거나 공유해 보세요.')),
   CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 보고 싶은 칸만 남겨 보세요.')),
-  CoachStep(Icons.grid_view_outlined, tr('모아 보기'), tr('칸을 작게 모아 한눈에 볼 수 있어요.')),
-  CoachStep(Icons.format_list_numbered, tr('화수별로 보기'), tr('애니메이션 화수 순서로 기체를 볼 수 있어요.')),
-  CoachStep(Icons.bookmark_add_outlined, tr('손으로 켜기'), tr('상품이 없어도 가진 칸으로 직접 켤 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.grid_view_outlined, tr('모음'), tr('칸을 작게 모아 한눈에 볼 수 있어요.')),
+  CoachStep(Icons.format_list_numbered, tr('화수별'), tr('애니메이션 화수 순서로 기체를 볼 수 있어요.')),
+  CoachStep(Icons.bookmark_add_outlined, tr('직접 표시'), tr('상품이 없어도 가진 칸으로 직접 켤 수 있어요.'), color: Gp.own),
   CoachStep(Icons.add_a_photo_outlined, tr('내 사진'), tr('직접 찍은 사진으로 사진 인증을 해 보세요.'), color: Gp.own),
   CoachStep(Icons.flag_outlined, tr('없는 상품 제보'), tr('빠진 상품이 있으면 제보해 주세요.')),
   CoachStep(Icons.touch_app_outlined, tr('칸'), tr('칸을 누르면 같은 종류의 상품을 모두 볼 수 있어요.'), card: true),

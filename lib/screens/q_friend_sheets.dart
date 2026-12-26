@@ -117,7 +117,7 @@ class _TextAskDialogState extends State<_TextAskDialog> {
       ),
       actions: [
         TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(tr('취소'))),
-        FilledButton(onPressed: _busy ? null : _save, child: Text(tr(h ? '정하기' : '저장'))),
+        FilledButton(onPressed: _busy ? null : _save, child: Text(tr(h ? '설정' : '저장'))),
       ],
     );
   }
@@ -213,7 +213,7 @@ class _AddFriendSheetState extends State<_AddFriendSheet> {
                     ),
                   ),
                   if (mine.isEmpty)
-                    TextButton(onPressed: () => askHandle(context), child: Text(tr('정하기')))
+                    TextButton(onPressed: () => askHandle(context), child: Text(tr('설정')))
                   else
                     IconButton(
                       tooltip: tr('아이디 복사'), // P07
@@ -246,7 +246,7 @@ class _AddFriendSheetState extends State<_AddFriendSheet> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(onPressed: _busy ? null : _search, child: Text(tr('찾기'))),
+                FilledButton(onPressed: _busy ? null : _search, child: Text(tr('검색'))),
               ],
             ),
             if (_error.isNotEmpty)

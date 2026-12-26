@@ -141,7 +141,7 @@ class _WidgetEditScreenState extends State<WidgetEditScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: widget.config
-            ? IconButton(tooltip: tr('닫기'), icon: const Icon(Icons.close), onPressed: HomeWidgets.done)
+            ? IconButton(tooltip: tr('종료'), icon: const Icon(Icons.close), onPressed: HomeWidgets.done)
             : null,
         title: BarTitle(tr('위젯')),
         actions: [
@@ -460,9 +460,9 @@ class HowToStep extends StatelessWidget {
 /// Y-4 위젯 놓는 법 · 고치는 법 (? · 고정 단추가 안 될 때)
 CoachTour get widgetTour => CoachTour('widgets', tr('위젯'), [
   CoachStep(Icons.touch_app_outlined, tr('홈 화면'), tr('홈 화면 빈 곳을 길게 누르세요.'), card: true),
-  CoachStep(Icons.widgets_outlined, tr('위젯 고르기'), tr('위젯 목록에서 Hobby Atlas를 고르세요.'), card: true),
-  CoachStep(Icons.checklist, tr('기능 고르기'), tr('위젯에 보일 기능을 고를 수 있어요.'), card: true),
+  CoachStep(Icons.widgets_outlined, tr('위젯 선택'), tr('위젯 목록에서 Hobby Atlas를 고르세요.'), card: true),
+  CoachStep(Icons.checklist, tr('기능 선택'), tr('위젯에 보일 기능을 고를 수 있어요.'), card: true),
   CoachStep(Icons.open_in_full, tr('크기'), tr('모서리를 끌어 크기를 바꿀 수 있어요.'), card: true),
   CoachStep(Icons.ads_click, tr('1×1'), tr('1×1 위젯은 누르면 고르는 창이 떠요.'), card: true),
-  CoachStep(Icons.edit_outlined, tr('바꾸기'), tr('위젯을 길게 눌러 설정에서 바꿀 수 있어요.'), card: true),
+  CoachStep(Icons.edit_outlined, tr('변경'), tr('위젯을 길게 눌러 설정에서 바꿀 수 있어요.'), card: true),
 ]);

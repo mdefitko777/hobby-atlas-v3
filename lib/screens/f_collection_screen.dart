@@ -304,7 +304,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
         content: Text(tr('내 컬렉션에서만 빠져요 · 🗑 휴지통에서 30일 안에 복원할 수 있어요')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('취소'))),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('지우기'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('삭제'))),
         ],
       ),
     );
@@ -474,7 +474,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
             ? OutlinedButton.icon(
                 onPressed: widget.onGoSearch,
                 icon: const Icon(Icons.search, size: Gp.iM),
-                label: Text(tr('검색하러 가기')),
+                label: Text(tr('검색')),
               )
             : OutlinedButton.icon(
                 onPressed: () => _openTrash(all), // 다 지웠어도 휴지통은 열 수 있게
@@ -696,7 +696,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
       background: _ownedTab
           ? bg(Gp.accent, Icons.favorite, tr('좋아요로'), Alignment.centerLeft)
           : bg(Gp.own, Icons.bookmark, tr('구매함으로'), Alignment.centerLeft),
-      secondaryBackground: bg(Gp.danger, Icons.delete_outline, tr('빼기'), Alignment.centerRight),
+      secondaryBackground: bg(Gp.danger, Icons.delete_outline, tr('제외'), Alignment.centerRight),
       confirmDismiss: (dir) async {
         if (dir == DismissDirection.startToEnd && _tab == _Tab.preorder) {
           await markPreorderArrived(context, k); // 예약 → 도착 (· 구매함, 예약 총액 = 구매가)

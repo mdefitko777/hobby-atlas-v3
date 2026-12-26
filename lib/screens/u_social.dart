@@ -355,7 +355,7 @@ class SuggestionsPanel extends StatelessWidget {
                       ),
                       IconButton(
                         key: ValueKey('suggest-dismiss-${s.profile.handle}'),
-                        tooltip: tr('닫기'),
+                        tooltip: tr('종료'),
                         onPressed: () => account.store.social.dismissSuggestion(s.profile.handle), // 기기에만
                         icon: Icon(Icons.close, size: Gp.iM, color: Gp.faint),
                       ),

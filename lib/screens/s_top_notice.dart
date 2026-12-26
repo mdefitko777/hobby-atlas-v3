@@ -93,7 +93,7 @@ List<FriendNotice> _noticesOf(BuildContext context) {
 /// 무슨 소식인지 짧게 (길게 누르면 · 화면 읽기)
 String friendNoticeLabel(FriendNoticeKind k) => switch (k) {
   FriendNoticeKind.friendRequest => tr('친구 요청'),
-  FriendNoticeKind.bookRequest => tr('메자스타 도감 같이 쓰기'),
+  FriendNoticeKind.bookRequest => tr('메자스타 도감 공유'),
   FriendNoticeKind.bookAccepted => tr('같이 쓰는 중'),
   FriendNoticeKind.bookDeclined => tr('거절했어요'),
   FriendNoticeKind.bookEnded => tr('그만 썼어요'),
@@ -351,7 +351,7 @@ class _FriendStripState extends State<_FriendStrip> {
                 _Round(
                   key: const Key('top-close'),
                   icon: Icons.close,
-                  tip: tr('닫기'),
+                  tip: tr('숨김'),
                   onTap: _busy ? null : () => _do((a) => a.books.seen(n.book!)),
                 ),
               ],
@@ -423,7 +423,7 @@ class _UpdateStrip extends StatelessWidget {
         _Round(
           key: const Key('top-update-close'),
           icon: Icons.close,
-          tip: tr('닫기'),
+          tip: tr('숨김'),
           onTap: () => state.closeUpdate(info),
         ),
         _Round(key: const Key('top-update'), icon: Icons.download, tip: tr('업데이트'), fill: Gp.accent, onTap: open),

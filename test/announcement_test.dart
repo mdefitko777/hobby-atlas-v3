@@ -13,8 +13,13 @@ import 'package:hobby_atlas/notifications/notify_store.dart';
 import 'package:hobby_atlas/screens/j_announcement_screen.dart';
 import 'package:hobby_atlas/theme.dart';
 
-Kit _kit(String id, String nameJa, {String name = '', String date = '2026-12'}) =>
-    Kit.fromJson({'id': id, 'franchiseId': 'gundam', 'name': name.isEmpty ? nameJa : name, 'nameJa': nameJa, 'date': date})!;
+Kit _kit(String id, String nameJa, {String name = '', String date = '2026-12'}) => Kit.fromJson({
+  'id': id,
+  'franchiseId': 'gundam',
+  'name': name.isEmpty ? nameJa : name,
+  'nameJa': nameJa,
+  'date': date,
+})!;
 
 const _ann = Announcement(
   id: 'tamashii-news-2026-10-05-16191',
@@ -47,7 +52,10 @@ void main() {
 
     test('전각 영숫자 → 반각', () {
       expect(foldName('ＸＡＲＸ－０ ＧＵＮＤＡＭ'), 'xarx0gundam');
-      expect(matchAnnouncementKits('「XARX-0 GUNDAM ZERO」が登場', [_kit('z', 'GUNDAM UNIVERSE ＸＡＲＸ－０ ＧＵＮＤＡＭ ＺＥＲＯ')]), hasLength(1));
+      expect(
+        matchAnnouncementKits('「XARX-0 GUNDAM ZERO」が登場', [_kit('z', 'GUNDAM UNIVERSE ＸＡＲＸ－０ ＧＵＮＤＡＭ ＺＥＲＯ')]),
+        hasLength(1),
+      );
     });
   });
 
@@ -110,7 +118,10 @@ void main() {
         theme: buildGpTheme(),
         builder: (context, child) => NotifyScope(
           store: notify,
-          child: MarksHost(store: UserStore.memory(), child: PaneHost(child: child!)),
+          child: MarksHost(
+            store: UserStore.memory(),
+            child: PaneHost(child: child!),
+          ),
         ),
         home: const SizedBox(),
       ),
@@ -122,7 +133,7 @@ void main() {
     expect(find.text('상품화 확정'), findsWidgets); // 위 띠 + 요약 단계 줄
     expect(find.text('이 예고 · 상품 1'), findsOneWidget);
 
-    await tester.tap(find.text('알림 받기'));
+    await tester.tap(find.text('알림 신청'));
     await tester.pump();
     expect(notify.isFollowing(_ann.id), isTrue);
     expect(notify.config.followed[_ann.id]?.stage, 'product_confirmed');

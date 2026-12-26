@@ -231,7 +231,7 @@ class _PreorderSheetState extends State<_PreorderSheet> {
             trailing: _old == null
                 ? null
                 : IconButton(
-                    tooltip: tr('예약 지우기'),
+                    tooltip: tr('예약 삭제'),
                     onPressed: _delete,
                     icon: Icon(Icons.delete_outline, size: Gp.iM, color: Gp.danger),
                   ),
@@ -349,11 +349,11 @@ Future<bool> warnIfCollected(BuildContext context, List<Kit> kits) async {
               ),
             ],
             const SizedBox(height: 14),
-            GradientButton(label: tr('상세 보기'), onPressed: () => Navigator.pop(sheet, true)),
+            GradientButton(label: tr('상세'), onPressed: () => Navigator.pop(sheet, true)),
             TextButton.icon(
               onPressed: () => Navigator.pop(sheet, false),
               icon: const Icon(Icons.qr_code_scanner, size: Gp.iM),
-              label: Text(tr('다시 찍기')),
+              label: Text(tr('재촬영')),
             ),
           ],
         ),

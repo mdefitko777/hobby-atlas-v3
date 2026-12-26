@@ -369,7 +369,7 @@ class _HitWhy extends StatelessWidget {
           DamageText(hp: damage, share: t.hp <= 0 ? 0 : damage / t.hp, end: true),
           if (hit.onRecord case final record?)
             IconButton(
-              tooltip: tr('실제 결과 적기'),
+              tooltip: tr('실제 결과 입력'),
               visualDensity: VisualDensity.compact,
               icon: Icon(Icons.track_changes, size: Gp.iM, color: Gp.muted),
               onPressed: () {

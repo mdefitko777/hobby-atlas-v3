@@ -71,7 +71,7 @@ class SidePane {
       children: [
         IconButton(
           key: _handleKey,
-          tooltip: open ? tr('묶음 접기') : tr('묶음 펴기'),
+          tooltip: open ? tr('묶음 축소') : tr('묶음 확장'),
           visualDensity: VisualDensity.compact,
           onPressed: _toggle,
           icon: Icon(open ? Icons.menu_open : Icons.menu, size: Gp.iM, color: Gp.muted),

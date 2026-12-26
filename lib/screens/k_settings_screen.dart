@@ -128,7 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _pickPrefetch() async {
     final picked = await showPickSheet<bool>(
       context,
-      title: tr('미리 받기'),
+      title: tr('미리 다운로드'),
       values: const [true, false],
       current: _n.config.prefetchWifiOnly,
       label: _prefetchLabel,
@@ -253,7 +253,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     // K-4b 뒤에서 새 소식 사진 받기 (lib/background/image_prefetch.dart) — 설정은 알림 설정 파일에 같이
                     key: const Key('settings-prefetch'),
                     leading: const Icon(Icons.downloading_outlined),
-                    title: Text(tr('미리 받기')),
+                    title: Text(tr('미리 다운로드')),
                     trailing: Text(_prefetchLabel(_n.config.prefetchWifiOnly), style: TextStyle(color: Gp.muted)),
                     onTap: _pickPrefetch,
                   ),
@@ -303,7 +303,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   // K-2b 홈에서 고른 채널이 검색 · 캘린더 · 컬렉션에도 (끄면 탭마다 따로) — 계정에 맞춘다 (channel_sync)
                   key: const Key('settings-channel-sync'),
                   secondary: const Icon(Icons.sync_alt),
-                  title: Text(tr('채널 맞춰 보기')),
+                  title: Text(tr('채널 동기화')),
                   value: Marks.of(context).store.channelSync,
                   onChanged: Marks.read(context).store.setChannelSync, // STATE: 채널 맞춰 보기 → 앱 셸
                 ),
@@ -352,12 +352,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           trailing: _refreshing
                               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                              : TextButton(onPressed: _refresh, child: Text(tr('지금 새로 받기'))),
+                              : TextButton(onPressed: _refresh, child: Text(tr('지금 새로 다운로드'))),
                         ),
                         ListTile(
                           key: const Key('settings-dev-close'),
                           leading: const Icon(Icons.lock_outline),
-                          title: Text(tr('개발자 메뉴 닫기')),
+                          title: Text(tr('개발자 메뉴 숨김')),
                           onTap: () => DevMode.set(false), // STATE: 개발자 메뉴 닫기
                         ),
                       ],
@@ -458,7 +458,7 @@ class HelpScreen extends StatelessWidget {
                 ),
                 tip(Icons.toys_outlined, tr('레고 정보'), tr('Rebrickable (rebrickable.com) 의 레고 카탈로그 데이터를 써요')),
                 tip(Icons.toys_outlined, tr('레고 범위'), tr('검색 탭 › 레고 채널 › 전체 · 종류 · 세대 줄 오른쪽')),
-                tip(Icons.payments_outlined, tr('가격'), tr('한국 · 일본 정가 · 국내 시세는 상세 › 시세 찾아보기')),
+                tip(Icons.payments_outlined, tr('가격'), tr('한국 · 일본 정가와 국내 시세는 상세 › 시세 검색에서 볼 수 있어요.')),
                 tip(Icons.flag_outlined, tr('틀린 정보'), tr('상품 상세 맨 아래 › 제보 (GitHub)')),
               ],
             ),
@@ -471,7 +471,7 @@ class HelpScreen extends StatelessWidget {
                 SectionHeader(tr('알림')),
                 tip(Icons.schedule, tr('3시간마다 확인'), tr('앱을 열 때도 한 번 더')),
                 tip(Icons.today_outlined, tr('좋아요한 상품'), tr('발매 이번 달 · D-7 · D-1 · 당일')),
-                tip(Icons.notifications_none, tr('새 상품 (채널별)'), tr('설정 › 알림 › 채널을 누르면 전체 · 규칙 · 조건 알림')),
+                tip(Icons.notifications_none, tr('새 상품 (채널별)'), tr('설정 › 알림 › 채널에서 전체 · 규칙 · 조건 알림을 고를 수 있어요.')),
               ],
             ),
           ),

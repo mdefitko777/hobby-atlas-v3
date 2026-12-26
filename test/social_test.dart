@@ -144,7 +144,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('프로필 사진'));
       await settle(tester);
-      expect(find.text('지우기'), findsNothing); // 아직 사진이 없음
+      expect(find.text('삭제'), findsNothing); // 아직 사진이 없음
       await tester.tap(find.text('갤러리'));
       await settle(tester);
       // 찍은 뒤 자르기 화면 — 자르지 않고 확인

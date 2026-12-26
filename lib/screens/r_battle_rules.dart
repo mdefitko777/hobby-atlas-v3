@@ -105,7 +105,7 @@ class MzRuleRows extends StatelessWidget {
           ),
           onPick: (f) => onChange(rules.copyWith(first: f)), // STATE: 선공
         ),
-        ruleLabel(tr('없는 태그는 이 등급까지')),
+        ruleLabel(tr('없는 태그 등급 상한')),
         SquareSegments<int>(
           key: const Key('battle-max-star'),
           values: const [0, 5, 4, 3],
@@ -126,7 +126,7 @@ class MzRuleRows extends StatelessWidget {
           key: const Key('battle-self'),
           values: const [true, false],
           current: rules.self,
-          child: (on) => Text(on ? tr('보기') : tr('숨기기')),
+          child: (on) => Text(on ? tr('표시') : tr('숨김')),
           onPick: (on) => onChange(rules.copyWith(self: on)), // STATE: 상대와 같은 태그를 쓸까
         ),
         ruleLabel(tr('지금 못 구하는 태그')),
@@ -134,7 +134,7 @@ class MzRuleRows extends StatelessWidget {
           key: const Key('battle-gone'),
           values: const [true, false],
           current: !store.tagGoneHidden,
-          child: (on) => Text(on ? tr('보기') : tr('숨기기')),
+          child: (on) => Text(on ? tr('표시') : tr('숨김')),
           onPick: (on) => store.setTagGoneHidden(!on), // STATE: 못 구하는 태그 숨기기 (도감 · 배틀 추천 · 순위가 같이)
         ),
       ],
