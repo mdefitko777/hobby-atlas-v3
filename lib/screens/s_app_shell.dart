@@ -17,10 +17,10 @@
 // │ S-13 │ HeaderCollapse · CollapsingHeader │ 살짝(120 쯤) 내려 읽으면 채널 바가 접히고 또 살짝(120 더) 밀면 탭 줄까지, 조금이라도 올리면 · 탭을 바꾸면 두 겹 다 다시 (200ms) │ P08 │
 // │ S-21 │ TopNoticeStrips (s_top_notice)   │ 아바타 줄 아래 띠: 친구 요청 · 같이 쓰기(✕ / ✓) · 새 버전 받기 │ P01 · P07 │
 // │ S-22 │ PendingFriendAvatar              │ 띠를 치운 뒤: 답 안 한 친구의 아바타 + 빨간 점 │ P01          │
-// │ S-12 │ Row(왼쪽 폰 화면 | 오른쪽 Navigator)│ 반반 화면 (폴드 · 태블릿 · 넓은 창 ≥700dp) │ 적응형      │
+// │ S-12 │ SplitView(왼쪽 칸 | 오른쪽 칸)   │ 반반 화면 (폴드 · 태블릿 · 넓은 창 ≥700dp): 방금 연 화면의 맞은편 칸에 연다 │ 적응형 │
 // │ S-8  │ AnimatedSlide · AnimatedPositioned │ 아래로 스크롤하면 탭 바 숨김, 카메라만 오른쪽 아래 │ P08 · P07 │
 // └────────────────────────────────────────────────────────────────────────────────┘
-// 전환: S-3 옆으로(탭) · S-4 덮기(bottom sheet) · S-1 덮기(Drawer → M) · S-9 쌓기(push, 넓은 화면은 오른쪽 칸) ·
+// 전환: S-3 옆으로(탭) · S-4 덮기(bottom sheet) · S-1 덮기(Drawer → M) · S-9 쌓기(push, 넓은 화면은 방금 연 화면의 맞은편 칸) ·
 //       S-10 쌓기(앱 전체를 덮는 검색 덮개, 반반 화면도 덮는다).
 // S-8: X · Threads처럼 내용을 내려 읽는 동안 탭 바를 숨겨 화면을 넓히고, 카메라 버튼만 남긴다.
 // S-13: 아바타 줄은 늘 고정. 손가락을 따라 접히던 머리는 어지럽다고 해서(2026-11-21 주인) 천천히 읽는 동안은 그대로 두고,
@@ -189,6 +189,9 @@ class _AppShellState extends State<AppShell> {
 
   /// 탭 묶음 (화면 모양이 바뀌어도 유지)
   final _bodyKey = GlobalKey();
+
+  /// 반반 화면의 두 칸 — 탭 자리를 바꿔 칸이 다른 틀로 옮겨 가도 쌓인 화면이 그대로
+  final _leftPaneKey = GlobalKey(), _rightPaneKey = GlobalKey();
 
   /// 내 정보 숫자 → 컬렉션 탭의 그 목록 (F-11)
   CollectionJump _jump = CollectionJump.liked;
@@ -383,7 +386,7 @@ class _AppShellState extends State<AppShell> {
     // 메자스타 기능은 태그스타 화면(R-TS)으로 — 앱 화면을 닫지 않고 그 위에 (2026-12-26 주인: 배틀 추천 · QR 같이)
     if (TagstarScreen.show(context, target)) return;
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
-    detailPaneKey.currentState?.popUntil((r) => r.isFirst);
+    closePanes();
     final l = widget.loaders;
     void page(Widget w) => openPage(context, w);
     switch (target) {
@@ -508,19 +511,22 @@ class _AppShellState extends State<AppShell> {
   }
 
   /// 내 정보 숫자 · 홈 내 보드 · Lv → 컬렉션 탭 + 그 목록(좋아요 · 구매함 · 도감)
-  void _jumpTo(CollectionJump j) => setState(() {
-    _setTab(3); // STATE: 컬렉션 탭 + 그 목록
-    // 내 정보 숫자는 모든 채널을 센다 → 컬렉션은 전체로 (맞춰 보기면 네 탭 모두)
-    if (_channelSync) {
-      _tabChannels.fillRange(0, _tabChannels.length, allChannelId);
-    } else {
-      _tabChannels[3] = allChannelId;
-    }
-    _jump = j;
-    _jumpTick++;
-    _barShown = true;
-    _header.show();
-  });
+  void _jumpTo(CollectionJump j) {
+    closeLeftPane(); // 넓은 화면: 왼쪽 칸에 쌓인 화면을 걷어 컬렉션 탭이 보이게
+    setState(() {
+      _setTab(3); // STATE: 컬렉션 탭 + 그 목록
+      // 내 정보 숫자는 모든 채널을 센다 → 컬렉션은 전체로 (맞춰 보기면 네 탭 모두)
+      if (_channelSync) {
+        _tabChannels.fillRange(0, _tabChannels.length, allChannelId);
+      } else {
+        _tabChannels[3] = allChannelId;
+      }
+      _jump = j;
+      _jumpTick++;
+      _barShown = true;
+      _header.show();
+    });
+  }
 
   void _openProfile() => openProfile(
     // S-1 → I 내 정보
@@ -698,11 +704,15 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
     );
-    void pickTab(int i) => setState(() {
-      _setTab(i); // STATE: 탭 번호 → IndexedStack
-      _barShown = true;
-      _header.show(); // 같은 탭을 다시 눌러도 채널 바부터
-    });
+    void pickTab(int i) {
+      closeLeftPane(); // 넓은 화면: 왼쪽 칸에 쌓인 화면을 걷고 앱 화면으로
+      setState(() {
+        _setTab(i); // STATE: 탭 번호 → IndexedStack
+        _barShown = true;
+        _header.show(); // 같은 탭을 다시 눌러도 채널 바부터
+      });
+    }
+
     // 옆 탭 띠: 위에 아바타 · 검색 · 알림, 가운데 카메라 + 탭 4개 — 왼쪽 칸에는 아래 탭 줄 · 카메라 단추가 없다
     final rail = !railed
         ? null
@@ -739,6 +749,11 @@ class _AppShellState extends State<AppShell> {
       camera: _CameraButton(onTap: _openAdd),
     );
     final narrow = side == TabSide.bottom ? barred(body) : body;
+    // 반반 화면: 앱 화면 위에 왼쪽 칸 · 오른쪽 칸 (lib/detail_pane.dart — 방금 연 화면의 맞은편 칸에 연다)
+    final leftPane = LeftPaneView(key: _leftPaneKey, child: body);
+    final rightPane = DetailPaneView(key: _rightPaneKey);
+    // 왼쪽 칸 아래 탭 바: 왼쪽에 화면이 쌓이면 띄우지 않고 밑에 붙인다 (상세 아래 줄을 덮지 않게 · 탭으로 앱 화면에 돌아가게)
+    final leftBarred = twoPane && leftPaneOpen(context) ? docked(leftPane) : barred(leftPane);
     // R-12 오른쪽 끝 태그 도감 손잡이 — 포켓몬 채널을 골랐고 켜 둔 기기만
     // 손잡이 판: 포켓몬(메자스타 · 프렌다) · 베이블레이드 X 채널 중 하나라도 있으면
     final edgeTags = _myChannels.contains('pokemon'), edgeBey = _myChannels.contains('beyblade');
@@ -846,11 +861,11 @@ class _AppShellState extends State<AppShell> {
               : twoPane
               ? switch (side) {
                   // S-12 반반 화면 — 탭 줄은 설정 › 탭 자리대로
-                  TabSide.bottomFull => docked(SplitView(left: body, right: const DetailPaneView())),
-                  TabSide.bottomRight => SplitView(left: body, right: docked(const DetailPaneView())),
+                  TabSide.bottomFull => docked(SplitView(left: leftPane, right: rightPane)),
+                  TabSide.bottomRight => SplitView(left: leftPane, right: docked(rightPane)),
                   _ => SplitView(
-                    left: narrow,
-                    right: const DetailPaneView(),
+                    left: side == TabSide.bottom ? leftBarred : leftPane,
+                    right: rightPane,
                     start: side == TabSide.left ? rail : null,
                     end: side == TabSide.right ? rail : null,
                     sideWidth: _SideTabs.width,

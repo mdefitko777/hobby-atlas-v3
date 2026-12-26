@@ -283,7 +283,11 @@ class EdgeToolRow extends StatelessWidget {
 
   void _open(BuildContext context, Widget page) {
     final back = onReturned;
-    if (back == null) return openPage(context, page);
+    // 넓은 화면은 반반 칸 규칙대로 (방금 연 도구의 맞은편 칸) — 옆 칸이 보여 홈으로 떨어지지 않으니 판은 다시 열지 않는다
+    if (back == null || panesShown()) {
+      openPage<void>(context, page);
+      return;
+    }
     Navigator.of(context, rootNavigator: true).push(GpSlideRoute<void>(builder: (_) => page)).then((_) => back());
   }
 
