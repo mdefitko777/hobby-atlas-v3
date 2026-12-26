@@ -147,6 +147,9 @@ void main() {
       expect(find.text('지우기'), findsNothing); // 아직 사진이 없음
       await tester.tap(find.text('갤러리'));
       await settle(tester);
+      // 찍은 뒤 자르기 화면 — 자르지 않고 확인
+      await tester.tap(find.byKey(const ValueKey('crop-done')));
+      await settle(tester);
       final img = store.social.image(ProfileImageKind.avatar)!;
       expect(files.files[img.file], _jpeg);
       final path = '${uid()}/profile/avatar.jpg';
@@ -167,6 +170,9 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('갤러리'));
       await settle(tester);
+      // 찍은 뒤 자르기 화면 — 자르지 않고 확인
+      await tester.tap(find.byKey(const ValueKey('crop-done')));
+      await settle(tester);
       expect(storage.objects['${uid()}/profile/cover.jpg'], _jpeg2);
       expect(server.preferences['cover'], '${uid()}/profile/cover.jpg');
       expect(server.preferences['avatar'], path); // 합쳐서 보냄 — 아바타는 그대로
@@ -184,6 +190,9 @@ void main() {
       await tester.tap(find.text('프로필 사진'));
       await settle(tester);
       await tester.tap(find.text('갤러리'));
+      await settle(tester);
+      // 찍은 뒤 자르기 화면 — 자르지 않고 확인
+      await tester.tap(find.byKey(const ValueKey('crop-done')));
       await settle(tester);
       final img = store.social.image(ProfileImageKind.avatar)!;
       expect(img.uploadedTo, '');

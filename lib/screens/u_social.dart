@@ -32,7 +32,7 @@ import '../sync/account.dart';
 import '../sync/friends_service.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 't_photo_screen.dart' show PhotoChoice, askPhotoSource, photoPicker;
+import 't_photo_screen.dart' show PhotoChoice, askPhotoSource, pickPhoto;
 
 Widget _initial(String text, double size) => ColoredBox(
   color: Gp.panel,
@@ -197,7 +197,7 @@ Future<void> editProfileImage(BuildContext context, ProfileImageKind kind) async
       await account.profileImages.removeMine(kind);
       return;
     }
-    final bytes = await photoPicker(choice == PhotoChoice.camera ? ImageSource.camera : ImageSource.gallery);
+    final bytes = await pickPhoto(context, choice == PhotoChoice.camera ? ImageSource.camera : ImageSource.gallery);
     if (bytes == null || bytes.isEmpty) return;
     await account.profileImages.setMine(kind, bytes);
     if (context.mounted && account.profileImages.warn) showToast(context, tr('기기에만 저장했어요'));

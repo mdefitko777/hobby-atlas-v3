@@ -147,6 +147,10 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('갤러리'));
     await settle(tester);
+    // 찍은 뒤 자르기 화면 (2026-12-26) — 틀은 전체, 확인하면 사진 그대로
+    expect(find.text('사진 자르기'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('crop-done')));
+    await settle(tester);
     expect(asked, ImageSource.gallery);
     expect(store.photos, hasLength(1));
     final p = store.photos.single;

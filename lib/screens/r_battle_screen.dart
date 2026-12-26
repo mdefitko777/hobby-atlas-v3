@@ -54,7 +54,7 @@ import 'r_mezastar_tools.dart';
 import 'r_play_log_screen.dart' show PlayEditScreen;
 import 'r_tag_facts.dart';
 import 'r_qr_wallet.dart' show addQrPhoto, openQrFull, openTicketFull;
-import 't_photo_screen.dart' show PhotoChoice, askPhotoSource, photoPicker;
+import 't_photo_screen.dart' show PhotoChoice, askPhotoSource, pickPhoto;
 
 class BattleScreen extends StatefulWidget {
   const BattleScreen({super.key, this.startWithPhoto = false});
@@ -936,7 +936,7 @@ class _BattleScreenState extends State<BattleScreen> {
     }
     final choice = await askPhotoSource(context);
     if (choice == null || choice == PhotoChoice.remove || !mounted) return;
-    final photo = await photoPicker(choice == PhotoChoice.camera ? ImageSource.camera : ImageSource.gallery);
+    final photo = await pickPhoto(context, choice == PhotoChoice.camera ? ImageSource.camera : ImageSource.gallery);
     if (photo == null || !mounted) return;
     // 지금 탄 (가장 새 탄 둘) 상대만 견준다 — 처음 한 번 그림 벡터를 만든다
     final recent = {for (final s in data.kr.sets.reversed.take(2)) s.id};

@@ -25,7 +25,7 @@ import '../ml/visual_search.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 't_bbx_builder_screen.dart';
-import 't_photo_screen.dart' show photoPicker;
+import 't_photo_screen.dart' show pickPhoto;
 
 const _vectorFile = 'bbx_blade_vectors.bin';
 
@@ -67,7 +67,7 @@ Future<bool> ensureVisualModel(BuildContext context) async {
 /// 찍기 → 블레이드 고르기 → 조합 화면 (래칫 · 비트 고르기로 이어짐)
 Future<void> openBbxCamera(BuildContext context, {Loaders loaders = const Loaders()}) async {
   if (!await ensureVisualModel(context) || !context.mounted) return;
-  final photo = await photoPicker(ImageSource.camera);
+  final photo = await pickPhoto(context, ImageSource.camera);
   if (photo == null || !context.mounted) return;
   final data = await loaders.bbxBuilder();
   if (!context.mounted) return;

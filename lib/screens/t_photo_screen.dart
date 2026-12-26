@@ -19,6 +19,7 @@ library;
 import '../l10n/l10n.dart';
 import '../logic/data_labels.dart';
 import '../logic/kit_rules.dart';
+import '../logic/photo_crop.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -37,6 +38,7 @@ import '../sync/photo_share.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'd_kit_detail_screen.dart';
+import 'e_photo_crop_screen.dart' show pickPhotoCrop;
 
 /// 사진 고르기 (카메라 · 갤러리) — 테스트는 바꿔 끼운다
 typedef PhotoPicker = Future<Uint8List?> Function(ImageSource source);
@@ -47,6 +49,29 @@ Future<Uint8List?> _pickWithImagePicker(ImageSource source) async {
   // 긴 변 1600px · JPEG 85 로 줄여서 (올릴 때 5 MB 한도 · 기기 용량)
   final x = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
   return x?.readAsBytes();
+}
+
+/// 찍은 사진 자르기 — 테스트는 바꿔 끼운다 (취소면 null)
+typedef PhotoCropStep = Future<Uint8List?> Function(BuildContext context, Uint8List photo);
+
+PhotoCropStep photoCropStep = _cropWithScreen;
+
+Future<Uint8List?> _cropWithScreen(BuildContext context, Uint8List photo) async {
+  final box = await pickPhotoCrop(context, photo, fullCrop, title: '사진 자르기', hint: '남길 부분만 들어가게 모서리를 끌어 주세요');
+  if (box == null) return null;
+  if (isFullCrop(box)) return photo;
+  return compute(_cropJob, (photo, box));
+}
+
+Uint8List _cropJob((Uint8List, CropBox) job) => cropPhotoBytes(job.$1, job.$2);
+
+/// 사진 고르기 + 자르기 — 사진 벽 · 프로필 · 배틀 상대 · 베이 카메라 (2026-12-26 주인: 사진 찍는 곳은 다 자를 수 있게).
+/// 찍거나 고른 뒤 바로 자르기 화면 (틀은 전체 — 자르지 않으면 「확인」 한 번). 고르지 않거나 자르기를 닫으면 null.
+/// QR 지갑은 QR 을 찾아 틀을 먼저 잡고(QR-3), 생김새로 찾기는 결과 화면의 ✂(E-19)로 — 둘은 따로 자른다
+Future<Uint8List?> pickPhoto(BuildContext context, ImageSource source) async {
+  final bytes = await photoPicker(source);
+  if (bytes == null || bytes.isEmpty || !context.mounted) return null;
+  return photoCropStep(context, bytes);
 }
 
 /// 워터마크 글자 (아이디가 없으면 앱 이름만)
@@ -103,7 +128,7 @@ Future<MyPhoto?> addMyPhoto(BuildContext context, {String kitId = '', String uni
   if (source == null || !context.mounted) return null;
   final Uint8List? bytes;
   try {
-    bytes = await photoPicker(source);
+    bytes = await pickPhoto(context, source);
   } on Object catch (e) {
     if (context.mounted) showToast(context, trf('사진을 가져오지 못했어요 ({error})', {'error': e}));
     return null;

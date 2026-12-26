@@ -12,20 +12,33 @@ import '../logic/photo_crop.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// 찾을 부분 고르기 열기 → 고른 틀 (취소면 null)
-Future<CropBox?> pickPhotoCrop(BuildContext context, Uint8List photo, CropBox current) =>
-    Navigator.of(context).push<CropBox>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => PhotoCropScreen(photo: photo, initial: current),
-      ),
-    );
+/// 찾을 부분 고르기 열기 → 고른 틀 (취소면 null). [title] · [hint] 가 없으면 생김새로 찾기(E-19)의 글자
+Future<CropBox?> pickPhotoCrop(
+  BuildContext context,
+  Uint8List photo,
+  CropBox current, {
+  String title = '찾을 부분 고르기',
+  String hint = '물건만 들어가게 모서리를 끌어 주세요',
+}) => Navigator.of(context).push<CropBox>(
+  MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => PhotoCropScreen(photo: photo, initial: current, title: title, hint: hint),
+  ),
+);
 
 /// E-19 찾을 부분 고르기
 class PhotoCropScreen extends StatefulWidget {
-  const PhotoCropScreen({super.key, required this.photo, this.initial = fullCrop});
+  const PhotoCropScreen({
+    super.key,
+    required this.photo,
+    this.initial = fullCrop,
+    this.title = '찾을 부분 고르기',
+    this.hint = '물건만 들어가게 모서리를 끌어 주세요',
+  });
   final Uint8List photo;
   final CropBox initial;
+  final String title;
+  final String hint;
 
   @override
   State<PhotoCropScreen> createState() => _PhotoCropScreenState();
@@ -37,7 +50,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(tr('찾을 부분 고르기')),
+      title: Text(tr(widget.title)),
       actions: [
         TextButton(
           key: const ValueKey('crop-reset'),
@@ -59,7 +72,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 12),
             child: Text(
-              tr('물건만 들어가게 모서리를 끌어 주세요'),
+              tr(widget.hint),
               style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
             ),
           ),

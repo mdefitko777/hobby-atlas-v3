@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:hobby_atlas/api.dart';
 import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/logic/photo_crop.dart';
@@ -194,5 +195,18 @@ void main() {
     expect(crops.length, 2);
     expect(isFullCrop(crops.last!), isFalse);
     expect(crops.last!.right, lessThan(0.6));
+  });
+
+  // 사진 넣는 곳마다 찍은 뒤 자르기 (2026-12-26): 고른 틀만 남기고 JPEG 로, 전체면 그대로
+  test('cropPhotoBytes: 틀 부분만 JPEG 로 · 전체 틀은 같은 바이트', () {
+    final src = img.Image(width: 200, height: 100);
+    img.fill(src, color: img.ColorRgb8(255, 0, 0));
+    img.fillRect(src, x1: 100, y1: 0, x2: 199, y2: 99, color: img.ColorRgb8(0, 0, 255)); // 오른쪽 반은 파랑
+    final bytes = Uint8List.fromList(img.encodePng(src));
+    expect(identical(cropPhotoBytes(bytes, fullCrop), bytes), isTrue);
+    final out = img.decodeImage(cropPhotoBytes(bytes, (left: 0.5, top: 0.2, right: 1, bottom: 0.7)))!;
+    expect((out.width, out.height), (100, 50));
+    final px = out.getPixel(50, 25);
+    expect(px.b > 200 && px.r < 60, isTrue, reason: '오른쪽(파랑) 반만 남는다');
   });
 }

@@ -4,6 +4,9 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:image/image.dart' as img;
 
 /// 사진 위 틀 — 사진 너비 · 높이에 대한 0–1 비율 (방향을 바로 세운 사진 기준)
 typedef CropBox = ({double left, double top, double right, double bottom});
@@ -84,4 +87,22 @@ CropBox dragCrop(CropBox b, CropGrip g, double dx, double dy, {double minW = 0.1
   final sq = math.min((b.right - b.left) * dw, (b.bottom - b.top) * dh);
   final cx = (b.left + b.right) / 2 * dw, cy = (b.top + b.bottom) / 2 * dh;
   return (decodeW: dw, decodeH: dh, srcLeft: cx - sq / 2, srcTop: cy - sq / 2, srcSide: sq);
+}
+
+/// 고른 틀로 사진을 잘라 JPEG 로 — 사진 넣는 곳마다 찍은 뒤 자르기 (2026-12-26 주인: 사진 찍는 곳은 다 자를 수 있게).
+/// 방향(EXIF)을 바로 세운 뒤 자른다 — 화면에 보인 사진 · 틀과 같은 곳. 틀이 전체면 다시 줄이지 않고 그대로.
+/// 순수 Dart 라 오래 걸리면 compute 로 (cropPhotoInBackground)
+Uint8List cropPhotoBytes(Uint8List bytes, CropBox b, {int quality = 88}) {
+  if (isFullCrop(b)) return bytes;
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return bytes;
+  final up = img.bakeOrientation(decoded);
+  final x = (b.left * up.width).round().clamp(0, up.width - 1);
+  final y = (b.top * up.height).round().clamp(0, up.height - 1);
+  final w = ((b.right - b.left) * up.width).round().clamp(1, up.width - x);
+  final h = ((b.bottom - b.top) * up.height).round().clamp(1, up.height - y);
+  return img.encodeJpg(
+    img.copyCrop(up, x: x, y: y, width: w, height: h),
+    quality: quality,
+  );
 }
