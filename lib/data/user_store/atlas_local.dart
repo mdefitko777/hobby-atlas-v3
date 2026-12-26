@@ -45,11 +45,47 @@ mixin _AtlasLocal on ChangeNotifier {
   /// 하트 수 (0 ~ 3)
   int tagHeart(String id) => tagHearts[mzTagOf(id)] ?? 0;
 
+  /// 하트 단계 안 순서 (작을수록 앞) — 하트 모음에서 끌어 정한다. 없는 태그는 순서 있는 것 뒤 · 번호 순.
+  /// 배틀 추천 「하트」 는 같은 하트 수면 이 순서대로. 단계가 바뀌면 지운다. 2026-12-27
+  final Map<String, int> tagHeartRank = {};
+
   void setTagHeart(String id, int n) {
+    if (_putHeart(mzTagOf(id), n)) _changed();
+  }
+
+  /// 여러 장을 한 번에 (하트 모음 추가 · 도감 여러 장 고르기) — 0 은 하트 빼기
+  void setTagHearts(Iterable<String> ids, int n) {
+    var any = false;
+    for (final id in ids) {
+      any = _putHeart(mzTagOf(id), n) || any;
+    }
+    if (any) _changed();
+  }
+
+  /// 되돌리기 — 태그 id → 하트 수 (0 = 없음) 그대로, 순서도
+  void restoreTagHearts(Map<String, int> hearts, Map<String, int> ranks) {
+    for (final e in hearts.entries) {
+      _putHeart(mzTagOf(e.key), e.value);
+    }
+    for (final e in ranks.entries) {
+      tagHeartRank[mzTagOf(e.key)] = e.value;
+    }
+    _changed();
+  }
+
+  bool _putHeart(String key, int n) {
     final v = n.clamp(0, maxTagHearts);
-    final key = mzTagOf(id);
-    if (v == (tagHearts[key] ?? 0)) return;
+    if (v == (tagHearts[key] ?? 0)) return false;
     v == 0 ? tagHearts.remove(key) : tagHearts[key] = v;
+    tagHeartRank.remove(key);
+    return true;
+  }
+
+  /// 한 단계의 순서를 이 차례로 (태그 id 목록)
+  void setTagHeartOrder(List<String> ids) {
+    for (final (i, id) in ids.indexed) {
+      tagHeartRank[mzTagOf(id)] = i;
+    }
     _changed();
   }
 

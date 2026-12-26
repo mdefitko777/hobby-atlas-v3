@@ -73,11 +73,14 @@ class WantIcon extends StatelessWidget {
 
 /// 태그 하트 (호감도 0 ~ 3) — 켜진 수만큼 채운 ♥, 나머지는 빈 ♡. [compact] 면 켜진 것만 (칸 · 줄)
 class HeartLevel extends StatelessWidget {
-  const HeartLevel(this.level, {super.key, this.max = 3, this.size = 14, this.compact = false});
+  const HeartLevel(this.level, {super.key, this.max = 3, this.size = 14, this.compact = false, this.color});
   final int level;
   final int max;
   final double size;
   final bool compact;
+
+  /// 없으면 포인트 색 (내 하트). 상대 하트는 흐린 색 (2026-12-27)
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -87,7 +90,7 @@ class HeartLevel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < (compact ? level : max); i++)
-            Icon(i < level ? Icons.favorite : Icons.favorite_border, size: size, color: Gp.accent),
+            Icon(i < level ? Icons.favorite : Icons.favorite_border, size: size, color: color ?? Gp.accent),
         ],
       ),
     ),

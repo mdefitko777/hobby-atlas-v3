@@ -44,6 +44,8 @@ class SharedBook {
     required this.friend,
     required this.items,
     required this.revision,
+    this.myHearts,
+    this.friendHearts,
   });
 
   final String id;
@@ -65,6 +67,13 @@ class SharedBook {
   final Map<String, BookItem> items;
   final int revision;
 
+  /// 서버에 올린 내 하트 · 상대 하트 (태그 id → 1 ~ 3). null = 서버에 하트 칸이 없다
+  /// (docs/supabase-v3-book-hearts.sql 안 돌림) — 화면은 내 하트만 보인다. 2026-12-27
+  final Map<String, int>? myHearts, friendHearts;
+
+  /// 상대 하트를 받을 수 있나
+  bool get heartsShared => friendHearts != null;
+
   bool get active => status == 'active';
   bool get pending => status == 'pending';
 
@@ -76,6 +85,13 @@ class SharedBook {
 
   /// 표시가 있는 칸 수 (none 빼고)
   int get marked => items.values.where((i) => i.status != CollectStatus.none).length;
+
+  static Map<String, int>? _hearts(Object? raw) => raw is! Map
+      ? null
+      : {
+          for (final e in raw.entries)
+            if (jInt(e.value).clamp(0, maxTagHearts) case final n when n > 0 && e.key is String) e.key as String: n,
+        };
 
   static SharedBook? parse(Object? raw) {
     final m = jMap(raw);
@@ -104,6 +120,8 @@ class SharedBook {
           ),
       },
       revision: jInt(m['revision']),
+      myHearts: _hearts(m['my_hearts']),
+      friendHearts: _hearts(m['friend_hearts']),
     );
   }
 }
@@ -132,7 +150,7 @@ class BooksService extends ChangeNotifier {
   /// 이번 로그인에서 목록을 한 번이라도 받았나 (빈 목록 ≠ 아직 안 받음)
   bool loaded = false;
 
-  Timer? _pushTimer;
+  Timer? _pushTimer, _heartTimer;
   bool _applying = false;
   bool _pushing = false;
 
@@ -217,6 +235,7 @@ class BooksService extends ChangeNotifier {
 
   void clear() {
     _pushTimer?.cancel();
+    _heartTimer?.cancel();
     books = const [];
     loaded = false;
     unavailable = false;
@@ -229,7 +248,37 @@ class BooksService extends ChangeNotifier {
     unavailable = false;
     final active = activeOf(bookKindMezastar);
     if (active != null) _pull(active);
+    _checkHearts();
     notifyListeners();
+  }
+
+  /// 내 하트 (메자스타만)
+  Map<String, int> get _myHearts => {
+    for (final e in store.tagHearts.entries)
+      if (e.key.startsWith('mz-')) e.key: e.value,
+  };
+
+  /// 서버의 내 하트가 지금과 다르면 (조금 기다렸다) 보낸다
+  void _checkHearts() {
+    final book = activeOf(bookKindMezastar);
+    if (book == null || !book.heartsShared) return;
+    if (mapEquals(book.myHearts, _myHearts)) return;
+    _heartTimer?.cancel();
+    _heartTimer = Timer(debounce, () => _pushHearts().ignore());
+  }
+
+  /// 내 하트 전체를 보낸다 — 실패하면 조용히 (다음 변경 · 목록 때 다시)
+  Future<void> _pushHearts() async {
+    final book = activeOf(bookKindMezastar);
+    if (book == null || !book.heartsShared) return;
+    try {
+      final next = SharedBook.parse(await rpc()('gunpula_v3_book_hearts', {'p_book': book.id, 'p_hearts': _myHearts}));
+      if (next == null) return;
+      books = [for (final b in books) b.id == next.id ? next : b];
+      notifyListeners();
+    } on Object {
+      // 오프라인 · 함수 없음 · 끝난 책
+    }
   }
 
   /// 지금 표시 중 맞춘 내용과 다른 칸 (그 종류만) → 새 상태
@@ -277,6 +326,7 @@ class BooksService extends ChangeNotifier {
   }
 
   void _onStore() {
+    _checkHearts();
     if (_applying || activeOf(bookKindMezastar) == null) return;
     if (store.bookSyncedId.isEmpty) return;
     if (_localChanges(bookKindMezastar).isEmpty) return;
@@ -319,6 +369,7 @@ class BooksService extends ChangeNotifier {
   @override
   void dispose() {
     _pushTimer?.cancel();
+    _heartTimer?.cancel();
     store.removeListener(_onStore);
     super.dispose();
   }

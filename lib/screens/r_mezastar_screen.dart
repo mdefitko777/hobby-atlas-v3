@@ -1154,6 +1154,9 @@ class TagCell extends StatelessWidget {
     this.onLike,
     this.onOwn,
     this.onLongPress,
+    this.selected,
+    this.friendHeart = 0,
+    this.unownedMark = false,
   });
   final TagCard card;
   final CollectStatus status;
@@ -1162,13 +1165,22 @@ class TagCell extends StatelessWidget {
   final VoidCallback? onOwn;
   final VoidCallback? onLongPress;
 
+  /// 여러 장 고르기 중 — null 이 아니면 오른쪽 위 동그라미 ✓ (등급 대신), ♡ · 리본 단추 대신 그림만
+  final bool? selected;
+
+  /// 같이 쓰는 도감 상대의 하트 (0 = 없음) — 내 하트 아래 흐린 색, 상대 아바타 없이 (칸이 좁다)
+  final int friendHeart;
+
+  /// 하트 모음: 구매함이 아니면 오른쪽 아래 장바구니 — 배틀 추천 「하트」 에 안 쓰이는 태그 (2026-12-27)
+  final bool unownedMark;
+
   bool get owned => status == CollectStatus.owned;
   bool get liked => status == CollectStatus.wanted;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    selected: owned || liked,
+    selected: selected ?? (owned || liked),
     label: '${card.name} ${card.number}',
     child: TierCell(
       image: card.image,
@@ -1179,10 +1191,19 @@ class TagCell extends StatelessWidget {
       onLongPress: onLongPress,
       overlays: [
         if (Marks.of(context).store.isTagGone(card.id) && !owned)
-          const Positioned(right: 4, bottom: 4, child: GoneIcon()), // R-15 지금 못 구함
+          const Positioned(right: 4, bottom: 4, child: GoneIcon()) // R-15 지금 못 구함
+        else if (unownedMark && !owned)
+          Positioned(
+            right: 4,
+            bottom: 4,
+            child: Tooltip(message: tr('구매함 아님'), child: WantIcon(size: 16)),
+          ),
         // 등급은 오른쪽 위 (왼쪽은 리본 · ♡ 자리 — GuideCell 과 같음)
-        if (card.badge.isNotEmpty) Positioned(right: 4, top: 4, child: TagPill(tr(card.badge), filled: true)),
-        if (onLike != null && onOwn != null)
+        if (selected case final on?)
+          Positioned(right: 4, top: 4, child: _PickDot(on: on))
+        else if (card.badge.isNotEmpty)
+          Positioned(right: 4, top: 4, child: TagPill(tr(card.badge), filled: true)),
+        if (onLike != null && onOwn != null && selected == null)
           Positioned.fill(
             child: MarkOverlay(size: 22, liked: liked, owned: owned, onLike: onLike!, onOwn: onOwn!, want: true),
           )
@@ -1194,6 +1215,8 @@ class TagCell extends StatelessWidget {
         children: [
           if (card.game == TagGame.mezastar && Marks.of(context).store.tagHeart(card.id) > 0)
             Center(child: HeartLevel(Marks.of(context).store.tagHeart(card.id), size: 11, compact: true)), // 하트만
+          if (friendHeart > 0)
+            Center(child: HeartLevel(friendHeart, size: 11, compact: true, color: Gp.faint)), // 상대 하트
           Text(
             card.number,
             maxLines: 1,
@@ -1211,6 +1234,24 @@ class TagCell extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// 여러 장 고르기 동그라미 — 고르면 파란 ✓
+class _PickDot extends StatelessWidget {
+  const _PickDot({required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 22,
+    height: 22,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: on ? Gp.accent : Gp.panel,
+      border: Border.all(color: on ? Gp.accent : Gp.muted, width: 1.5),
+    ),
+    child: on ? const Icon(Icons.check, size: 15, color: Colors.white) : null,
   );
 }
 
