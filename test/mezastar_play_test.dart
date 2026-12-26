@@ -31,6 +31,7 @@ import 'package:hobby_atlas/widgets.dart' show SplitView, showGpSheet;
 import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter, pokemonGen;
 import 'package:hobby_atlas/models.dart' show CollectStatus;
+import 'package:hobby_atlas/screens/e_photo_crop_screen.dart' show PhotoCropScreen;
 import 'package:hobby_atlas/screens/r_heart_screen.dart';
 import 'package:hobby_atlas/screens/r_tagstar_screen.dart';
 import 'package:hobby_atlas/screens/r_qr_wallet.dart';
@@ -1878,6 +1879,13 @@ void main() {
       await tester.tap(find.text('실행 취소'));
       await _settle(tester);
       expect(MzQrStore.instance.has(mzAccountQr), isTrue);
+
+      // 2026-12-26 주인: 넣은 QR 사진도 바로 범위 조정
+      expect(find.byKey(const Key('qr-account-crop')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('qr-account-crop')));
+      await _settle(tester);
+      expect(find.byType(PhotoCropScreen), findsOneWidget);
+      expect(find.text('QR 범위'), findsOneWidget);
     });
 
     // 2026-12-26 주인: 태그 하트 3단계 (구매함 · 갖고 싶음과 따로) · 하트 모음 · 배틀 추천 「하트」
