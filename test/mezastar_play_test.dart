@@ -1907,6 +1907,8 @@ void main() {
       expect(find.byType(QrPane), findsOneWidget);
       expect(find.byKey(const ValueKey('tagstar-qr')), findsNothing);
       expect(find.byType(QrFullScreen), findsOneWidget);
+      // 배틀 추천은 왼쪽 칸 너비로 (안에서 또 둘로 나뉘지 않게)
+      expect(MediaQuery.sizeOf(tester.element(find.byType(BattleScreen))).width, lessThan(700));
       await tester.tap(find.byKey(const ValueKey('qr-pick-mz-support:KR:1')));
       await _settle(tester);
       expect(find.byType(TicketFullScreen), findsOneWidget);

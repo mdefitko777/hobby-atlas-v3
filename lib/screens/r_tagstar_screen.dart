@@ -11,6 +11,8 @@
 // │ TS-3  │ QrPane (오른쪽 칸 · 좁으면 덮기)    │ QR 칸: 내 트레이너 ID 크게, 아래 그림 줄로 서포트 티켓      │ P02 · P08   │
 // │ TS-4  │ PopScope → HomeWidgets.toBack    │ 뒤로: 바탕 화면 (앱은 끄지 않는다)                    │ P01         │
 // └──────────────────────────────────────────────────────────────────────────────────┘
+import 'dart:ui' show DisplayFeatureType;
+
 import 'package:flutter/material.dart';
 
 import '../data/mezastar_qr.dart';
@@ -155,12 +157,15 @@ class _TagstarScreenState extends State<TagstarScreen> {
           final left = Column(
             children: [
               Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeBottom: true,
-                  child: IndexedStack(
-                    index: tools.indexOf(_tool),
-                    children: [for (final t in tools) _built.contains(t) ? _page(t) : const SizedBox.shrink()],
+                // Builder: 넓을 때 왼쪽 칸 너비로 고친 MediaQuery 를 읽는다 (바깥 context 는 화면 전체 너비)
+                child: Builder(
+                  builder: (context) => MediaQuery.removePadding(
+                    context: context,
+                    removeBottom: true,
+                    child: IndexedStack(
+                      index: tools.indexOf(_tool),
+                      children: [for (final t in tools) _built.contains(t) ? _page(t) : const SizedBox.shrink()],
+                    ),
                   ),
                 ),
               ),
@@ -188,13 +193,26 @@ class _TagstarScreenState extends State<TagstarScreen> {
             ],
           );
           if (!_wide) return left;
-          final qrW = (c.maxWidth * 0.42).clamp(300.0, 460.0);
+          // Fold 를 펼치면 접힘선에서 나눈다 (왼쪽 화면 = 기능, 오른쪽 화면 = QR)
+          final mq = MediaQuery.of(context);
+          final fold = mq.displayFeatures
+              .where((f) => f.type != DisplayFeatureType.cutout && f.bounds.height > c.maxHeight / 2)
+              .firstOrNull;
+          final leftW = fold != null && fold.bounds.left > 200
+              ? fold.bounds.left
+              : c.maxWidth - (c.maxWidth * 0.42).clamp(300.0, 460.0) - 1;
+          final gap = fold != null ? fold.bounds.width : 1.0;
+          // 각 칸 안의 화면이 자기 칸 너비를 화면 너비로 알게 — 배틀 추천이 왼쪽 칸 안에서 또 둘로 나뉘지 않게
+          MediaQuery sized(double w, Widget child) => MediaQuery(
+            data: mq.copyWith(size: Size(w, mq.size.height)),
+            child: child,
+          );
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: left),
-              VerticalDivider(width: 1, thickness: 1, color: Gp.line),
-              SizedBox(width: qrW, child: const QrPane()),
+              SizedBox(width: leftW, child: sized(leftW, left)),
+              if (fold != null) SizedBox(width: gap) else VerticalDivider(width: 1, thickness: 1, color: Gp.line),
+              Expanded(child: sized(c.maxWidth - leftW - gap, const QrPane())),
             ],
           );
         },
