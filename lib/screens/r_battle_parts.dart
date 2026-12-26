@@ -698,7 +698,7 @@ class RankRow extends StatelessWidget {
                 children: [
                   for (final (i, c) in cards.indexed) ...[
                     if (i > 0) const SizedBox(width: 8),
-                    _withHearts(BattlePic(c, size: 54, missing: missing[i], turns: turnsOf(plan)[i]), hearts, i),
+                    _withHearts(BattlePic(c, size: 54, missing: missing[i], turns: turnsOf(plan)[i]), hearts, i, c),
                   ],
                 ],
               ),
@@ -719,7 +719,7 @@ class RankRow extends StatelessWidget {
 }
 
 /// 그림 아래 하트 (0 이면 자리만)
-Widget _withHearts(Widget pic, List<int>? hearts, int i) => hearts == null
+Widget _withHearts(Widget pic, List<int>? hearts, int i, TagCard card) => hearts == null
     ? pic
     : Column(
         mainAxisSize: MainAxisSize.min,
@@ -727,7 +727,9 @@ Widget _withHearts(Widget pic, List<int>? hearts, int i) => hearts == null
           pic,
           SizedBox(
             height: 13,
-            child: hearts[i] > 0 ? HeartLevel(hearts[i].clamp(1, 3), size: 11, compact: true) : null,
+            child: hearts[i] > 0
+                ? HeartLevel(hearts[i].clamp(1, 3), size: 11, compact: true, tagId: card.id, dex: card.dex)
+                : null,
           ),
         ],
       );
@@ -802,6 +804,7 @@ class PlanCard extends StatelessWidget {
                       ),
                       hearts,
                       i,
+                      c,
                     ),
                   ],
                 ],

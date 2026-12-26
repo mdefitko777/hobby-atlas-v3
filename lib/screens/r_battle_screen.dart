@@ -1092,7 +1092,7 @@ class _BattleScreenState extends State<BattleScreen> {
                                   BattlePic(c, size: 46),
                                   if (loved[f.id] case final h? when h > 0) ...[
                                     const SizedBox(width: 4),
-                                    HeartLevel(h.clamp(1, 3), size: 11, compact: true),
+                                    HeartLevel(h.clamp(1, 3), size: 11, compact: true, tagId: c.id, dex: c.dex),
                                   ],
                                   const SizedBox(width: 10),
                                   Expanded(
