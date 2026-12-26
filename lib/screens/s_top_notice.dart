@@ -94,9 +94,9 @@ List<FriendNotice> _noticesOf(BuildContext context) {
 String friendNoticeLabel(FriendNoticeKind k) => switch (k) {
   FriendNoticeKind.friendRequest => tr('친구 요청'),
   FriendNoticeKind.bookRequest => tr('메자스타 도감 공유'),
-  FriendNoticeKind.bookAccepted => tr('같이 쓰는 중'),
-  FriendNoticeKind.bookDeclined => tr('거절했어요'),
-  FriendNoticeKind.bookEnded => tr('그만 썼어요'),
+  FriendNoticeKind.bookAccepted => tr('공유 중'),
+  FriendNoticeKind.bookDeclined => tr('공유 거절'),
+  FriendNoticeKind.bookEnded => tr('공유 종료'),
 };
 
 void _openNotice(BuildContext context, FriendNotice n) =>

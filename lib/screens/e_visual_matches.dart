@@ -144,7 +144,7 @@ class _VisualMatchesState extends State<VisualMatches> {
   Widget build(BuildContext context) {
     final head = SectionHeader(
       tr('생김새가 비슷한 상품'),
-      subtitle: _vs.state == VisualState.ready && _hits != null ? tr('고르세요') : '',
+      subtitle: _vs.state == VisualState.ready && _hits != null ? tr('후보') : '',
       padding: const EdgeInsets.fromLTRB(Gp.gutter, 18, 4, 8),
       trailing: _vs.state == VisualState.ready
           ? IconButton(

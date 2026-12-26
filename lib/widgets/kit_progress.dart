@@ -30,7 +30,7 @@ String preorderSummary(Preorder p) => joinDot([
   p.shop,
   if (p.price != null) won(p.price!),
   if (p.arrival.isNotEmpty) trf('{date} 도착', {'date': arrivalLabel(p.arrival)}),
-  if (p.arrivedAt.isNotEmpty) tr('도착했어요') else (p.paid ? tr('결제 완료') : tr('미결제')),
+  if (p.arrivedAt.isNotEmpty) tr('도착') else (p.paid ? tr('결제 완료') : tr('미결제')),
 ]);
 
 /// D-5g 상세 줄 (구매함이 아닐 때): 적어 둔 예약 요약. 오른쪽 📥 = 도착했어요.
@@ -74,7 +74,7 @@ class PreorderRow extends StatelessWidget {
             if (p.active)
               IconButton(
                 key: const ValueKey('preorder-arrived'),
-                tooltip: tr('도착했어요'),
+                tooltip: tr('도착'),
                 onPressed: () => markPreorderArrived(context, kit),
                 icon: Icon(arrivedIcon, size: Gp.iM, color: Gp.reserve),
               )

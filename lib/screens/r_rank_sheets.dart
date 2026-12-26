@@ -228,7 +228,7 @@ class _Step extends StatelessWidget {
                       _hpText(hp, before, after),
                       if (after <= 0) ...[
                         const SizedBox(width: 4),
-                        Icon(Icons.flag_outlined, size: 18, color: Gp.own, semanticLabel: tr('이겨요')),
+                        Icon(Icons.flag_outlined, size: 18, color: Gp.own, semanticLabel: tr('승리')),
                       ],
                     ],
                   ),

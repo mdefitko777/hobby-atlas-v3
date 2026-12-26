@@ -31,7 +31,7 @@ String bookStatusLine(SharedBook b) => switch (b.status) {
   'active' when b.notice && b.mineRequest => trf('{name}님이 수락했어요 · 같이 쓰는 중', {'name': b.friend.name}),
   'active' => trf('같이 쓰는 중 · {n}칸', {'n': b.marked}),
   'declined' => trf('{name}님이 거절했어요', {'name': b.friend.name}),
-  'ended' when b.endedByMe => tr('그만 썼어요'),
+  'ended' when b.endedByMe => tr('공유 종료'),
   'ended' => trf('{name}님이 그만 썼어요', {'name': b.friend.name}),
   _ => '',
 };

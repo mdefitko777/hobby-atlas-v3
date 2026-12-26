@@ -307,8 +307,8 @@ class TypeMatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _matchRow(tr('약해요'), Gp.danger, matchGroups((t) => typeMult(t, types), high: true)),
-      _matchRow(tr('버텨요'), Gp.own, matchGroups((t) => typeMult(t, types), high: false)),
+      _matchRow(tr('약점'), Gp.danger, matchGroups((t) => typeMult(t, types), high: true)),
+      _matchRow(tr('내성'), Gp.own, matchGroups((t) => typeMult(t, types), high: false)),
     ],
   );
 }
@@ -321,8 +321,8 @@ class MoveMatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _matchRow(tr('잘 통해요'), Gp.own, matchGroups((t) => typeFactor(type, t), high: true)),
-      _matchRow(tr('안 통해요'), Gp.danger, matchGroups((t) => typeFactor(type, t), high: false)),
+      _matchRow(tr('유리'), Gp.own, matchGroups((t) => typeFactor(type, t), high: true)),
+      _matchRow(tr('불리'), Gp.danger, matchGroups((t) => typeFactor(type, t), high: false)),
     ],
   );
 }

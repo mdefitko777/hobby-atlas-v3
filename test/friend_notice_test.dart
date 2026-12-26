@@ -123,10 +123,10 @@ void main() {
       await tester.runAsync(() => account.books.invite('gomdol'));
       server.bookFriendRespond(account.books.books.single.id, accept: false, items: const {});
       await show(tester);
-      expect(find.text('거절했어요'), findsOneWidget);
+      expect(find.text('공유 거절'), findsOneWidget);
       await tester.tap(find.byKey(const Key('top-close')));
       await settle(tester);
-      expect(find.text('거절했어요'), findsNothing);
+      expect(find.text('공유 거절'), findsNothing);
       expect(account.friendsBadge, 0);
     });
 

@@ -696,7 +696,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
           SizedBox(
             width: double.infinity,
             child: Semantics(
-              label: paid ? tr('샀어요') : tr('구매'),
+              label: paid ? tr('구매 완료') : tr('구매'),
               toggled: paid,
               child: Material(
                 color: paid ? Gp.own : Gp.bg,

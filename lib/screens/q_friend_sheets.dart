@@ -269,7 +269,7 @@ class _AddFriendSheetState extends State<_AddFriendSheet> {
   Widget _result(FriendSearch f) {
     final p = f.profile;
     final Widget action = switch (f.relation) {
-      'self' => TagPill(tr('나예요')),
+      'self' => TagPill(tr('나')),
       'friends' => TagPill(tr('이미 친구')),
       'outgoing' => OutlinedButton(
         onPressed: _busy ? null : () => _act((s) => s.remove(p.handle), tr('요청을 취소했어요')),

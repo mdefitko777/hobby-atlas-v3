@@ -227,7 +227,7 @@ class RankLeft extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => left <= 0
-      ? Icon(Icons.flag_outlined, size: size + 6, color: Gp.own, semanticLabel: tr('이겨요'))
+      ? Icon(Icons.flag_outlined, size: size + 6, color: Gp.own, semanticLabel: tr('승리'))
       : Text(
           '♥ ${rankHp(left)}',
           maxLines: 1,

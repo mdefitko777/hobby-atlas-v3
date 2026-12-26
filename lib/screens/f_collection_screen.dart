@@ -664,7 +664,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
       ),
       if (!_editing)
         IconButton(
-          tooltip: tr('도착했어요'),
+          tooltip: tr('도착'),
           onPressed: () => markPreorderArrived(context, k),
           icon: Icon(arrivedIcon, size: Gp.iM, color: Gp.reserve),
         ),
