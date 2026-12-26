@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/detail_pane.dart';
+import 'package:hobby_atlas/logic/heart_style.dart';
 import 'package:hobby_atlas/marks.dart';
 import 'package:hobby_atlas/models.dart';
 import 'package:hobby_atlas/screens/u_books.dart';
 import 'package:hobby_atlas/sync/account.dart';
 import 'package:hobby_atlas/sync/books_service.dart';
 import 'package:hobby_atlas/theme.dart';
+import 'package:hobby_atlas/widgets.dart' show HeartLevel;
 
 import 'support/fake_backend.dart';
 
@@ -150,6 +152,51 @@ void main() {
     expect(books().unavailable, isTrue);
   });
 
+  test('하트 모양 — 내 모양(메자스타 태그만)을 올리고 상대 모양을 받는다 · 바꾸면 다시', () async {
+    server.bookHearts = true;
+    store
+      ..setHeartStyle('g:sunset')
+      ..setTagHeartStyle(_a, 'p:25:dot')
+      ..setTagHeartStyle('frienda:1-1-001', 'c:sky');
+    await books().invite('gomdol');
+    final id = books().books.single.id;
+    server
+      ..bookFriendRespond(id, accept: true)
+      ..bookFriendStyle(id, 'gomdol', {
+        't': 'p:0:shadow:g:night',
+        'tags': {'mz-intl:1-1-002': 'i:poke-ball'},
+      });
+    await books().refresh();
+    await wait();
+    expect(server.paramsOf('gunpula_v3_book_heart_style').last['p_style'], {
+      't': 'g:sunset',
+      'tags': {'mz-intl:1-1-001': 'p:25:dot'},
+    });
+    final b = books().activeOf(bookKindMezastar)!;
+    expect(b.stylesShared, isTrue);
+    expect(b.myStyle, const HeartStyleSet(theme: 'g:sunset', tags: {'mz-intl:1-1-001': 'p:25:dot'}));
+    expect(b.friendStyle!.styleFor(tagId: 'mz-intl:1-1-002', dex: 4).id, 'i:poke-ball');
+    expect(b.friendStyle!.styleFor(tagId: 'mz-intl:1-1-003', dex: 7).id, 'p:7:shadow:g:night', reason: '그 태그의 포켓몬');
+
+    final sent = server.paramsOf('gunpula_v3_book_heart_style').length;
+    store.setHeartStyle('c:berry');
+    await wait();
+    expect(server.paramsOf('gunpula_v3_book_heart_style').length, sent + 1);
+    expect(books().activeOf(bookKindMezastar)!.myStyle!.theme, 'c:berry');
+  });
+
+  test('하트 모양 칸이 없는 서버(옛 SQL)면 보내지 않고 상대 모양은 없음', () async {
+    store.setHeartStyle('g:sunset');
+    await books().invite('gomdol');
+    server.bookFriendRespond(books().books.single.id, accept: true);
+    await books().refresh();
+    await wait();
+    final b = books().activeOf(bookKindMezastar)!;
+    expect(b.stylesShared, isFalse);
+    expect(b.friendStyle, isNull);
+    expect(server.paramsOf('gunpula_v3_book_heart_style'), isEmpty);
+  });
+
   group('화면', () {
     Future<void> show(WidgetTester tester, Widget home) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -178,6 +225,43 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
     }
+
+    testWidgets('상대 하트는 그 사람 모양으로 흐리게, 내 하트는 내 모양', (tester) async {
+      server.bookHearts = true;
+      store.setHeartStyle('s:crown');
+      await tester.runAsync(() async {
+        await books().invite('gomdol');
+        final id = books().books.single.id;
+        server
+          ..bookFriendRespond(id, accept: true)
+          ..bookFriendStyle(id, 'gomdol', {
+            't': 'c:berry',
+            'tags': {'mz-intl:1-1-002': 's:star'},
+          });
+        await books().refresh();
+      });
+      await show(
+        tester,
+        const Scaffold(
+          body: Column(
+            children: [
+              HeartLevel(2, key: ValueKey('mine'), tagId: 'mz-intl:1-1-002', compact: true),
+              HeartLevel(2, key: ValueKey('theirs'), tagId: 'mz-intl:1-1-002', compact: true, friend: true),
+            ],
+          ),
+        ),
+      );
+      final theirs = find.byKey(const ValueKey('theirs'));
+      expect(find.descendant(of: theirs, matching: find.byIcon(Icons.star_rounded)), findsNWidgets(2));
+      expect(tester.widget<Opacity>(find.descendant(of: theirs, matching: find.byType(Opacity))).opacity, 0.55);
+      final mine = find.byKey(const ValueKey('mine'));
+      expect(find.descendant(of: mine, matching: find.byType(Opacity)), findsNothing);
+      expect(
+        find.descendant(of: mine, matching: find.byIcon(Icons.star_rounded)),
+        findsNothing,
+        reason: '왕관 (경로)',
+      );
+    });
 
     testWidgets('받은 요청 줄(빨간 점) → 설명 카드 → 수락', (tester) async {
       server.bookInviteFrom('gomdol', {

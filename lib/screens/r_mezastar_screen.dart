@@ -58,6 +58,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart' show allChannelId;
 import 'r_heart_parts.dart' show HeartBulkBar, applyHearts, heartBook;
+import 'r_heart_style_screen.dart' show openHeartStyle;
 import 'u_social.dart' show FriendAvatar, MyAvatar;
 import 'r_mezastar_tools.dart' show MzToolRow;
 import 'r_tag_facts.dart';
@@ -1259,9 +1260,26 @@ class TagCell extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (card.game == TagGame.mezastar && Marks.of(context).store.tagHeart(card.id) > 0)
-            Center(child: HeartLevel(Marks.of(context).store.tagHeart(card.id), size: 11, compact: true)), // 하트만
+            Center(
+              child: HeartLevel(
+                Marks.of(context).store.tagHeart(card.id),
+                size: 11,
+                compact: true,
+                tagId: mzTagOf(card.id),
+                dex: card.dex,
+              ),
+            ), // 하트만 (내 모양)
           if (friendHeart > 0)
-            Center(child: HeartLevel(friendHeart, size: 11, compact: true, color: Gp.faint)), // 상대 하트
+            Center(
+              child: HeartLevel(
+                friendHeart,
+                size: 11,
+                compact: true,
+                tagId: mzTagOf(card.id),
+                dex: card.dex,
+                friend: true,
+              ),
+            ), // 상대 하트 (그 사람 모양 · 흐리게)
           Text(
             card.number,
             maxLines: 1,
@@ -1720,7 +1738,7 @@ class TagMarkButtons extends StatelessWidget {
             onPressed: () => cycleHeart(context, card),
             icon: hearts == 0
                 ? Icon(Icons.favorite_border, size: Gp.iM, color: Gp.muted)
-                : HeartLevel(hearts, size: Gp.iS, compact: true),
+                : HeartLevel(hearts, size: Gp.iS, compact: true, tagId: mzTagOf(card.id), dex: card.dex),
           ),
         IconButton(
           tooltip: tr('갖고 싶음'),
@@ -2027,7 +2045,7 @@ class _HeartRow extends StatelessWidget {
                 children: [
                   FriendAvatar(handle: book.friend.handle, name: book.friend.name, size: 24),
                   const SizedBox(width: 10),
-                  HeartLevel(theirs, size: 18, color: Gp.faint),
+                  HeartLevel(theirs, size: 18, tagId: mzTagOf(card.id), dex: card.dex, friend: true),
                 ],
               ),
             ),
@@ -2038,6 +2056,22 @@ class _HeartRow extends StatelessWidget {
   }
 
   Widget _mine(BuildContext context, int n, bool shared) {
+    final own = Marks.of(context).store.heartStyleTags.containsKey(mzTagOf(card.id));
+    return Row(
+      children: [
+        Expanded(child: _cycle(context, n, shared)),
+        // 이 태그만 하트 모양 — 따로 골랐으면 파란 아이콘 (2026-12-27)
+        IconButton(
+          key: const ValueKey('tag-heart-style'),
+          tooltip: tr('하트 모양'),
+          icon: Icon(Icons.palette_outlined, color: own ? Gp.accent : Gp.muted),
+          onPressed: () => openHeartStyle(context, tag: card),
+        ),
+      ],
+    );
+  }
+
+  Widget _cycle(BuildContext context, int n, bool shared) {
     return Semantics(
       button: true,
       label: trf('하트 {n}', {'n': '$n'}),
@@ -2057,7 +2091,7 @@ class _HeartRow extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (shared) ...[const MyAvatar(size: 24, ringWidth: 1.5), const SizedBox(width: 10)],
-                HeartLevel(n, size: 20),
+                HeartLevel(n, size: 20, tagId: mzTagOf(card.id), dex: card.dex),
                 const SizedBox(width: 10),
                 Text(
                   tr('하트'),

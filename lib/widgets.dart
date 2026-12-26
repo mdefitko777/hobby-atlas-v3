@@ -27,6 +27,7 @@ export 'widgets/coach.dart';
 export 'widgets/feedback.dart';
 export 'widgets/guide_filter_sheet.dart';
 export 'widgets/header_collapse.dart';
+export 'widgets/hearts.dart';
 export 'widgets/help.dart';
 export 'widgets/icons.dart';
 export 'widgets/images.dart';
