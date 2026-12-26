@@ -23,6 +23,7 @@ import 'l10n/l10n.dart';
 import 'marks.dart';
 import 'notifications/friend_alerts.dart';
 import 'notifications/notify_store.dart';
+import 'screens/r_qr_wallet.dart' show syncWidgetTickets;
 import 'screens/s_app_shell.dart';
 import 'screens/y_whats_new.dart' show WhatsNew;
 import 'screens/y_widget_screen.dart' show WidgetEditScreen;
@@ -47,7 +48,12 @@ Future<void> main() async {
   L10n.notifier.addListener(() => HomeWidgets.pushLabels().ignore());
   // 위젯의 QR 창에 보일 내 트레이너 ID (QR 지갑에서 바꾸면 다시)
   HomeWidgets.pushQr().ignore();
-  MzQrStore.instance.addListener(() => HomeWidgets.pushQr().ignore());
+  MzQrStore.instance.addListener(() {
+    HomeWidgets.pushQr().ignore();
+    syncWidgetTickets().ignore();
+  });
+  // 위젯 QR 창의 서포트 티켓 — 첫 화면을 그린 뒤 천천히 (도감 · 티켓 그림을 받아야 한다)
+  Future<void>.delayed(const Duration(seconds: 8), syncWidgetTickets).ignore();
   final meLoaded = UserStore.instance.load(); // 내 기록 (기기)
   Catalog.instance.ensureLoaded().ignore(); // 캐시 → 뒤에서 새 데이터 확인
   // 계정: Gunpula Supabase (config/supabase.json). 저장된 세션이 있으면 바로 받아 온다.

@@ -60,6 +60,15 @@ object WidgetChannel {
                     activity.moveTaskToBack(true)
                     result.success(null)
                 }
+                "qrTickets" -> {
+                    try {
+                        val m = call.arguments as? Map<*, *>
+                        QrPopupActivity.writeTickets(c, m?.get("tickets") as? List<*> ?: emptyList<Any>(), m?.get("account")?.toString())
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
                 "qrImage" -> {
                     val f = QrPopupActivity.file(c)
                     val bytes = call.arguments as? ByteArray

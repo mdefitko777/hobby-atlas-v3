@@ -14,6 +14,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 
@@ -21,6 +22,7 @@ import '../data/mezastar_qr.dart';
 import '../data/net_image_files.dart';
 import '../data/qr_finder.dart';
 import '../data/tag_atlas.dart';
+import '../home_widgets.dart';
 import '../l10n/l10n.dart';
 import '../logic/photo_crop.dart';
 import '../theme.dart';
@@ -32,6 +34,17 @@ import 't_photo_screen.dart' show PhotoChoice, askPhotoSource, photoPicker;
 
 /// 사진 속 QR 찾기 — 테스트는 바꿔 끼운다
 QrFinder qrFinder = findQrBox;
+
+/// 위젯 QR 창(앱을 켜지 않고 뜨는 것)에 지금 서포트 티켓을 보낸다 — 앱을 켤 때 · QR 지갑에서 바꿀 때 (안드로이드만)
+Future<void> syncWidgetTickets() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  try {
+    final d = await loadMzData();
+    await HomeWidgets.pushTickets(d.supports, bytesOf: ticketBytes, findQr: qrFinder);
+  } on Object {
+    // 도감 · 그림을 못 받으면 다음에
+  }
+}
 
 class QrWalletScreen extends StatefulWidget {
   const QrWalletScreen({super.key});

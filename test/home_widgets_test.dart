@@ -1,8 +1,14 @@
 // 홈 화면 위젯: 칸 나누기 (HomeWidgets.kt WidgetGrid 와 같은 셈) · 기능 고르기 화면 · 새 기능 화면
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hobby_atlas/data/blob_store.dart';
+import 'package:hobby_atlas/data/mezastar_qr.dart';
+import 'package:hobby_atlas/data/tag_atlas.dart';
 import 'package:hobby_atlas/home_widgets.dart';
+import 'package:image/image.dart' as img;
 import 'package:hobby_atlas/screens/y_whats_new.dart';
 import 'package:hobby_atlas/screens/y_widget_screen.dart';
 
@@ -101,5 +107,48 @@ void main() {
     expect(find.text('베이블레이드 X 도 조합 · 배틀 기록 · 통계'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('블레이드를 찍으면 조합이 이어져요'), 200);
     expect(find.text('블레이드를 찍으면 조합이 이어져요'), findsOneWidget);
+  });
+
+  // 2026-12-26 주인: 위젯 QR 창에 트레이너 ID 와 서포트 티켓을 같이 (티켓은 이름 옆 ▾ 로 고른다)
+  test('위젯 QR 창의 서포트 티켓: 내 사진이 있으면 그것, 없으면 공식 그림 · 그림을 못 받으면 다음에 다시', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const ch = MethodChannel('hobbyatlas/widgets');
+    final sent = <Object?>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async {
+      if (c.method == 'qrTickets') sent.add(c.arguments);
+      return null;
+    });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(ch, null),
+    );
+    final dir = Directory.systemTemp.createTempSync('ha_wq');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    BlobStore.debugDirectory = dir;
+    MzQrStore.instance.debugReset();
+    final png = img.encodePng(img.Image(width: 20, height: 20));
+    TagCard card(String id) => TagCard(
+      id: id,
+      tagId: id,
+      game: TagGame.mezastar,
+      region: 'KR',
+      number: id,
+      name: id,
+      setIds: const ['mz-support:current'],
+      image: 'https://x/$id.png',
+    );
+    final cards = [card('a'), card('b')];
+    var online = false;
+    Future<Uint8List?> bytesOf(String url) async => online || url.endsWith('a.png') ? png : null;
+    await HomeWidgets.pushTickets(cards, bytesOf: bytesOf, findQr: (_) async => null);
+    var tickets = ((sent.last! as Map)['tickets'] as List).cast<Map>();
+    expect([for (final t in tickets) t['id']], ['a']);
+    online = true;
+    await HomeWidgets.pushTickets(cards, bytesOf: bytesOf, findQr: (_) async => null);
+    tickets = ((sent.last! as Map)['tickets'] as List).cast<Map>();
+    expect([for (final t in tickets) t['id']], ['a', 'b']);
+    expect((sent.last! as Map)['account'], '내 트레이너 ID');
+    final n = sent.length;
+    await HomeWidgets.pushTickets(cards, bytesOf: bytesOf, findQr: (_) async => null);
+    expect(sent.length, n); // 같으면 다시 보내지 않는다
   });
 }

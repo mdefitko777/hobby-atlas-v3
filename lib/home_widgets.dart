@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'data/mezastar_qr.dart';
+import 'data/tag_atlas.dart' show TagCard;
 import 'l10n/l10n.dart';
 import 'logic/photo_crop.dart';
 import 'widgets/icons.dart' show BeyGlyph;
@@ -179,4 +180,35 @@ abstract final class HomeWidgets {
   }
 
   static Uint8List? _qrPng((Uint8List, CropBox) job) => cropToPng(job.$1, job.$2);
+
+  static String? _ticketsSent;
+
+  /// 위젯 QR 창에 지금 서포트 티켓들: 티켓마다 QR 만 자른 PNG (창에서 이름 옆 ▾ 로 고른다).
+  /// 내가 찍어 넣은 티켓 사진이 있으면 그것, 아니면 공식 그림에서 QR 을 찾아 (못 찾으면 그림 전체).
+  /// 앱을 켤 때 · QR 지갑에서 바꿀 때 (티켓 · 사진이 같으면 다시 보내지 않는다)
+  static Future<void> pushTickets(
+    List<TagCard> supports, {
+    required Future<Uint8List?> Function(String url) bytesOf,
+    required Future<CropBox?> Function(Uint8List photo) findQr,
+  }) async {
+    final store = MzQrStore.instance;
+    await store.load();
+    final sig = [for (final s in supports) '${s.id}:${identityHashCode(store[s.id])}'].join('|');
+    if (sig == _ticketsSent) return;
+    final out = <Map<String, Object?>>[];
+    for (final s in supports) {
+      final own = store[s.id];
+      Uint8List? qr;
+      if (own != null) {
+        qr = await compute(_qrPng, (own.bytes, own.box));
+      } else if (await bytesOf(s.image) case final official?) {
+        final box = await findQr(official) ?? fullCrop;
+        qr = await compute(_qrPng, (official, box));
+      }
+      if (qr == null) continue;
+      out.add({'id': s.id, 'name': s.name, 'qr': qr});
+    }
+    await _call<void>('qrTickets', {'account': tr('내 트레이너 ID'), 'tickets': out});
+    if (out.length == supports.length) _ticketsSent = sig; // 그림을 못 받은 티켓이 있으면 다음에 다시
+  }
 }
