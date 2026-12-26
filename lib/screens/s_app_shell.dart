@@ -75,6 +75,7 @@ import 'r_mezastar_tools.dart' show MzToolRow;
 import 'r_play_log_screen.dart' show PlayLogScreen;
 import 'r_qr_wallet.dart' show QrWalletScreen;
 import 'r_tag_edge.dart';
+import 'r_tagstar_screen.dart' show TagstarScreen;
 import 's_top_notice.dart';
 import 't_bbx_battle_screen.dart' show BbxBattleScreen, BbxStatsScreen, bbxBattleTour;
 import 't_bbx_builder_screen.dart' show BbxBuilderScreen, bbxBuilderTour;
@@ -379,6 +380,8 @@ class _AppShellState extends State<AppShell> {
   /// 홈 화면 위젯 (android HomeWidgets.kt) → 그곳. 앞에 열린 화면은 닫고 연다 (위젯을 누를 때마다 쌓이지 않게).
   /// 넓은 화면의 오른쪽 칸도 비운다 — 시트 · 카메라 뒤에 지난 화면이 남지 않게
   void _openTarget(String target) {
+    // 메자스타 기능은 태그스타 화면(R-TS)으로 — 앱 화면을 닫지 않고 그 위에 (2026-12-26 주인: 배틀 추천 · QR 같이)
+    if (TagstarScreen.show(context, target)) return;
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     detailPaneKey.currentState?.popUntil((r) => r.isFirst);
     final l = widget.loaders;

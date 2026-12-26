@@ -6,6 +6,7 @@ import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hobby_atlas/data/blob_store.dart';
 import 'package:hobby_atlas/data/mezastar_qr.dart';
@@ -29,6 +30,7 @@ import 'package:hobby_atlas/screens/r_play_log_screen.dart';
 import 'package:hobby_atlas/widgets.dart' show SplitView, showGpSheet;
 import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter, pokemonGen;
+import 'package:hobby_atlas/screens/r_tagstar_screen.dart';
 import 'package:hobby_atlas/screens/r_qr_wallet.dart';
 import 'package:hobby_atlas/screens/r_rank_screen.dart';
 import 'package:hobby_atlas/screens/t_photo_screen.dart' show photoPicker;
@@ -1850,6 +1852,69 @@ void main() {
       await tester.tap(find.text('되돌리기'));
       await _settle(tester);
       expect(MzQrStore.instance.has(mzAccountQr), isTrue);
+    });
+
+    // 2026-12-26 주인: 위젯은 태그스타 화면만 (앱 화면을 닫지 않고), 뒤로는 바탕 화면, QR 과 배틀 추천을 같이
+    testWidgets('태그스타 화면(위젯): 앱 화면 위에 · 또 누르면 기능만 바꿈 · 좁으면 QR 이 덮음 · 뒤로는 앱을 끄지 않고 바탕 화면', (tester) async {
+      const ch = MethodChannel('hobbyatlas/widgets');
+      final calls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(ch, (c) async {
+        calls.add(c.method);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(ch, null));
+      late BuildContext base;
+      await _pump(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) {
+              base = context;
+              return const Text('앱 화면');
+            },
+          ),
+        ),
+        UserStore.memory(),
+      );
+      expect(TagstarScreen.show(base, 'cam-camera'), isFalse); // 메자스타 기능이 아니면 앱이 연다
+      expect(TagstarScreen.show(base, 'mz-rank'), isTrue);
+      await _settle(tester);
+      expect(find.byType(RankScreen), findsOneWidget);
+      expect(find.byType(QrPane), findsNothing);
+      TagstarScreen.show(base, 'mz-battle');
+      await _settle(tester);
+      expect(find.byType(TagstarScreen), findsOneWidget);
+      expect(find.byType(BattleScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('tagstar-qr')));
+      await _settle(tester);
+      expect(find.byType(QrPane), findsOneWidget);
+      expect(find.byKey(const Key('qr-full-add')), findsOneWidget); // 트레이너 ID 가 아직 없다
+      await tester.tap(find.byType(CloseButton));
+      await _settle(tester);
+      expect(find.byType(QrPane), findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      expect(find.byType(TagstarScreen), findsNothing);
+      expect(find.text('앱 화면'), findsOneWidget);
+      expect(calls, contains('toBack'));
+    });
+
+    testWidgets('태그스타 화면(위젯): 넓으면 왼쪽 기능 · 오른쪽 QR 칸, 아래 그림 줄로 서포트 티켓', (tester) async {
+      await _pump(tester, const TagstarScreen(), UserStore.memory(), size: const Size(1000, 900));
+      expect(find.byType(BattleScreen), findsOneWidget);
+      expect(find.byType(QrPane), findsOneWidget);
+      expect(find.byKey(const ValueKey('tagstar-qr')), findsNothing);
+      expect(find.byType(QrFullScreen), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('qr-pick-mz-support:KR:1')));
+      await _settle(tester);
+      expect(find.byType(TicketFullScreen), findsOneWidget);
+      expect(find.descendant(of: find.byType(QrPane), matching: find.byType(BackButton)), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('tagstar-stats')));
+      await _settle(tester);
+      expect(find.byType(PlayStatsScreen), findsOneWidget);
+      expect(find.byType(TicketFullScreen), findsOneWidget); // 기능을 바꿔도 QR 칸은 그대로
     });
   });
 }

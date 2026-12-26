@@ -129,6 +129,11 @@ class WidgetMenuActivity : Activity() {
     }
 
     private fun open(tool: String) {
+        if (tool == "mz-qr") {
+            startActivity(QrPopupActivity.intent(this)) // 앱을 켜지 않고 QR 만
+            close()
+            return
+        }
         startActivity(
             Intent(this, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW

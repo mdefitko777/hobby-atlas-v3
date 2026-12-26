@@ -204,12 +204,18 @@ Future<void> openQrFull(BuildContext context, String key, String label) async {
 }
 
 class QrFullScreen extends StatelessWidget {
-  const QrFullScreen({super.key, required this.qrKey, required this.label});
+  const QrFullScreen({super.key, required this.qrKey, required this.label, this.embedded = false});
   final String qrKey;
   final String label;
 
+  /// 태그스타 화면의 QR 칸 안 (TagstarScreen) — 뒤로 단추 없이, 바꾸기 · 지우기 뒤에도 칸을 닫지 않는다
+  final bool embedded;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: MzQrStore.instance, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
     final e = MzQrStore.instance[qrKey];
     // QR 은 밤 모드에서도 흰 바탕 · 검은 칸 그대로 (기계가 읽게)
     return Scaffold(
@@ -217,6 +223,7 @@ class QrFullScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
+        automaticallyImplyLeading: !embedded,
         title: Text(label),
         actions: [
           if (e != null) ...[
@@ -226,7 +233,7 @@ class QrFullScreen extends StatelessWidget {
               icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
                 await addQrPhoto(context, qrKey);
-                if (context.mounted) Navigator.pop(context);
+                if (context.mounted && !embedded) Navigator.pop(context);
               },
             ),
             IconButton(
@@ -236,7 +243,11 @@ class QrFullScreen extends StatelessWidget {
               onPressed: () {
                 final old = MzQrStore.instance[qrKey];
                 unawaited(MzQrStore.instance.remove(qrKey)); // 화면은 바로 (파일 쓰기는 뒤에서)
-                Navigator.pop(context, old);
+                if (!embedded) {
+                  Navigator.pop(context, old);
+                } else if (old != null) {
+                  showToast(context, tr('QR 을 지웠어요'), onUndo: () => MzQrStore.instance.put(qrKey, old.bytes, old.box));
+                }
               },
             ),
           ],
@@ -246,7 +257,19 @@ class QrFullScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: e == null
-              ? Text(tr('QR 이 없어요'), style: const TextStyle(color: Colors.black))
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(tr('QR 이 없어요'), style: const TextStyle(color: Colors.black)),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      key: const Key('qr-full-add'),
+                      onPressed: () => addQrPhoto(context, qrKey),
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: Text(tr('넣기')),
+                    ),
+                  ],
+                )
               : Padding(
                   padding: const EdgeInsets.all(24),
                   child: CroppedImage(e.bytes, e.box, key: const Key('qr-full-image')),
@@ -277,8 +300,11 @@ Future<Uint8List?> Function(String url) ticketBytes = (url) async {
 };
 
 class TicketFullScreen extends StatefulWidget {
-  const TicketFullScreen({super.key, required this.card});
+  const TicketFullScreen({super.key, required this.card, this.embedded = false});
   final TagCard card;
+
+  /// 태그스타 화면의 QR 칸 안 — 뒤로 단추 없이
+  final bool embedded;
 
   @override
   State<TicketFullScreen> createState() => _TicketFullScreenState();
@@ -316,6 +342,7 @@ class _TicketFullScreenState extends State<TicketFullScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
+        automaticallyImplyLeading: !widget.embedded,
         title: Text(widget.card.name),
         actions: [
           if (box != null)

@@ -221,7 +221,8 @@ abstract class HaWidget : AppWidgetProvider() {
         }
 
         fun openIntent(c: Context, id: Int, tool: String): PendingIntent {
-            val intent = Intent(c, MainActivity::class.java).apply {
+            // QR 은 앱을 켜지 않고 바탕 화면 위에 바로 (QrPopupActivity) — 앱 안의 배틀 추천은 그대로 (2026-12-26 주인)
+            val intent = if (tool == "mz-qr") QrPopupActivity.intent(c) else Intent(c, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 data = Uri.parse("hobbyatlas://open/$tool")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

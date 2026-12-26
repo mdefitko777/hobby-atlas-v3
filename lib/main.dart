@@ -16,6 +16,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'data/catalog.dart';
 import 'data/user_store.dart';
 import 'detail_pane.dart';
+import 'data/mezastar_qr.dart';
 import 'home_widgets.dart';
 import 'widgets/coach.dart';
 import 'l10n/l10n.dart';
@@ -44,6 +45,9 @@ Future<void> main() async {
   // 홈 화면 위젯 선택 창 이름을 앱 언어로 (언어를 바꾸면 다시)
   HomeWidgets.pushLabels().ignore();
   L10n.notifier.addListener(() => HomeWidgets.pushLabels().ignore());
+  // 위젯의 QR 창에 보일 내 트레이너 ID (QR 지갑에서 바꾸면 다시)
+  HomeWidgets.pushQr().ignore();
+  MzQrStore.instance.addListener(() => HomeWidgets.pushQr().ignore());
   final meLoaded = UserStore.instance.load(); // 내 기록 (기기)
   Catalog.instance.ensureLoaded().ignore(); // 캐시 → 뒤에서 새 데이터 확인
   // 계정: Gunpula Supabase (config/supabase.json). 저장된 세션이 있으면 바로 받아 온다.

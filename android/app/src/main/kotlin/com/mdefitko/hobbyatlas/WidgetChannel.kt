@@ -14,6 +14,8 @@ import io.flutter.plugin.common.MethodChannel
 //   labels   → 선택 창에 보일 기능 이름 (앱 언어)
 //   canPin · pin → 앱에서 바로 홈 화면에 놓기 (런처가 되면)
 //   done     → 위젯 설정 화면 닫기
+//   toBack   → 앱을 끄지 않고 뒤로 (태그스타 화면에서 뒤로 → 바탕 화면, 앱 안의 화면은 그대로)
+//   qrImage  → 위젯 QR 창(QrPopupActivity)에 보일 내 트레이너 ID PNG (null 이면 지운다)
 object WidgetChannel {
     fun attach(activity: Activity, engine: FlutterEngine, configId: Int?, onDone: () -> Unit) {
         val c = activity.applicationContext
@@ -52,6 +54,20 @@ object WidgetChannel {
                         result.success(false)
                     } else {
                         result.success(AppWidgetManager.getInstance(c).requestPinAppWidget(ComponentName(c, cls), null, null))
+                    }
+                }
+                "toBack" -> {
+                    activity.moveTaskToBack(true)
+                    result.success(null)
+                }
+                "qrImage" -> {
+                    val f = QrPopupActivity.file(c)
+                    val bytes = call.arguments as? ByteArray
+                    try {
+                        if (bytes == null) f.delete() else f.writeBytes(bytes)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
                     }
                 }
                 "done" -> {

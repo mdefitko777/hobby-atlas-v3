@@ -106,3 +106,17 @@ Uint8List cropPhotoBytes(Uint8List bytes, CropBox b, {int quality = 88}) {
     quality: quality,
   );
 }
+
+/// 틀 부분을 PNG 로 — 방향을 바로 세운 뒤, 전체 틀이어도 다시 쓴다 (안드로이드 그림 읽기는 EXIF 방향을 따르지 않는다).
+/// 홈 화면 위젯의 QR 창(QrPopupActivity)에 보낼 내 트레이너 ID QR
+Uint8List? cropToPng(Uint8List bytes, CropBox b) {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return null;
+  final up = img.bakeOrientation(decoded);
+  if (isFullCrop(b)) return img.encodePng(up);
+  final x = (b.left * up.width).round().clamp(0, up.width - 1);
+  final y = (b.top * up.height).round().clamp(0, up.height - 1);
+  final w = ((b.right - b.left) * up.width).round().clamp(1, up.width - x);
+  final h = ((b.bottom - b.top) * up.height).round().clamp(1, up.height - y);
+  return img.encodePng(img.copyCrop(up, x: x, y: y, width: w, height: h));
+}

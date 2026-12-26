@@ -105,6 +105,14 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@style/WidgetMenuTheme"/>
+        <!-- 위젯의 QR: 앱을 켜지 않고 바탕 화면 위에 내 트레이너 ID QR (QrPopupActivity.kt) — 최근 앱에 남지 않는다 -->
+        <activity
+            android:name=".QrPopupActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/WidgetMenuTheme"/>
         <!-- 위젯을 놓을 때 · 위젯 설정: 보일 기능 고르기 (WidgetConfigActivity.kt, Flutter 화면 하나) -->
         <activity
             android:name=".WidgetConfigActivity"

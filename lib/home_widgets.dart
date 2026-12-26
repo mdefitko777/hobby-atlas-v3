@@ -3,10 +3,13 @@
 // 2026-12-23 주인: 묶음마다 위젯 하나, 아무 크기로 끌어 쓰고, 보일 기능은 사람마다 고른다 (다른 묶음 기능도 섞어서).
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show Uint8List, compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/mezastar_qr.dart';
 import 'l10n/l10n.dart';
+import 'logic/photo_crop.dart';
 import 'widgets/icons.dart' show BeyGlyph;
 
 /// 위젯 묶음 — 메자스타 · 베이블레이드 X · 카메라
@@ -155,4 +158,25 @@ abstract final class HomeWidgets {
 
   /// 선택 창 · 읽어 주기 이름을 앱 언어로 (앱을 켤 때 · 언어를 바꿀 때)
   static Future<void> pushLabels() => _call<void>('labels', {for (final t in widgetTools) t.id: tr(t.label)});
+
+  /// 앱을 끄지 않고 뒤로 (태그스타 화면에서 뒤로 → 바탕 화면, 앱 안의 화면은 그대로)
+  static Future<void> toBack() => _call<void>('toBack');
+
+  static MzQrEntry? _sentQr;
+  static bool _sentOnce = false;
+
+  /// 위젯의 QR 창(QrPopupActivity — 앱을 켜지 않고 뜬다)에 보일 내 트레이너 ID QR 을 PNG 로 (없으면 지운다).
+  /// 앱을 켤 때 · QR 지갑에서 넣기 · 바꾸기 · 지우기 때마다 (같은 것이면 다시 보내지 않는다)
+  static Future<void> pushQr() async {
+    final store = MzQrStore.instance;
+    await store.load();
+    final e = store[mzAccountQr];
+    if (_sentOnce && identical(e, _sentQr)) return;
+    _sentOnce = true;
+    _sentQr = e;
+    final png = e == null ? null : await compute(_qrPng, (e.bytes, e.box));
+    await _call<void>('qrImage', png);
+  }
+
+  static Uint8List? _qrPng((Uint8List, CropBox) job) => cropToPng(job.$1, job.$2);
 }
