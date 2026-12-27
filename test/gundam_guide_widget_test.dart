@@ -56,7 +56,11 @@ Future<void> _pumpGuide(WidgetTester t, {GuideFilterController? filter, String q
 );
 
 /// 왼쪽 묶음 목록 안의 줄 (오른쪽 머리 줄에도 같은 작품 이름이 있다)
-Finder _dir(String label) => find.descendant(of: find.byKey(guideDirKey), matching: find.text(label));
+/// 묶음 목록의 작품 칸 — 공식 로고가 있으면 글자 대신 로고라 칸(SideDirItem)의 이름으로 찾는다
+Finder _dir(String label) => find.descendant(
+  of: find.byKey(guideDirKey),
+  matching: find.byWidgetPredicate((w) => w is SideDirItem && w.label == label),
+);
 
 /// 오른쪽 기체 칸의 단계
 CellTier _tier(WidgetTester t, String name) =>
