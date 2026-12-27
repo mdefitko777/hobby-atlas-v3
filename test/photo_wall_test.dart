@@ -121,15 +121,11 @@ void main() {
     expect(find.byKey(const ValueKey('kit-photo-k2')), findsNothing);
     expect(find.byType(MyPhotoTile), findsNothing);
     expect(find.byIcon(Icons.photo_outlined), findsOneWidget); // 빈 벽
-    // 목록 줄: 좋아요 1 · 구매함 2 · 예약 금액 · 구매 금액 (2026-11-21 숫자 칸 → 줄)
-    String value(String key) => tester
-        .widgetList<Text>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Text)))
-        .map((t) => t.data)
-        .join('|');
-    expect(value('profile-liked'), contains('|1'));
-    expect(value('profile-owned'), contains('|2'));
+    // My Page 와 같은 숫자 칸: 좋아요 1 · 구매함 2 | 이번 달 · 총 지출 (2026-12-28 대개편 §11) + 예약 금액 줄
+    final stats = find.byKey(const ValueKey('profile-stats'));
+    final texts = tester.widgetList<Text>(find.descendant(of: stats, matching: find.byType(Text))).map((t) => t.data);
+    expect(texts, containsAllInOrder(['1', '2']));
     expect(find.byKey(const ValueKey('profile-preorder')), findsOneWidget);
-    expect(find.byKey(const ValueKey('profile-spend')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

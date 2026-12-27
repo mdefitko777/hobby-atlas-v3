@@ -11,10 +11,10 @@
 // │ I-1  │ SliverAppBar(stretch) 배경 사진 + 둥근 흰 카드 │ 배경 사진(당기면 커짐) · 색 고리 아바타 · 이름 · Lv · @아이디 복사 (U-1 · U-3) │ P04 · P02 │
 // │ I-2  │ 카드 아래 한 줄 + ›                  │ 한 줄 소개 = 내 취향 태그 (친구에게도 보임) → 태그 고치기 │ P06 │
 // │ I-3  │ 프로필 편집 단추 → 바텀 시트(액션 목록) │ 프로필 사진 · 배경 사진 · 이름 · 아이디 · 태그 바꾸기 │ P03 · P07 │
-// │ I-4  │ 목록 줄 (아이콘 · 이름 · 값 · ›)       │ 좋아요 n · 구매함 n · 예약 금액 · 구매 금액(이번 달) → 컬렉션 탭 그 목록 │ P01 · P07 │
+// │ I-4  │ CollectionStats (My Page 와 같은 숫자 칸) + 예약 금액 줄 │ 좋아요 · 구매함 → 컬렉션 탭 그 목록, 이번 달 · 총 지출 → 월별 지출, 예약 금액 → 예약 목록 │ P01 · P07 │
 // │ I-14 │ 공유 카드 단추 → V 공유 카드          │ 내 컬렉션 카드 (그림으로 공유 · 저장)      │ P07 · P10     │
-// │ I-5  │ 친구 줄 (n · 빨간 요청 수 · +)        │ 친구 화면(M) · 아이디로 친구 추가          │ P07 · P08     │
-// │ I-6  │ 내 사진 줄 + 2열 미리 보기 (T-1)      │ 사진 벽: 직접 찍은 사진만 · › = 전부 · 사진 넣기 │ P02 · P06 │
+// │ I-5  │ 친구 줄 (n · 빨간 요청 수 · +) + 얼굴 한 줄(끝 「추가」) │ 친구 화면(M) · 친구 보기 · 아이디로 친구 추가 │ P07 · P08 │
+// │ I-6  │ 내 사진 줄 + 3열 미리 보기 (T-1)      │ 사진 벽: 직접 찍은 사진만 · › = 전부 · 사진 넣기 │ P02 · P06 │
 // │ I-7  │ 사진 칸 → T 사진 보기                │ 친구에게 보이기 · 워터마크 저장            │ P05 · P10     │
 // │ I-9  │ 👥/🔒 아이콘 → 바텀 시트(U-5)         │ 사진 공개 범위 (전체 끄기 · 친구별 숨기기)  │ P05 · P07     │
 // │ I-13 │ 안내 카드 + 버튼                     │ 로그인하기 · 아이디 정하기                │ P09 · P10     │
@@ -38,6 +38,7 @@ import '../l10n/l10n.dart';
 import '../level.dart';
 import '../logic/level_math.dart';
 import '../marks.dart';
+import '../logic/friends.dart' show friendMemberOf;
 import '../models.dart';
 import '../sync/account.dart';
 import '../sync/friends_service.dart' show FriendsFailure;
@@ -414,35 +415,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onTap: () => askHandle(context),
           ),
         const _Gap(),
-        _Row(
-          // I-4 숫자 줄 → 컬렉션 탭 그 목록
-          key: const ValueKey('profile-liked'),
-          icon: LikedIcon(filled: false, size: Gp.iL),
-          label: tr('좋아요'),
-          value: '$liked',
-          onTap: jump == null ? null : () => jump(CollectionJump.liked),
+        // I-4 My Page 와 같은 숫자 칸 (좋아요 · 구매함 | 이번 달 · 총 지출) — 2026-12-28 대개편 §11
+        KeyedSubtree(
+          key: const ValueKey('profile-stats'),
+          child: ColoredBox(
+            color: Gp.panel,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: CollectionStats(
+                liked: liked,
+                owned: owned,
+                month: month,
+                total: store.spendKrw,
+                onLiked: jump == null ? null : () => jump(CollectionJump.liked),
+                onOwned: jump == null ? null : () => jump(CollectionJump.owned),
+                onSpend: () => openSpend(context, loaders: widget.loaders), // I-S
+              ),
+            ),
+          ),
         ),
-        _Row(
-          key: const ValueKey('profile-owned'),
-          icon: OwnedIcon(filled: false, size: Gp.iL),
-          label: tr('구매함'),
-          value: '$owned',
-          onTap: jump == null ? null : () => jump(CollectionJump.owned),
-        ),
+        // 예약 금액은 숫자 칸에 없어 한 줄로 남긴다 (기능 그대로)
         _Row(
           key: const ValueKey('profile-preorder'),
           icon: Icon(preorderIcon, size: Gp.iL, color: Gp.ink),
           label: tr('예약 금액'),
           value: won(due),
           onTap: jump == null ? null : () => jump(CollectionJump.preorder),
-        ),
-        _Row(
-          key: const ValueKey('profile-spend'),
-          icon: Icon(Icons.account_balance_wallet_outlined, size: Gp.iL, color: Gp.ink),
-          label: tr('구매 금액'),
-          sub: month > 0 ? trf('이번 달 {money}', {'money': won(month)}) : '',
-          value: won(store.spendKrw),
-          onTap: () => openSpend(context, loaders: widget.loaders), // I-S
         ),
         const _Gap(),
         _Row(
@@ -469,7 +467,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
           onTap: () => _openPhotos(account, store),
         ),
-        _PhotoPreview(tiles: [for (final ph in photos.take(4)) MyPhotoTile(ph)]),
+        _PhotoPreview(tiles: [for (final ph in photos.take(6)) MyPhotoTile(ph)]),
         if (signedIn) ...[
           const _Gap(),
           _Row(
@@ -488,6 +486,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
             onTap: () => openFriends(context, loaders: widget.loaders),
+          ),
+          // I-5b 친구 얼굴 한 줄 — 누르면 친구 보기, 끝은 「추가」 (2026-12-28 대개편 §11)
+          ColoredBox(
+            color: Gp.panel,
+            child: SizedBox(
+              height: 84,
+              child: ListView(
+                key: const ValueKey('profile-friend-faces'),
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 10),
+                children: [
+                  for (final f in account.friends.friends)
+                    _Face(
+                      key: ValueKey('profile-face-${f.handle}'),
+                      label: f.name,
+                      onTap: () => openFriend(
+                        context,
+                        friendMemberOf(f, account.friends.collections[f.handle]),
+                        loaders: widget.loaders,
+                      ),
+                      child: FriendAvatar(handle: f.handle, name: f.name, size: 48),
+                    ),
+                  _Face(
+                    key: const ValueKey('profile-face-add'),
+                    label: tr('추가'),
+                    onTap: () => showAddFriend(context),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(color: Gp.soft, shape: BoxShape.circle),
+                      child: Icon(Icons.add, color: Gp.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
         Padding(
@@ -792,7 +826,6 @@ class _Row extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    this.sub = '',
     this.extra = const [],
     this.badge = 0,
     this.onTap,
@@ -800,7 +833,6 @@ class _Row extends StatelessWidget {
   final Widget icon;
   final String label;
   final String value;
-  final String sub;
   final List<Widget> extra;
 
   /// > 0 이면 빨간 숫자 (받은 친구 요청)
@@ -825,18 +857,7 @@ class _Row extends StatelessWidget {
                 ),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(label, style: const TextStyle(fontSize: Gp.t16)),
-                      if (sub.isNotEmpty)
-                        Text(
-                          sub,
-                          style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                        ),
-                    ],
-                  ),
+                  child: Text(label, style: const TextStyle(fontSize: Gp.t16)),
                 ),
                 if (badge > 0) ...[Badge(backgroundColor: Gp.danger, label: Text('$badge')), const SizedBox(width: 8)],
                 Text(
@@ -871,7 +892,7 @@ class _PhotoPreview extends StatelessWidget {
                 child: Icon(Icons.photo_outlined, size: Gp.iL, color: Gp.line),
               )
             : GridView.count(
-                crossAxisCount: 2,
+                crossAxisCount: 3, // 한 줄 셋 (2026-12-28 대개편 §11)
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 padding: EdgeInsets.zero,
@@ -882,6 +903,38 @@ class _PhotoPreview extends StatelessWidget {
       ),
     );
   }
+}
+
+/// I-5b 친구 얼굴 칸 — 동그라미 + 이름 한 줄
+class _Face extends StatelessWidget {
+  const _Face({super.key, required this.label, required this.child, required this.onTap});
+  final String label;
+  final Widget child;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 12),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(Gp.radius),
+      onTap: onTap,
+      child: SizedBox(
+        width: 56,
+        child: Column(
+          children: [
+            child,
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: Gp.t11, color: Gp.ink),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// 사진 벽 전부 (내 사진 · 친구 사진의 ›)

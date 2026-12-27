@@ -234,7 +234,7 @@ void main() {
     await show(tester, ProfileScreen(loaders: _loaders, onJump: (_) {}));
     final cover = find.byType(FlexibleSpaceBar);
     final h = tester.getSize(cover).height;
-    final g = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('profile-liked'))));
+    final g = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('profile-preorder'))));
     for (var i = 0; i < 8; i++) {
       // 손가락을 조금씩 끌어내린다 (안드로이드도 끝에서 늘어난다 — BouncingScrollPhysics)
       await g.moveBy(const Offset(0, 20));
@@ -246,10 +246,16 @@ void main() {
     expect(tester.getSize(cover).height, h); // 놓으면 제자리
     expect(find.text('@bbang'), findsOneWidget); // 카드 (복사 단추와 함께)
     expect(find.byTooltip('아이디 복사'), findsOneWidget);
-    for (final k in ['liked', 'owned', 'preorder', 'spend', 'photos', 'friends']) {
+    // 숫자 칸(My Page 와 같은 것) · 예약 금액 · 내 사진 · 친구 · 친구 얼굴 줄 (2026-12-28 대개편 §11)
+    for (final k in ['stats', 'preorder', 'photos', 'friends', 'face-add']) {
       expect(find.byKey(ValueKey('profile-$k')), findsOneWidget, reason: k);
     }
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('profile-edit')), 200);
+    // 친구 얼굴 줄도 (가로) Scrollable — 세로 화면을 내린다
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('profile-edit')),
+      200,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first,
+    );
     expect(find.byKey(const ValueKey('profile-share')), findsOneWidget);
     expect(find.byType(HelpButton), findsNothing); // ? 는 서랍 › 사용법
     expect(tester.takeException(), isNull);

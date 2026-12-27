@@ -362,6 +362,7 @@ ThemeData buildGpTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      toolbarHeight: 50, // 모든 화면 위 줄 한 높이 (2026-12-28 대개편 §14)
       titleTextStyle: TextStyle(
         color: Gp.ink,
         fontSize: Gp.t19,
