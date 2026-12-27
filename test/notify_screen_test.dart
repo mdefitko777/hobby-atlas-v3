@@ -247,6 +247,9 @@ void main() {
     await pumpApp(tester, NotifySettingsScreen(notify: store), size: const Size(390, 2400));
     const gundam = Key('notify-channel-gundam');
     expect(inRow(gundam, channelNotifySummary(store.config, 'gundam', mine: true)), findsOneWidget);
+    expect(find.byKey(const Key('notify-channel-lego')), findsNothing, reason: '더 많은 채널은 처음에 접혀 있다');
+    await tester.tap(find.byKey(const Key('notify-more')));
+    await tester.pump();
     expect(find.byKey(const Key('notify-channel-lego')), findsOneWidget, reason: '내 채널 밖도 (더 많은 채널)');
     expect(find.byKey(const Key('notify-channel-kamen_rider')), findsOneWidget, reason: '조건이 남은 채널');
     expect(find.byKey(const Key('notify-channel-zoids')), findsNothing, reason: '데이터도 조건도 없는 채널');

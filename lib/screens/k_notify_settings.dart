@@ -69,6 +69,9 @@ class NotifySettingsScreen extends StatefulWidget {
 }
 
 class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
+  /// 「더 많은 채널」 펼침 — 처음엔 작은 로고 한 줄로 접어 둔다 (공통화면3_a.png)
+  bool _moreOpen = false;
+
   late final NotifyStore _n = widget.notify ?? NotifyScope.read(context);
 
   /// 휴대폰 설정에서 이 앱 알림이 켜져 있나 (안드로이드에서만, 모르면 null)
@@ -204,14 +207,40 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
               SectionHeader(tr('새 상품 (채널별)')),
               for (final ch in mine) _channelRow(ch, mine: true),
               if (more.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-                  child: Text(
-                    tr('더 많은 채널'),
-                    style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                InkWell(
+                  key: const Key('notify-more'),
+                  onTap: () => setState(() => _moreOpen = !_moreOpen), // STATE: 더 많은 채널 펼침
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                    child: Row(
+                      children: [
+                        Text(
+                          tr('더 많은 채널'),
+                          style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                        ),
+                        const SizedBox(width: 8),
+                        if (!_moreOpen)
+                          Expanded(
+                            child: ClipRect(
+                              child: Row(
+                                children: [
+                                  for (final ch in more)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 4),
+                                      child: CircleThumb(image: ch.image, label: tr(ch.label), size: 22),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          const Spacer(),
+                        Icon(_moreOpen ? Icons.expand_less : Icons.expand_more, size: Gp.iM, color: Gp.faint),
+                      ],
+                    ),
                   ),
                 ),
-                if (c.onlyMine)
+                if (_moreOpen && c.onlyMine)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                     child: Text(
@@ -219,7 +248,8 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
                       style: TextStyle(fontSize: Gp.t12, color: Gp.faint),
                     ),
                   ),
-                for (final ch in more) _channelRow(ch, mine: false),
+                if (_moreOpen)
+                  for (final ch in more) _channelRow(ch, mine: false),
               ],
             ],
           ),
