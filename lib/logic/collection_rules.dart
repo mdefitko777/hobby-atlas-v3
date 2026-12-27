@@ -87,3 +87,23 @@ List<Kit> sortCollection(List<Kit> kits, CollectionSort sort, UserStore me, {req
     return c != 0 ? c : at[a.id]!.compareTo(at[b.id]!);
   });
 }
+
+/// 컬렉션 넷째 줄 작은 탭 — 상품 유형을 셋으로 (2026-12-28 대개편: 전체 · 프라모델 · 완성품 · 굿즈)
+const collectionKinds = ['프라모델', '완성품', '굿즈'];
+
+/// 상품 하나의 컬렉션 종류 — 프라모델 · 완성품(피규어 · 액션 · 인형) · 그 밖은 굿즈
+String collectionKindOf(Kit k) => switch (k.type) {
+  '프라모델' => '프라모델',
+  '피규어' || '액션' || '인형' => '완성품',
+  _ => '굿즈',
+};
+
+/// 이 목록에 있는 종류만 (하나뿐이면 나눌 것이 없어 빈 목록 → 작은 탭은 「전체」 하나)
+List<String> collectionKindsOf(Iterable<Kit> kits) {
+  final have = {for (final k in kits) collectionKindOf(k)};
+  if (have.length < 2) return const [];
+  return [
+    for (final c in collectionKinds)
+      if (have.contains(c)) c,
+  ];
+}

@@ -2155,11 +2155,13 @@ class _DashSlot extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
+  // 빈 칸은 앱 전체 한 모양: 회색 바탕 · 테두리 없음 · 회색 + · 글자 없음 (순위 상대 칸과 같게, 2026-12-28)
+  Widget build(BuildContext context) => Material(
+    color: Gp.soft,
     borderRadius: BorderRadius.circular(Gp.rSmall),
-    child: CustomPaint(
-      painter: _DashPainter(Gp.faint),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
       child: SizedBox.square(
         dimension: size,
         child: Icon(Icons.add, color: Gp.muted, size: Gp.iM),

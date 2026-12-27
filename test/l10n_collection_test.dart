@@ -48,7 +48,6 @@ void main() {
     }
     expect(find.textContaining('喜欢', findRichText: true), findsWidgets);
     expect(find.textContaining('已购', findRichText: true), findsWidgets);
-    expect(find.textContaining('图鉴', findRichText: true), findsWidgets);
     expect(find.textContaining('구매함', findRichText: true), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('tab-owned')));

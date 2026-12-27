@@ -41,6 +41,7 @@ import '../detail_pane.dart';
 import '../channels.dart';
 import '../level.dart';
 import '../marks.dart';
+import '../models.dart' show CollectStatus;
 import '../notifications/friend_alerts.dart' show friendsPayload;
 import '../notifications/local_notifier.dart';
 import '../notifications/notify_store.dart';
@@ -51,6 +52,7 @@ import '../theme.dart';
 import '../update/update_ui.dart';
 import '../widgets.dart';
 import 'a_home_screen.dart';
+import 'g_guide_tab.dart';
 import 'b_search_screen.dart';
 import 'b_category_browse.dart' show categoryBrowseTour;
 import 'b_category_products.dart' show categoryProductsTour;
@@ -99,12 +101,16 @@ class AppShell extends StatefulWidget {
 }
 
 /// 하단 탭 (가운데 +는 탭이 아니라 동작)
+// 2026-12-28 대개편: 홈 · 종류 · (카메라) · 도감 · 컬렉션. 검색은 위 줄 🔍 하나, 캘린더는 홈 안, 도감은 컬렉션에서 나와 제 탭.
 const _tabs = <(IconData, IconData, String)>[
-  (Icons.home_outlined, Icons.home, '홈'),
-  (Icons.search, Icons.search, '검색'), // 상품 둘러보기 · 찾기 (b_search_screen.dart)
-  (Icons.calendar_today_outlined, Icons.calendar_today, '캘린더'),
-  (Icons.auto_awesome_mosaic_outlined, Icons.auto_awesome_mosaic, '컬렉션'), // 좋아요 · 예약 · 구매함 · 도감 — 리본은 구매함 표시라 겹치지 않게
+  (Icons.home_outlined, Icons.home, '홈'), // 새 소식 · 캘린더
+  (Icons.category_outlined, Icons.category, '종류'), // 상품 둘러보기 (b_search_screen.dart 탭 모양)
+  (Icons.menu_book_outlined, Icons.menu_book, '도감'), // g_guide_tab.dart
+  (Icons.space_dashboard_outlined, Icons.space_dashboard, '컬렉션'), // My Page · 좋아요 · 예약 · 구매함
 ];
+
+/// 아래 탭 번호 (카메라는 탭이 아니라 동작)
+const _tabHome = 0, _tabGuide = 2, _tabCollection = 3;
 
 /// 홈 안내 = 위 줄 + 홈 (처음 앱을 열 때 · 서랍 › 사용법)
 // 처음 한 번: 아바타 · 레벨 · 손잡이 · 검색 · 알림 · 채널 관리 · 카메라 · 필터 (보이는 단추만, 2026-12-25 손잡이 · ≡ · 필터가 빠져 있었다)
@@ -194,7 +200,7 @@ class _AppShellState extends State<AppShell> {
   final _leftPaneKey = GlobalKey(), _rightPaneKey = GlobalKey();
 
   /// 내 정보 숫자 → 컬렉션 탭의 그 목록 (F-11)
-  CollectionJump _jump = CollectionJump.liked;
+  CollectionJump _jump = CollectionJump.myPage;
   int _jumpTick = 0;
 
   void _setChannels(List<String> ids) {
@@ -295,8 +301,7 @@ class _AppShellState extends State<AppShell> {
   void _coachTab(int i) {
     final tour = switch (i) {
       0 => homeTour,
-      1 => searchTour,
-      2 => calendarTour,
+      1 => categoryBrowseTour(era: false),
       3 => collectionTour,
       _ => null,
     };
@@ -449,9 +454,28 @@ class _AppShellState extends State<AppShell> {
   Future<void> _askNotifyOnce() => _notify.askPermissionOnce();
 
   /// S-10 검색 덮개 (위 줄 🔍 · 컬렉션 빈 화면 · 카메라 결과의 "이름으로 검색" · 공유) — 지금 탭의 채널에서 찾는다
+  /// B-26 탭마다 지금 범위 (종류 = 고른 분류, 도감 = 그 채널 도감, 컬렉션 = 내 것) — 🔍 가 이 범위로 연다
+  final _scopes = List<SearchScope?>.filled(_tabs.length, null);
+
+  SearchScope? get _scopeNow {
+    if (_tab == _tabCollection) {
+      final store = Marks.read(context).store;
+      return SearchScope(
+        label: tr('내 것'),
+        icon: Icons.person_outline,
+        test: (k) => switch (store.statusOf(k.id)) {
+          CollectStatus.owned || CollectStatus.wanted => true,
+          _ => false,
+        },
+      );
+    }
+    return _scopes[_tab];
+  }
+
   void _goSearch() {
     final tab = _tab;
     openSearch(
+      scope: _scopeNow,
       context,
       channel: _tabChannels[tab],
       onChannelChanged: (id) => _pickChannel(tab, id),
@@ -514,12 +538,13 @@ class _AppShellState extends State<AppShell> {
   void _jumpTo(CollectionJump j) {
     closeLeftPane(); // 넓은 화면: 왼쪽 칸에 쌓인 화면을 걷어 컬렉션 탭이 보이게
     setState(() {
-      _setTab(3); // STATE: 컬렉션 탭 + 그 목록
+      final tab = j == CollectionJump.guide ? _tabGuide : _tabCollection;
+      _setTab(tab); // STATE: 컬렉션 탭 + 그 목록 (도감 = 아래 탭 도감)
       // 내 정보 숫자는 모든 채널을 센다 → 컬렉션은 전체로 (맞춰 보기면 네 탭 모두)
       if (_channelSync) {
         _tabChannels.fillRange(0, _tabChannels.length, allChannelId);
       } else {
-        _tabChannels[3] = allChannelId;
+        _tabChannels[tab] = allChannelId;
       }
       _jump = j;
       _jumpTick++;
@@ -634,55 +659,54 @@ class _AppShellState extends State<AppShell> {
               TopNoticeStrips(state: _top),
             ],
           );
-    Widget page(int i) => i == 0
-        ? HomeScreen(
-            // A
-            key: ValueKey((0, _pageGen[0])),
-            leading: wide ? null : header,
-            myChannels: _myChannels,
-            onMyChannelsChanged: _setChannels,
-            channel: _tabChannels[0],
-            onChannelChanged: (id) => _pickChannel(0, id),
-            onJump: _jumpTo, // My Page 숫자 · › → 컬렉션 탭 (빠져 있어서 눌러도 아무 일이 없었다, 2026-12-25)
-            onGoSearch: _goSearch,
-            loaders: widget.loaders,
-          )
-        : i == 1
-        ? SearchScreen(
-            // B
-            key: ValueKey((1, _pageGen[1])),
-            leading: wide ? null : header,
-            myChannels: _myChannels,
-            onMyChannelsChanged: _setChannels,
-            channel: _tabChannels[1],
-            onChannelChanged: (id) => _pickChannel(1, id),
-            onCamera: _openAdd,
-            loaders: widget.loaders,
-          )
-        : i == 2
-        ? CalendarScreen(
-            // H
-            key: ValueKey((2, _pageGen[2])),
-            leading: wide ? null : header,
-            myChannels: _myChannels,
-            onMyChannelsChanged: _setChannels,
-            channel: _tabChannels[2],
-            onChannelChanged: (id) => _pickChannel(2, id),
-            loaders: widget.loaders,
-          )
-        : CollectionScreen(
-            // F
-            key: ValueKey((3, _pageGen[3])),
-            leading: wide ? null : header,
-            myChannels: _myChannels,
-            onMyChannelsChanged: _setChannels,
-            channel: _tabChannels[3],
-            onChannelChanged: (id) => _pickChannel(3, id),
-            onGoSearch: _goSearch,
-            loaders: widget.loaders,
-            jump: _jump,
-            jumpTick: _jumpTick,
-          );
+    Widget page(int i) => switch (i) {
+      _tabHome => HomeScreen(
+        // A (새 소식 · 캘린더)
+        key: ValueKey((0, _pageGen[0])),
+        leading: wide ? null : header,
+        myChannels: _myChannels,
+        onMyChannelsChanged: _setChannels,
+        channel: _tabChannels[0],
+        onChannelChanged: (id) => _pickChannel(0, id),
+        loaders: widget.loaders,
+      ),
+      _tabGuide => GuideTabScreen(
+        // G0
+        key: ValueKey((2, _pageGen[2])),
+        leading: wide ? null : header,
+        myChannels: _myChannels,
+        onMyChannelsChanged: _setChannels,
+        channel: _tabChannels[2],
+        onChannelChanged: (id) => _pickChannel(2, id),
+        loaders: widget.loaders,
+      ),
+      _tabCollection => CollectionScreen(
+        // F (My Page · 좋아요 · 예약 · 구매함)
+        key: ValueKey((3, _pageGen[3])),
+        leading: wide ? null : header,
+        myChannels: _myChannels,
+        onMyChannelsChanged: _setChannels,
+        channel: _tabChannels[3],
+        onChannelChanged: (id) => _pickChannel(3, id),
+        onGoSearch: _goSearch,
+        onGuide: () => _jumpTo(CollectionJump.guide),
+        loaders: widget.loaders,
+        jump: _jump,
+        jumpTick: _jumpTick,
+      ),
+      _ => SearchScreen(
+        // B 종류 (둘러보기)
+        key: ValueKey((1, _pageGen[1])),
+        leading: wide ? null : header,
+        myChannels: _myChannels,
+        onMyChannelsChanged: _setChannels,
+        channel: _tabChannels[1],
+        onChannelChanged: (id) => _pickChannel(1, id),
+        onScope: (sc) => _scopes[1] = sc, // B-26 그리기만 바꾸지 않는다 (🔍 를 누를 때 읽는다)
+        onCamera: _openAdd,
+        loaders: widget.loaders,
+      ),
+    };
     // 화면 모양이 바뀌어도(폴드 접기/펴기) 탭들의 상태가 그대로 옮겨 가게 GlobalKey
     final body = KeyedSubtree(
       key: _bodyKey,
@@ -776,7 +800,7 @@ class _AppShellState extends State<AppShell> {
           onHelp: _openHelp,
           myChannels: _myChannels, // 줄 끝 수를 내 정보 · 컬렉션 탭과 같은 범위에서 센다
         ),
-        drawerEdgeDragWidth: _tab == 0 ? 56 : 0,
+        drawerEdgeDragWidth: _tab == _tabHome ? 56 : 0,
         drawerScrimColor: Gp.shadow,
         body: SafeArea(
           bottom: false,

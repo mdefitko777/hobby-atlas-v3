@@ -1,4 +1,4 @@
-// 채널 맞춰 보기 (2026-11-14): 홈에서 건담을 고르면 검색 · 캘린더 · 컬렉션도 건담 (설정에서 끄면 탭마다 따로).
+// 채널 맞춰 보기 (2026-11-14): 홈에서 건담을 고르면 종류 · 도감 · 컬렉션도 건담 (2026-12-28 대개편 탭) (설정에서 끄면 탭마다 따로).
 // 고른 채널은 앱 셸이 들고 있어 새 데이터로 탭 화면을 다시 만들어도 전체로 돌아가지 않는다.
 // 글자 대신 화면 타입 · ChannelBar.selected · Key 로 찾는다 (중국어 화면에서도 같게)
 import 'package:flutter/material.dart';
@@ -13,7 +13,7 @@ import 'package:hobby_atlas/screens/a_home_screen.dart';
 import 'package:hobby_atlas/screens/b_search_screen.dart';
 import 'package:hobby_atlas/screens/c_channel_screen.dart';
 import 'package:hobby_atlas/screens/f_collection_screen.dart';
-import 'package:hobby_atlas/screens/h_calendar_screen.dart';
+import 'package:hobby_atlas/screens/g_guide_tab.dart';
 import 'package:hobby_atlas/screens/k_settings_screen.dart';
 import 'package:hobby_atlas/screens/s_app_shell.dart';
 import 'package:hobby_atlas/screens/u_social.dart' show MyAvatar;
@@ -52,7 +52,7 @@ ChannelBar _bar(WidgetTester tester, Type screen) => tester.widget<ChannelBar>(
 );
 
 Map<Type, String> _selected(WidgetTester tester) => {
-  for (final t in [HomeScreen, SearchScreen, CalendarScreen, CollectionScreen]) t: _bar(tester, t).selected,
+  for (final t in [HomeScreen, SearchScreen, GuideTabScreen, CollectionScreen]) t: _bar(tester, t).selected,
 };
 
 void main() {
@@ -64,7 +64,7 @@ void main() {
     await _settle(tester);
     expect(_selected(tester).values.toSet(), {'gundam'});
 
-    _bar(tester, CalendarScreen).onSelect('beyblade');
+    _bar(tester, GuideTabScreen).onSelect('beyblade');
     await _settle(tester);
     expect(_selected(tester).values.toSet(), {'beyblade'});
 
@@ -82,7 +82,7 @@ void main() {
     expect(_selected(tester), {
       HomeScreen: 'gundam',
       SearchScreen: allChannelId,
-      CalendarScreen: allChannelId,
+      GuideTabScreen: allChannelId,
       CollectionScreen: allChannelId,
     });
     _bar(tester, SearchScreen).onSelect('pokemon');

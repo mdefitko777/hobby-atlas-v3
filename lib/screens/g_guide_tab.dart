@@ -1,0 +1,146 @@
+// 화면 G0: 아래 탭 "도감" — 컬렉션 안의 탭이던 도감을 아래 탭 하나로 (2026-12-28 대개편).
+// 누르면 바로 내용: '전체' 채널이어도 고르는 단계 없이 셋째 줄 큰 탭(내 채널)에서 첫 채널의 도감.
+//
+// ┌──────── 디자인 가이드 대응표: G0 도감 탭 ───────────────────────────────────────────┐
+// │ 번호 │ Flutter 위젯명                     │ 비즈니스 명칭(한글)                    │ 원칙(P번호)   │
+// │ G0-1 │ ChannelHeader                      │ 아바타 줄 + 내 채널 바 (C-0 공용)       │ P04 · P06     │
+// │ G0-2 │ MainTabRow                         │ 셋째 줄 큰 탭: '전체'면 내 채널 → 그 도감 (고르는 칸 없이) │ P06 · P07 │
+// │ G0-3 │ MainTabRow.trailing FilterButton   │ 도감 필터 (상품 필터와 같은 틀, G-9) — 필터는 늘 오른쪽 끝 │ P04 · P07 │
+// │ G0-4 │ GuideView (g_guide_view)           │ 작품 · 세대 → 기체 칸 (G-3 ~ G-8 그대로) │ P01 · P06     │
+// └────────────────────────────────────────────────────────────────────────────────┘
+// 전환: 큰 탭 → 같은 자리에서 그 채널 도감(setState). 칸 · 시트 · 상세는 GuideView 그대로.
+// 찾기: 위 줄 🔍 가 이 도감을 범위로 연다 (앱 셸 searchScopeOf).
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../channels.dart';
+import '../l10n/l10n.dart';
+import '../widgets.dart';
+import 'c_channel_screen.dart';
+import 'g_guide_view.dart';
+
+class GuideTabScreen extends StatefulWidget {
+  const GuideTabScreen({
+    super.key,
+    required this.myChannels,
+    required this.onMyChannelsChanged,
+    this.channel,
+    this.onChannelChanged,
+    this.leading,
+    this.loaders = const Loaders(),
+  });
+
+  final List<String> myChannels;
+  final ValueChanged<List<String>> onMyChannelsChanged;
+  final String? channel;
+  final ValueChanged<String>? onChannelChanged;
+  final Widget? leading;
+  final Loaders loaders;
+
+  @override
+  State<GuideTabScreen> createState() => _GuideTabScreenState();
+}
+
+class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
+  /// G-9 도감 필터 (채널을 바꾸면 GuideView 가 새 칸으로 채운다)
+  final _filter = GuideFilterController();
+
+  /// G0-2 '전체' 채널에서 보고 있는 도감 (내 채널 하나)
+  String? _picked;
+
+  @override
+  List<String> get myChannels => widget.myChannels;
+
+  @override
+  String? get shellChannel => widget.channel;
+
+  @override
+  ValueChanged<String>? get onShellChannel => widget.onChannelChanged;
+
+  @override
+  void loadScope(List<String> ids) {} // 도감은 GuideView 가 채널마다 부른다
+
+  @override
+  void initState() {
+    super.initState();
+    initScope();
+  }
+
+  @override
+  void didUpdateWidget(GuideTabScreen old) {
+    super.didUpdateWidget(old);
+    syncScope();
+  }
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
+
+  /// 지금 보는 도감의 채널 ('전체'면 큰 탭에서 고른 것, 처음은 첫 내 채널)
+  String? get _guideChannel {
+    if (channel != allChannelId) return channel;
+    if (myChannels.isEmpty) return null;
+    final p = _picked;
+    return p != null && myChannels.contains(p) ? p : myChannels.first;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ch = _guideChannel;
+    return Column(
+      children: [
+        ChannelHeader(
+          // G0-1 P04
+          leading: widget.leading,
+          myChannels: widget.myChannels,
+          selected: channel,
+          onSelect: selectChannel,
+          onMyChannelsChanged: widget.onMyChannelsChanged,
+        ),
+        CollapsingHeader(
+          step: 2,
+          child: MainTabRow(
+            // G0-2 큰 탭: '전체'면 내 채널, 채널을 골랐으면 그 채널 하나 — G0-3 필터는 그 줄 오른쪽 끝
+            tabs: [
+              for (final id in channel == allChannelId ? myChannels : [channel])
+                MainTab(id: id, label: tr(channelOf(id).label), icon: Icons.auto_awesome_mosaic_outlined),
+            ],
+            selected: ch ?? '',
+            onSelect: (id) => setState(() => _picked = id), // STATE: 큰 탭 → 그 채널 도감
+            trailing: ListenableBuilder(
+              listenable: _filter,
+              builder: (context, _) => FilterButton(
+                count: _filter.filter.count,
+                onTap: ch == null
+                    ? null
+                    : () async {
+                        await _filter.openSheet(context); // STATE: 도감 필터 → 칸
+                        if (mounted) setState(() {});
+                      },
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ch == null
+              ? EmptyView(
+                  icon: Icons.auto_awesome_mosaic_outlined,
+                  message: tr('내 채널이 비어 있어요'),
+                  detail: tr('채널 관리에서 채널을 추가하면 도감을 볼 수 있어요'),
+                )
+              : GuideView(
+                  // G0-4
+                  key: ValueKey('guide-$ch'),
+                  channel: ch,
+                  myChannels: widget.myChannels,
+                  onPickChannel: selectChannel,
+                  loaders: widget.loaders,
+                  filter: _filter,
+                ),
+        ),
+      ],
+    );
+  }
+}

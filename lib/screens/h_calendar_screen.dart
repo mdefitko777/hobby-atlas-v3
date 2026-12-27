@@ -184,8 +184,12 @@ class CalendarScreen extends StatefulWidget {
     this.channel,
     this.onChannelChanged,
     this.leading,
+    this.showHeader = true,
     this.loaders = const Loaders(),
   });
+
+  /// false = 홈 안 캘린더 탭: 채널 바 · 큰 탭은 홈이 그리고 여기는 그 아래부터 (2026-12-28 대개편)
+  final bool showHeader;
 
   final List<String> myChannels;
   final ValueChanged<List<String>> onMyChannelsChanged;
@@ -500,14 +504,15 @@ class _CalendarScreenState extends State<CalendarScreen> with ChannelScope, Sing
   Widget build(BuildContext context) {
     return Column(
       children: [
-        ChannelHeader(
-          // H-1 P04
-          leading: widget.leading,
-          myChannels: widget.myChannels,
-          selected: channel,
-          onSelect: selectChannel,
-          onMyChannelsChanged: widget.onMyChannelsChanged,
-        ),
+        if (widget.showHeader)
+          ChannelHeader(
+            // H-1 P04
+            leading: widget.leading,
+            myChannels: widget.myChannels,
+            selected: channel,
+            onSelect: selectChannel,
+            onMyChannelsChanged: widget.onMyChannelsChanged,
+          ),
         Expanded(
           child: FutureBuilder<_CalData>(
             future: _future,

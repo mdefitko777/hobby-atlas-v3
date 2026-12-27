@@ -238,12 +238,14 @@ void main() {
     expect((po.seriesLabel, trData('한정')), ('포켓몬', '한정'));
   });
 
-  testWidgets('앱 셸: 홈 · 검색 · 캘린더 · 컬렉션 · 검색 덮개 · 서랍 · 사용법', (t) async {
+  testWidgets('앱 셸: 홈 · 종류 · 도감 · 컬렉션 · 캘린더 · 검색 덮개 · 서랍 · 사용법', (t) async {
     await show(t, '홈', AppShell(loaders: fakeLoaders, notify: NotifyStore.memory()));
     for (final (name, icon) in [
-      ('검색', Icons.search),
+      ('종류', Icons.category_outlined),
+      ('도감', Icons.menu_book_outlined),
+      ('컬렉션', Icons.space_dashboard_outlined),
+      ('홈', Icons.home_outlined),
       ('캘린더', Icons.calendar_today_outlined),
-      ('컬렉션', Icons.auto_awesome_mosaic_outlined),
     ]) {
       await tap(t, name, find.byIcon(icon).last);
     }
@@ -272,9 +274,16 @@ void main() {
 
   testWidgets('검색: 탭 · 검색어 · 기체별 묶기 · 결과 없음', (t) async {
     await explore(t, '검색', search);
-    for (final v in ['view-1', 'view-2']) {
-      await tap(t, '검색 $v', find.byKey(ValueKey(v)));
-    }
+    await show(t, '검색', search());
+    await tap(
+      t,
+      '종류 분류',
+      find
+          .byWidgetPredicate(
+            (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('main-tab-gundam/'),
+          )
+          .first,
+    );
     await explore(t, '검색 덮개', () => search(overlay: true));
     await show(t, '검색 덮개', search(overlay: true));
     await t.enterText(find.byType(TextField), '스트라이크');
@@ -330,7 +339,7 @@ void main() {
     );
     await explore(t, '컬렉션', build);
     await show(t, '컬렉션', build());
-    for (final k in ['tab-preorder', 'tab-owned', 'tab-guide']) {
+    for (final k in ['tab-preorder', 'tab-owned', 'tab-mypage']) {
       await tap(t, '컬렉션 $k', find.byKey(ValueKey(k)));
     }
   });

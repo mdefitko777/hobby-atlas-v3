@@ -79,7 +79,7 @@ class ListTools extends ChangeNotifier {
   }
 }
 
-/// 도구 줄 오른쪽 세 칸: 필터 · 격자 · 목록. [pool] = 필터 시트가 개수를 세는 상품 (null 이면 필터 없음 = 옅게).
+/// 도구 줄 오른쪽 두 칸: 격자/목록(한 칸) · 필터. [pool] = 필터 시트가 개수를 세는 상품 (null 이면 필터 없음 = 옅게).
 /// 좋아요 · 구매함 · 발매 예정 · 나라 아이콘 줄은 필터 시트 맨 위에 (2026-11-21 검색창 아래 줄을 시트로 되돌림).
 /// 작품을 바꿀 때 이어 쓴 조건이 있으면 아이콘 바로 왼쪽에 「이어 씀 n ×」 (줄은 늘지 않는다)
 class ListToolIcons extends StatelessWidget {
@@ -93,14 +93,12 @@ class ListToolIcons extends StatelessWidget {
     builder: (context, _) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 보기 바꾸기 먼저 — 필터는 모든 화면에서 오른쪽 끝 (2026-12-11 주인)
-        ViewIconToggle(
-          mine: !tools.grid,
-          onChanged: (list) => tools.setGrid(!list), // STATE: 보기 방식
-          allIcon: Icons.grid_view_outlined,
-          mineIcon: Icons.view_list_outlined,
-          allTip: tr('격자'),
-          mineTip: tr('목록'),
+        // 격자/목록은 한 칸(누르면 바뀜) — 오른쪽부터 필터 · (정렬) · 격자/목록 자리가 정해져 있다 (2026-12-28 대개편)
+        ToolIcon(
+          key: const ValueKey('grid-list-toggle'),
+          icon: tools.grid ? Icons.view_list_outlined : Icons.grid_view_outlined,
+          tip: tr(tools.grid ? '목록' : '격자'),
+          onTap: () => tools.setGrid(!tools.grid), // STATE: 보기 방식
         ),
         CarryNote(
           carry: tools.carry,

@@ -110,16 +110,14 @@ void main() {
 
   // 2026-11-21 주인: 탭에서 검색창을 빼고 아이콘만 오른쪽에 (찾기는 위 줄 🔍 하나).
   // 탭마다 세 칸까지 · 오른쪽 끝 자리가 같다 — 넷째 아이콘이 생기면 이 테스트가 막는다
-  testWidgets('아이콘 줄: 홈 · 검색 · 캘린더 · 컬렉션 모두 검색창 없이 오른쪽 끝에 세 칸까지', (tester) async {
-    final counts = <int>[];
+  testWidgets('아이콘 줄: 홈 · 종류 · 캘린더 · 컬렉션 모두 검색창 없이 필터가 오른쪽 끝 같은 자리', (tester) async {
     final rights = <double>{};
     Future<void> measure(Widget screen) async {
       await _pump(tester, Scaffold(body: screen));
       expect(find.byType(GpSearchBar), findsNothing);
-      final row = find.byType(ToolRow).first;
-      final icons = find.descendant(of: row, matching: find.byType(ToolIcon));
-      counts.add(icons.evaluate().length);
-      rights.add(tester.getTopRight(icons.last).dx);
+      // 필터는 늘 오른쪽 끝 (2026-12-28 대개편: 오른쪽부터 필터 · 정렬 · 격자/목록 · 그 화면 도구)
+      final filter = find.byType(FilterButton).first;
+      rights.add(tester.getTopRight(filter).dx);
     }
 
     await measure(HomeScreen(myChannels: const ['gundam'], onMyChannelsChanged: (_) {}, loaders: fakeLoaders));
@@ -135,9 +133,6 @@ void main() {
     await measure(
       SearchScreen(myChannels: const ['gundam'], onMyChannelsChanged: (_) {}, onCamera: () {}, loaders: fakeLoaders),
     );
-    // 홈 = 필터 · 캘린더 = 필터 (전체 일정 · 내 일정 은 탭 줄로 옮겼다, 2026-11-21) ·
-    // 컬렉션 = 정렬 · 편집 · 필터 (편집 중에는 정렬 자리에 휴지통) · 검색 = 필터 · 격자 · 목록
-    expect(counts, [1, 1, 3, 3]);
     expect(rights, hasLength(1));
   });
 

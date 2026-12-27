@@ -5,7 +5,7 @@
 //
 // ┌──────── 디자인 가이드 대응표: R-HT 하트 모음 ────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명            │ 비즈니스 명칭(한글)                     │ 원칙(P번호) │
-// │ HT-1  │ _LevelTile × 3            │ 단계 칸: ♥♥♥ · ♥♥ · ♥ + 장 수 (누르면 그 단계) │ P02         │
+// │ HT-1  │ _LevelTile × 3            │ 단계 밑줄 탭: ♥♥♥ n · ♥♥ n · ♥ n (누르면 그 단계) │ P02         │
 // │ HT-2  │ SliverGrid TagCell        │ 그 단계 태그 그림 · 이름 (누르면 태그 상세)    │ P01         │
 // │ HT-3  │ _AddTile                  │ 추가 — 여러 장 고르기 (HeartPickScreen)         │ P01         │
 // │ HT-4  │ HeartBulkBar              │ 고른 태그 → 다른 단계 · 하트 삭제               │ P05         │
@@ -173,13 +173,12 @@ class _HeartScreenState extends State<HeartScreen> {
           ),
         if (!both)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 14),
+            padding: const EdgeInsets.fromLTRB(Gp.gutter - 6, 2, Gp.gutter, 10),
             sliver: SliverToBoxAdapter(
               child: Row(
                 children: [
                   for (var n = maxTagHearts; n >= 1; n--) ...[
-                    if (n < maxTagHearts) const SizedBox(width: 8),
-                    Expanded(
+                    Flexible(
                       child: _LevelTile(
                         key: ValueKey('heart-level-$n'),
                         level: n,
@@ -296,7 +295,7 @@ class _HeartScreenState extends State<HeartScreen> {
   }
 }
 
-/// HT-1 단계 칸 — 하트 그림 + 장 수
+/// HT-1 단계 탭 — 하트 그림 + 장 수 + 고른 것만 밑줄
 class _LevelTile extends StatelessWidget {
   const _LevelTile({
     super.key,
@@ -310,28 +309,45 @@ class _LevelTile extends StatelessWidget {
   final bool selected, friend;
   final VoidCallback onTap;
 
+  // 상자 대신 밑줄 탭 (♥♥♥ 5 · ♥♥ 0 · ♥ 0) — 도감 작은 탭 줄과 같은 모양 (2026-12-28 주인)
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
     label: trf('하트 {n}', {'n': '$level'}),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(Gp.radius),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Gp.radius),
-          border: Border.all(color: selected ? Gp.accent : Gp.line, width: selected ? 2 : 1),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: ExcludeSemantics(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              HeartLevel(level, size: 16, compact: true, friend: friend),
-              const SizedBox(height: 4),
-              Text(
-                '$count',
-                style: TextStyle(fontSize: Gp.t19, fontWeight: FontWeight.w700, color: Gp.ink),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Opacity(
+                    opacity: selected ? 1 : 0.45,
+                    child: HeartLevel(level, size: 14, compact: true, friend: friend),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: Gp.t14,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                      color: selected ? Gp.ink : Gp.faint,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                height: 2,
+                width: selected ? 28 : 0,
+                color: Gp.accent,
               ),
             ],
           ),
@@ -341,7 +357,7 @@ class _LevelTile extends StatelessWidget {
   );
 }
 
-/// HT-3 추가 칸 — 점선 테두리 + 아이콘 + 글자 (처음 나오는 곳이라 글자도)
+/// HT-3 추가 칸 — 회색 + 칸 (앱 전체 빈 칸과 같은 모양)
 class _AddTile extends StatelessWidget {
   const _AddTile({required this.onTap});
   final VoidCallback onTap;
@@ -350,35 +366,18 @@ class _AddTile extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: tr('추가'),
-    child: InkWell(
-      key: const ValueKey('heart-add'),
-      borderRadius: BorderRadius.circular(Gp.radius),
-      onTap: onTap,
-      child: Column(
-        children: [
-          AspectRatio(
-            aspectRatio: 1 / 1.15,
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Gp.radius),
-                border: Border.all(color: Gp.accent, width: 1.2),
-              ),
-              child: ExcludeSemantics(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.add, size: 28, color: Gp.accent),
-                    const SizedBox(height: 2),
-                    Text(
-                      tr('추가'),
-                      style: TextStyle(fontSize: Gp.t12, color: Gp.accent),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+    // 빈 칸은 앱 전체 한 모양: 회색 바탕 · 테두리 없음 · 회색 + · 글자 없음 (순위 상대 칸과 같게, 2026-12-28)
+    child: AspectRatio(
+      aspectRatio: 1 / 1.15,
+      child: Material(
+        color: Gp.soft,
+        borderRadius: BorderRadius.circular(Gp.radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('heart-add'),
+          onTap: onTap,
+          child: Icon(Icons.add, size: 28, color: Gp.muted),
+        ),
       ),
     ),
   );

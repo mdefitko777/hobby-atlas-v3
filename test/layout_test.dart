@@ -134,7 +134,14 @@ void main() {
 
       testWidgets('앱 셸 · 탭 4개 돌기', (tester) async {
         await _show(tester, s.value, AppShell(loaders: fakeLoaders));
-        for (final icon in [Icons.search, Icons.calendar_today_outlined, Icons.auto_awesome_mosaic_outlined]) {
+        // 아래 탭: 홈 · 종류 · (카메라) · 도감 · 컬렉션 (2026-12-28 대개편) — 홈 안 캘린더 큰 탭도
+        for (final icon in [
+          Icons.category_outlined,
+          Icons.menu_book_outlined,
+          Icons.space_dashboard_outlined,
+          Icons.home_outlined,
+          Icons.calendar_today_outlined,
+        ]) {
           await tester.tap(find.byIcon(icon).last);
           for (var i = 0; i < 5; i++) {
             await tester.pump(const Duration(milliseconds: 300));
@@ -195,7 +202,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byKey(const ValueKey('tab-guide')));
+      await tester.tap(find.byKey(const ValueKey('tab-mypage')));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 300));
       }

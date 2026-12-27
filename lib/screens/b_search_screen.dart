@@ -48,7 +48,8 @@ import 'c_channel_screen.dart';
 import 'd_kit_detail_screen.dart';
 import 'guide/guide_search.dart';
 import 'j_announcement_screen.dart' show openAnnouncement;
-import 'b_category_products.dart' show WaveStrip;
+import 'b_category_products.dart' show CategoryProductsScreen, WaveStrip;
+import '../logic/category_browse.dart' show TypeEntry, typeSections;
 import 'o_see_all_screen.dart';
 import 'r_mezastar_screen.dart' show TagSearchSection;
 
@@ -58,6 +59,16 @@ const sentenceExamples = ['샤아 전용 자쿠 HG', '수성의 마녀 에어리
 /// 중국어 화면의 예시 — 위와 같은 순서 · 같은 뜻 (설명으로 찾기가 중국어도 읽어 같은 낱말이 잡힌다, test/sentence_search_zh_test.dart)
 const sentenceExamplesZh = ['夏亚专用 扎古 HG', '水星的魔女 风灵 HG', '伊布 玩偶', '龙 战刃 陀螺'];
 
+/// B-26 검색 범위 — 🔍 를 누른 화면의 범위 (HG · SEED 도감 · 내 것 …). 검색창 왼쪽에 로고(없으면 아이콘) + 이름 + ×,
+/// × 를 누르면 그 채널 전체에서 찾는다 (2026-12-28 대개편)
+class SearchScope {
+  const SearchScope({required this.label, required this.test, this.image = '', this.icon = Icons.filter_center_focus});
+  final String label;
+  final String image;
+  final IconData icon;
+  final bool Function(Kit) test;
+}
+
 /// B-0 검색 덮개 열기 — 아래 탭 · 카메라 단추 · 반반 화면까지 덮는 쌓기 화면 (위 줄 🔍 · 컬렉션 빈 화면 · 카메라 결과
 /// 「이름으로 검색」 · 공유로 찾기). 내 채널은 기기 기록에서 읽어 덮개 안에서 채널을 고치면 바로 따라간다
 Future<void> openSearch(
@@ -66,6 +77,7 @@ Future<void> openSearch(
   ValueChanged<String>? onChannelChanged,
   required ValueChanged<List<String>> onMyChannelsChanged,
   required VoidCallback onCamera,
+  SearchScope? scope,
   Loaders loaders = const Loaders(),
 }) {
   final store = Marks.read(context).store;
@@ -86,6 +98,7 @@ Future<void> openSearch(
                 onChannelChanged?.call(id);
               },
               onCamera: onCamera,
+              scope: scope,
               loaders: loaders,
             ),
           ),
@@ -105,8 +118,16 @@ class SearchScreen extends StatefulWidget {
     required this.onCamera,
     this.overlay = false,
     this.leading,
+    this.scope,
+    this.onScope,
     this.loaders = const Loaders(),
   });
+
+  /// B-26 덮개: 처음 범위 (× 로 지울 수 있다)
+  final SearchScope? scope;
+
+  /// B-26 아래 탭 "종류": 큰 탭을 바꾸면 앱 셸에 지금 범위를 알린다 (🔍 가 그 범위로 열린다)
+  final ValueChanged<SearchScope?>? onScope;
 
   final List<String> myChannels;
   final ValueChanged<List<String>> onMyChannelsChanged;
@@ -132,6 +153,9 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
   final _focus = FocusNode();
   String _query = '';
   late Future<List<Kit>> _future;
+
+  /// B-26 지금 찾는 범위 (덮개만, × 로 지움)
+  late SearchScope? _scope = widget.scope;
 
   /// 설명으로 찾기 결과 (같은 검색어 · 같은 목록이면 다시 세지 않는다 — 8,800개 × 낱말)
   (String, List<Kit>, List<SentenceHit>)? _sentence;
@@ -168,8 +192,11 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
   final _tools = ListTools();
   List<Kit>? _all;
 
-  /// B-14 둘러보기 탭: 0 = 전체(처음), 1 = 종류, 2 = 세대
-  int _view = 0;
+  /// B-14 둘러보기 탭: 0 = 전체(처음), 1 = 종류, 2 = 세대 (대개편 뒤 아래 탭은 늘 0 — 종류는 큰 탭, 세대는 필터의 작품)
+  int get _view => 0;
+
+  /// B-25 아래 탭 "종류" 큰 탭: '' = 전체 상품, 아니면 '채널/분류 키' (2026-12-28 대개편)
+  String _cat = '';
 
   /// B-13 결과를 기체별로 묶기
   bool _grouped = false;
@@ -259,7 +286,9 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
           }
           // 탭 = 둘러보기(B-14). 덮개 = 검색어가 없으면 최근 · 자주 찾은 · 설명으로 찾기(자판을 내려도 그대로), 있으면 결과
           if (!widget.overlay) return _browse(snap.data!);
-          return _query.isEmpty ? _idle(snap.data!) : _results(snap.data!);
+          final sc = _scope;
+          final kits = sc == null ? snap.data! : snap.data!.where(sc.test).toList();
+          return _query.isEmpty ? _idle(kits) : _results(kits);
         },
       ),
     );
@@ -271,24 +300,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
       onSelect: selectChannel,
       onMyChannelsChanged: widget.onMyChannelsChanged,
     );
-    if (!widget.overlay) {
-      // 아래 탭: 채널 바 · [전체 · 종류 · 세대 + 아이콘] 한 줄 — 검색창은 위 줄 🔍 의 덮개에만.
-      // 탭 줄은 채널 바가 접힌 뒤에도 더 내려 읽으면 함께 접힌다 (CollapsingHeader step 2)
-      return Column(
-        children: [
-          header,
-          CollapsingHeader(
-            step: 2,
-            child: ToolRow(
-              // B-14 · B-17 (레고 채널이면 아이콘 앞에 B-16 범위)
-              leading: _viewTabs(),
-              tools: [if (channel == 'lego') _legoScopeButton(), tools],
-            ),
-          ),
-          body,
-        ],
-      );
-    }
+    if (!widget.overlay) return _typeTab(header, tools);
     return Column(
       children: [
         Padding(
@@ -304,6 +316,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                 onPressed: () => Navigator.maybePop(context),
                 icon: Icon(Icons.arrow_back, color: Gp.ink),
               ),
+              if (_scope case final sc?) _scopeChip(sc),
               Expanded(
                 child: GpSearchBar(
                   controller: _controller,
@@ -325,27 +338,123 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
     );
   }
 
-  /// B-14 전체 · 종류 · 세대 — 아이콘 줄 왼쪽 (컬렉션 탭 줄과 같은 자리). 채널 바보다 작은 글씨 · 밑줄 없이:
-  /// 고른 것은 굵기 · 색으로 (한 화면에 밑줄은 채널 바에만 — 2026-11-21 주인).
-  /// 작은 폰 · 큰 글씨에서 넘치면 옆으로 밀어 본다 (컬렉션 탭 줄과 같게)
-  Widget _viewTabs() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    physics: const ClampingScrollPhysics(),
+  /// B-26 검색창 왼쪽 범위 표시 — 로고(없으면 아이콘) + 이름 + × (캡슐 없이 글자만)
+  Widget _scopeChip(SearchScope sc) => Padding(
+    padding: const EdgeInsets.only(right: 4),
     child: Row(
+      key: const ValueKey('search-scope'),
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (i, label) in const ['전체', '종류', '세대'].indexed)
-          UnderlineTab(
-            key: ValueKey('view-$i'),
-            label: tr(label),
-            fontSize: 13, // 채널 바(Gp.t16)보다 작게 — 두 줄이 똑같아 보이지 않게
-            underline: false,
-            selected: _view == i,
-            // 첫 탭 글자는 채널 바 글자와 같은 자리 (ToolRow 가 왼쪽 16 을 준다)
-            padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 8, 8, 8, 8),
-            onTap: () => setState(() => _view = i), // STATE: 둘러보기 → 전체 · 종류 · 세대
+        if (sc.image.isNotEmpty)
+          SizedBox(width: 40, height: 22, child: AppImage(sc.image, fit: BoxFit.contain))
+        else
+          Icon(sc.icon, size: Gp.iS, color: Gp.accent),
+        const SizedBox(width: 4),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 84),
+          child: Text(
+            sc.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: Gp.t12, color: Gp.accent, fontWeight: FontWeight.w600),
           ),
+        ),
+        InkWell(
+          key: const ValueKey('search-scope-clear'),
+          onTap: () => setState(() => _scope = null), // STATE: 범위 지우기 → 채널 전체에서 찾기
+          child: SizedBox.square(
+            dimension: 32,
+            child: Icon(Icons.close, size: Gp.iS, color: Gp.muted),
+          ),
+        ),
       ],
     ),
+  );
+
+  /// B-25 이 범위(채널들)의 분류 — 큰 탭 하나씩 (공식 라인 로고, 없으면 글자)
+  List<(String id, String channel, TypeEntry entry)> _catsOf(List<Kit> kits) {
+    final byChannel = <String, List<Kit>>{};
+    for (final k in kits) {
+      (byChannel[k.franchiseId] ??= []).add(k);
+    }
+    return [
+      for (final ch in scopeIds)
+        for (final sec in typeSections(ch, byChannel[ch] ?? const []))
+          for (final e in sec.entries) ('$ch/${e.key}', ch, e),
+    ];
+  }
+
+  /// B-25 아래 탭 "종류": 채널 바 → 큰 탭(전체 + 분류 로고) → 작은 탭(세부 시리즈) + 아이콘 → 상품
+  Widget _typeTab(Widget header, Widget tools) => Column(
+    children: [
+      header,
+      Expanded(
+        child: FutureBuilder<List<Kit>>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) return const LoadingView(); // B-8
+            if (snap.hasError) {
+              return ErrorView(message: '${snap.error}', onRetry: () => setState(reloadScope));
+            }
+            final cats = _catsOf(snap.data!);
+            final cur = cats.where((c) => c.$1 == _cat).firstOrNull;
+            final mainRow = MainTabRow(
+              tabs: [
+                MainTab(id: '', label: tr('전체'), icon: Icons.apps),
+                for (final (id, ch, e) in cats)
+                  MainTab(
+                    id: id,
+                    label: e.label,
+                    image: (lineCoverStyles[ch]?[e.key]?.logo ?? false) ? (lineCovers[ch]?[e.key] ?? '') : '',
+                  ),
+              ],
+              selected: cur?.$1 ?? '',
+              onSelect: (id) {
+                setState(() => _cat = id); // STATE: 큰 탭 → 그 분류 상품
+                final c = cats.where((c) => c.$1 == id).firstOrNull;
+                final ids = {for (final k in c?.$3.kits ?? const <Kit>[]) k.id};
+                widget.onScope?.call(
+                  c == null
+                      ? null
+                      : SearchScope(
+                          label: c.$3.label,
+                          image: (lineCoverStyles[c.$2]?[c.$3.key]?.logo ?? false)
+                              ? (lineCovers[c.$2]?[c.$3.key] ?? '')
+                              : '',
+                          icon: Icons.category_outlined,
+                          test: (k) => ids.contains(k.id),
+                        ),
+                );
+              },
+              // 전체 상품: 아이콘은 이 줄 오른쪽 끝 (레고면 그 앞에 B-16 범위)
+              trailing: cur == null
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [if (channel == 'lego') _legoScopeButton(), tools])
+                  : null,
+            );
+            return Column(
+              children: [
+                CollapsingHeader(step: 2, child: mainRow),
+                Expanded(
+                  child: cur == null
+                      ? _browse(snap.data!)
+                      : CategoryProductsScreen(
+                          // B-23 같은 화면을 탭 안에 (찾기 칸 없이, 찾기는 위 줄 🔍)
+                          key: ValueKey('cat-${cur.$1}'),
+                          embedded: true,
+                          title: cur.$3.label,
+                          image: lineCovers[cur.$2]?[cur.$3.key] ?? '',
+                          kits: cur.$3.kits,
+                          loaders: widget.loaders,
+                          filter: _tools.filter,
+                          groupByUnit: cur.$2 == 'gundam',
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    ],
   );
 
   /// B-16 레고 범위 — 설정에 있던 것을 레고 채널 안으로 (2026-11-12). 아이콘 줄은 모든 탭이 세 칸까지라

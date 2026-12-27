@@ -88,7 +88,11 @@ void main() {
       await _pump(tester, store, screen());
       expect(find.byKey(const ValueKey('tab-preorder')), findsNothing); // 예약이 없으면 탭도 없다
       for (final t in ['tab-liked', 'tab-owned']) {
-        expect(tester.widget<UnderlineTab>(find.byKey(ValueKey(t))).count, isNull);
+        // 탭에 수 없음 — 큰 탭 글자에 숫자가 붙지 않는다
+        expect(
+          find.descendant(of: find.byKey(ValueKey(t)), matching: find.textContaining(RegExp(r'\d'))),
+          findsNothing,
+        );
       }
       await tester.tap(find.byKey(const ValueKey('tab-owned')));
       await _settle(tester);

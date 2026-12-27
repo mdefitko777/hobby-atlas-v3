@@ -11,12 +11,11 @@
 // │ A-7  │ LoadingView / ErrorView / EmptyView │ 불러오는 중 · 오류 · 빈 채널           │ P01 · P09     │
 // │ A-8  │ 흰 띠(섹션마다) + 머리카락 줄        │ 줄과 줄 사이 층 구분                   │ P08 · P04     │
 // │ A-9  │ ProductTile 의 QuickMarks (리본 · ♡)  │ 좋아요 · 구매함 바로 담기 (앱 전체 한 벌)  │ P07 · P04     │
-// │ A-10 │ UnderlineTab 두 칸 (밑줄 없음)       │ 새 소식 · My Page 바꾸기 (A-2 줄 왼쪽)   │ P07 · P02     │
-// │ A-21 │ MyPageView (a_my_page.dart)        │ 내 숫자 줄 · 좋아요 · 구매함 · 특별 관심 · 내 것 거르기 (A-21~25 는 그 파일 대응표에) │ P01 · P07 │
+// │ A-10 │ MainTabRow 두 칸 (셋째 줄)           │ 새 소식 · 캘린더 (캘린더 = H 화면, 머리 아래부터) │ P07 · P02 │
 // │ A-26 │ 서랍 › 사용법 (S-19, homeHelp)       │ 아이콘 뜻 한 줄씩                      │ P10           │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: › → 같은 탭 안에서 O 전체 목록(위쪽 머리 · 아이콘 줄은 그대로, 뒤로 = 홈). 상품 카드 → D 상품 상세(쌓기). 배너 · 예고 카드 → J 공식 예고 상세(쌓기).
-// 새 소식 ↔ My Page = 같은 자리에서 아래쪽만 바뀐다(쌓지 않음). My Page 의 숫자 · › → 컬렉션 탭 (CollectionJump, 앱 셸).
+// 새 소식 ↔ 캘린더 = 같은 자리에서 아래쪽만 바뀐다(쌓지 않음). My Page 는 컬렉션 첫 탭 (2026-12-28 대개편).
 // 줄 안에는 날짜·가격을 쓰지 않는다 — 궁금하면 눌러서 상세에서 본다 (P08).
 // 왜 이렇게: 홈은 버전 번호 · 총 개수 · IP 입구 카드 대신 "내 채널의 새 소식"만.
 import '../l10n/l10n.dart';
@@ -36,10 +35,9 @@ import '../marks.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'a_my_page.dart';
 import 'c_channel_screen.dart';
 import 'd_kit_detail_screen.dart';
-import 'f_collection_screen.dart' show CollectionJump;
+import 'h_calendar_screen.dart';
 import 'j_announcement_screen.dart';
 import 'o_see_all_screen.dart';
 
@@ -65,19 +63,11 @@ class HomeScreen extends StatefulWidget {
     this.channel,
     this.onChannelChanged,
     this.leading,
-    this.onJump,
-    this.onGoSearch,
     this.loaders = const Loaders(),
   });
 
   final List<String> myChannels;
   final ValueChanged<List<String>> onMyChannelsChanged;
-
-  /// My Page 의 숫자 · › → 컬렉션 탭 (앱 셸이 든다)
-  final ValueChanged<CollectionJump>? onJump;
-
-  /// My Page 가 비었을 때 「검색하러 가기」 → 검색 탭
-  final VoidCallback? onGoSearch;
 
   /// 앱 셸이 든 이 탭의 채널 · 고르면 셸에 알림 (채널 맞춰 보기, ChannelScope)
   final String? channel;
@@ -130,44 +120,28 @@ class _HomeScreenState extends State<HomeScreen> with ChannelScope {
   /// null = 홈, 아니면 홈 안에서 펼친 전체 목록 (O)
   HomeSection? _section;
 
-  /// A-10 false = 새 소식 · true = My Page
-  bool _mine = false;
+  /// A-10 false = 새 소식 · true = 캘린더 (My Page 는 컬렉션 첫 탭으로, 캘린더는 아래 탭에서 홈 안으로 — 2026-12-28 대개편)
+  bool _calendar = false;
 
-  /// My Page 안에서 거르기 (좋아요 · 구매함 풀) — 찾기는 위 줄 🔍
-  KitFilter _mineFilter = KitFilter();
-
-  void _setMine(bool v) {
-    if (_mine == v) return; // 보고 있는 탭을 또 눌러도 골라 둔 거르기는 그대로
-    setState(() {
-      _mine = v; // STATE: 새 소식 ↔ My Page (거르기는 비운다)
-      _mineFilter = KitFilter();
-      _mineCarry = null;
-    });
-  }
-
-  /// A-2 작품을 바꿀 때 이어 쓴 조건 (탭마다 따로) — 필터 아이콘 바로 왼쪽 「이어 씀 n」
+  /// A-2 작품을 바꿀 때 이어 쓴 조건 — 내용 위 한 줄 「이어 씀 n ×」
   FilterCarry? _homeCarry;
-  FilterCarry? _mineCarry;
 
-  /// 필터 시트 · 「이어 씀」 줄이 돌려준 조건으로 갈아 끼우기 (보고 있는 탭 것)
+  /// 필터 시트 · 「이어 씀」 줄이 돌려준 조건으로 갈아 끼우기
   void _setCarry(FilterCarry c) => setState(() {
-    if (_mine) {
-      _mineFilter = c.filter; // STATE: 필터 → My Page 목록
-      _mineCarry = c;
-    } else {
-      _homeFilter = c.filter; // STATE: 필터 → 홈 가로 줄
-      _homeCarry = c;
-    }
+    _homeFilter = c.filter; // STATE: 필터 → 홈 가로 줄
+    _homeCarry = c;
   });
 
-  Future<void> _openMineFilter() async {
-    final cat = Catalog.instance;
-    final pool = [
-      for (final id in UserStore.instance.idsWith(const {CollectStatus.wanted, CollectStatus.owned})) ?cat.byId[id],
-    ];
-    final picked = await pickKitFilterCarry(context, pool: pool, current: _mineFilter);
-    if (picked != null) _setCarry(picked);
-  }
+  /// A-10 셋째 줄 큰 탭 (아이콘 + 글자) — [trailing] 은 그 줄 오른쪽 끝 (새 소식의 필터)
+  Widget _mainTabs({Widget? trailing}) => MainTabRow(
+    tabs: [
+      MainTab(id: 'news', label: tr('새 소식'), icon: Icons.dashboard_outlined),
+      MainTab(id: 'calendar', label: tr('캘린더'), icon: Icons.calendar_today_outlined),
+    ],
+    selected: _calendar ? 'calendar' : 'news',
+    onSelect: (id) => setState(() => _calendar = id == 'calendar'), // STATE: 새 소식 ↔ 캘린더
+    trailing: trailing,
+  );
 
   /// 전체 목록의 필터 · 격자/목록 (위 아이콘 줄이 바꾼다)
   var _listTools = ListTools();
@@ -230,6 +204,31 @@ class _HomeScreenState extends State<HomeScreen> with ChannelScope {
   }
 
   Widget _page() {
+    if (_calendar) {
+      // H 캘린더 — 채널 바 · 큰 탭은 홈 것 그대로, 그 아래(전체 일정 · 내 일정 + 필터)부터 캘린더 화면
+      return Column(
+        children: [
+          ChannelHeader(
+            leading: widget.leading,
+            myChannels: widget.myChannels,
+            selected: channel,
+            onSelect: selectChannel,
+            onMyChannelsChanged: widget.onMyChannelsChanged,
+          ),
+          CollapsingHeader(step: 2, child: _mainTabs()),
+          Expanded(
+            child: CalendarScreen(
+              showHeader: false,
+              myChannels: widget.myChannels,
+              onMyChannelsChanged: widget.onMyChannelsChanged,
+              channel: channel,
+              onChannelChanged: selectChannel,
+              loaders: widget.loaders,
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       children: [
         ChannelHeader(
@@ -282,41 +281,37 @@ class _HomeScreenState extends State<HomeScreen> with ChannelScope {
         if (byId[id] case final k? when home(k)) k,
     ];
     final lists = {HomeSection.recent: recent, HomeSection.month: month, HomeSection.viewed: viewed};
-    // A-10 탭 줄 — 채널 바보다 작은 글씨 · 밑줄 없음 (한 화면에 밑줄은 채널 바 한 군데만)
-    Widget tab(String label, bool mine) => UnderlineTab(
-      label: label,
-      selected: _mine == mine,
-      fontSize: 13,
-      underline: false,
-      // 첫 탭 글자는 채널 바 글자와 같은 자리 (ToolRow 가 왼쪽 16 을 준다) — 검색 탭 줄과 같게
-      padding: EdgeInsets.fromLTRB(mine ? 8 : 0, 8, 8, 8),
-      onTap: () => _setMine(mine), // STATE: 탭 → 아래쪽 (새 소식 · My Page)
-    );
-    // A-2 탭 줄 + 아이콘 — 모든 탭과 같은 자리(아이콘은 오른쪽 끝), 검색창 없이
-    final tools = ToolRow(
-      leading: _section == null
-          // 아이콘 줄과 한 줄에 서니 좁은 화면 · 큰 글자에서는 옆으로 밀려 보인다 (채널 바와 같게)
-          ? SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const ClampingScrollPhysics(),
-              child: Row(children: [tab(tr('새 소식'), false), tab(tr('My Page'), true)]),
-            )
-          : null,
-      tools: [
-        if (_section case final sec?)
-          ListToolIcons(tools: _listTools, pool: sec == HomeSection.announcements ? null : lists[sec] ?? const [])
-        else ...[
-          // 작품을 바꿔 이어 쓴 조건이 있으면 필터 아이콘 왼쪽에 글자 + × (줄은 늘지 않는다)
-          CarryNote(carry: _mine ? _mineCarry : _homeCarry, onChanged: _setCarry),
-          if (_mine)
-            FilterButton(count: _mineFilter.count, onTap: _openMineFilter) // A-25
-          else
-            FilterButton(count: _homeFilter.count, onTap: () => _openHomeFilter(data.kits)), // A-11
-        ],
-      ],
-    );
+    // A-2 · A-10 큰 탭 줄 + 오른쪽 끝 필터. 전체 목록(O)을 펼치면 그 목록의 아이콘 줄
+    final sec0 = _section;
+    final Widget tools = sec0 != null
+        ? ToolRow(
+            leading: const SizedBox.shrink(),
+            tools: [
+              ListToolIcons(
+                tools: _listTools,
+                pool: sec0 == HomeSection.announcements ? null : lists[sec0] ?? const [],
+              ),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _mainTabs(
+                trailing: FilterButton(count: _homeFilter.count, onTap: () => _openHomeFilter(data.kits)),
+              ),
+              // 작품을 바꿔 이어 쓴 조건 — 내용 위 한 줄 작은 글씨 (있을 때만)
+              if (_homeCarry != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                    child: CarryNote(carry: _homeCarry, onChanged: _setCarry),
+                  ),
+                ),
+            ],
+          );
     final ids = scopeIds;
-    if (!_mine && data.kits.isEmpty && data.announcements.isEmpty) {
+    if (data.kits.isEmpty && data.announcements.isEmpty) {
       final noData = ids.isNotEmpty && ids.every((id) => !channelOf(id).hasData);
       return _pinned(
         tools,
@@ -397,39 +392,30 @@ class _HomeScreenState extends State<HomeScreen> with ChannelScope {
         child: ListView(
           padding: EdgeInsets.only(bottom: navClearance(context)),
           children: [
-            if (_mine)
-              MyPageView(
-                // A-21~25
-                loaders: widget.loaders,
-                onJump: widget.onJump,
-                onGoSearch: widget.onGoSearch,
-                filter: _mineFilter,
-              ),
-            if (!_mine && heroes.isNotEmpty)
+            if (heroes.isNotEmpty)
               _HeroBanner(
                 // A-3 떠 있는 카드
                 items: heroes,
                 onTap: (a) => openAnnouncement(context, a, loaders: widget.loaders, list: heroes),
               ),
-            if (!_mine)
-              for (final row in rows)
-                if (row.items.isNotEmpty)
-                  SectionPanel(
-                    // A-8 흰 띠 + 머리카락 줄 = 층 구분 (상세와 같은 부품)
-                    padding: const EdgeInsets.only(bottom: 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SectionHeader(
-                          // A-5 P06
-                          row.title,
-                          subtitle: row.subtitle,
-                          onMore: row.onMore, // → O 전체 목록
-                        ),
-                        _HorizontalRow(row: row, loaders: widget.loaders), // A-6 P08
-                      ],
-                    ),
+            for (final row in rows)
+              if (row.items.isNotEmpty)
+                SectionPanel(
+                  // A-8 흰 띠 + 머리카락 줄 = 층 구분 (상세와 같은 부품)
+                  padding: const EdgeInsets.only(bottom: 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SectionHeader(
+                        // A-5 P06
+                        row.title,
+                        subtitle: row.subtitle,
+                        onMore: row.onMore, // → O 전체 목록
+                      ),
+                      _HorizontalRow(row: row, loaders: widget.loaders), // A-6 P08
+                    ],
                   ),
+                ),
           ],
         ),
       ),

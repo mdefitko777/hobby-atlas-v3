@@ -7,6 +7,7 @@
 //   tags          TagPill · SoftTag · DateTag · stageColor · AnnTag(예고 꼬리표: 단계 · 라이브 때 · 예약 때 · 비공식) · liveColor · preorderColor · unofficialColor
 //   buttons       RaisedCircleButton · TogglePill · GradientButton · ChipButton(상세의 빈 줄 대신 작은 버튼)
 //   rings         AccentRing · RingAvatar
+//   main_tabs     MainTabRow(셋째 줄 큰 탭: 공식 로고 · 아이콘 + 글자) · SubTabRow(넷째 줄 작은 탭)
 //   sections      SectionHeader · SectionPanel · UnderlineTab · PageDots · AccentBar · ListSummary(목록 맨 끝 합계)
 //   toolbar       GpSearchBar · ToolRow · ToolIcon · FilterButton · ViewIconToggle · FindBar · CarryNote(작품을 바꿀 때 이어 쓴 조건 「이어 씀 n ×」)
 //   header_collapse  HeaderCollapse · CollapsingHeader (살짝 내려 읽으면 채널 바, 또 살짝 밀면 탭 줄 — 앱 셸 하나가 정한다)
@@ -33,6 +34,7 @@ export 'widgets/icons.dart';
 export 'widgets/images.dart';
 export 'widgets/kit_filter_sheet.dart';
 export 'widgets/kit_progress.dart';
+export 'widgets/main_tabs.dart';
 export 'widgets/mark_overlay.dart';
 export 'widgets/rings.dart';
 export 'widgets/routes.dart';

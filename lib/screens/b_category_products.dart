@@ -63,7 +63,12 @@ class CategoryProductsScreen extends StatefulWidget {
     this.filter,
     this.groupByUnit = false,
     this.heroImage = '',
+    this.embedded = false,
   });
+
+  /// true = 아래 탭 "종류" 안 (2026-12-28 대개편): 제목 줄 · 찾기 칸 없이 작은 탭 + 아이콘 줄부터.
+  /// 찾기는 위 줄 🔍 가 이 분류를 범위로 연다
+  final bool embedded;
 
   /// 탄 화면: 맨 위 공식 라인업 그림 (상품과 함께 스크롤)
   final String heroImage;
@@ -117,9 +122,66 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     super.dispose();
   }
 
+  /// 대개편 넷째 줄: 왼쪽 작은 탭(세부 시리즈 · 탄) + 오른쪽 아이콘 (기체별 묶기 · 격자/목록 · 필터)
+  Widget _embeddedBody(List<Kit> kits) {
+    final waves = _waveMode;
+    final row = ToolRow(
+      leading: waves
+          ? SubTabRow(
+              labels: [
+                for (final t in _waveTabs)
+                  (
+                    t.name,
+                    switch (t) {
+                      WaveTab.regular => tr('탄'),
+                      WaveTab.ex => 'EX',
+                      WaveTab.limited => tr('한정'),
+                    },
+                  ),
+              ],
+              selected: _waveTab.name,
+              onSelect: (v) => setState(() => _waveTab = WaveTab.values.byName(v)), // STATE: 탄 줄 → 칸
+            )
+          : SubTabRow(
+              labels: [('', tr('전체')), for (final c in _choices) (c, c == pbChoice ? tr(c) : dataLabel(c))],
+              selected: _choice,
+              onSelect: (c) => setState(() => _choice = c), // STATE: 세부 시리즈 → 상품
+            ),
+      tools: [
+        if (widget.groupByUnit && !waves)
+          ToolIcon(
+            // B-23d 넷째 자리 = 이 화면만의 도구
+            key: const ValueKey('group-toggle'),
+            icon: _grouped ? Icons.account_tree : Icons.account_tree_outlined,
+            tip: tr('기체별 묶음'),
+            color: _grouped ? Gp.accent : null,
+            onTap: () => setState(() {
+              _grouped = !_grouped; // STATE: 기체별로 묶기
+              _index ??= widget.loaders.guideIndex().catchError((Object _) => GuideIndex.empty);
+            }),
+          ),
+        if (!waves) ListToolIcons(tools: _tools, pool: kits),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CollapsingHeader(step: 2, child: row),
+        Expanded(
+          child: waves
+              ? _waveBody()
+              : _grouped
+              ? _groupedBody(kits)
+              : _listBody(kits),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final kits = kitsOfChoice(widget.kits, _choice);
+    if (widget.embedded) return _embeddedBody(kits);
     return Scaffold(
       appBar: AppBar(
         title: Row(

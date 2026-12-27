@@ -30,17 +30,18 @@ import '../logic/preorder.dart';
 import '../marks.dart';
 import '../channels.dart';
 import '../data/catalog.dart';
+import '../data/user_store.dart';
 import '../l10n/l10n.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart';
 import 'd_kit_detail_screen.dart';
-import 'g_guide_view.dart';
+import 'a_my_page.dart';
 import 'r_mezastar_screen.dart' show TagCollectionSection;
 
-/// 내 정보 숫자를 눌렀을 때 열 곳 (guide = 아래 탭 "도감" — 앱 셸이 탭을 바꾼다)
-enum CollectionJump { liked, preorder, owned, guide }
+/// 내 정보 숫자를 눌렀을 때 열 곳 (guide = 아래 탭 "도감" — 앱 셸이 탭을 바꾼다, myPage = 컬렉션 첫 탭)
+enum CollectionJump { myPage, liked, preorder, owned, guide }
 
 /// 목록 탭: 좋아요 · 예약(좋아요 중 예약 기록이 있는 것) · 구매함
 enum _Tab { liked, preorder, owned }
@@ -53,6 +54,7 @@ class CollectionScreen extends StatefulWidget {
     this.channel,
     this.onChannelChanged,
     required this.onGoSearch,
+    this.onGuide,
     this.leading,
     this.loaders = const Loaders(),
     this.jump = CollectionJump.liked,
@@ -66,6 +68,9 @@ class CollectionScreen extends StatefulWidget {
   final String? channel;
   final ValueChanged<String>? onChannelChanged;
   final VoidCallback onGoSearch;
+
+  /// My Page 의 Lv · 도감 숫자 → 아래 탭 "도감" (앱 셸)
+  final VoidCallback? onGuide;
   final Widget? leading;
   final Loaders loaders;
 
@@ -106,16 +111,28 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
   /// F-12 찾기 · 상품 필터
   final _find = KitFind();
 
-  /// F-8 도감 탭을 보고 있나 (좋아요 · 예약 · 구매함 대신)
-  bool _guide = false;
+  /// F-8 My Page 를 보고 있나 (좋아요 · 예약 · 구매함 대신) — 홈에 있던 My Page 가 컬렉션 첫 탭으로 (2026-12-28 대개편)
+  bool _myPage = true;
 
-  /// F-8 도감 필터 (상품 필터와 같은 모양의 시트 — lib/widgets/guide_filter_sheet.dart)
-  final _guideFilter = GuideFilterController();
+  /// F-12 넷째 줄 종류 ('' = 전체 · 프라모델 · 완성품 · 굿즈)
+  String _kind = '';
 
-  @override
-  void dispose() {
-    _guideFilter.dispose();
-    super.dispose();
+  /// My Page 의 숫자 · › → 같은 화면의 그 탭 (도감은 앱 셸이 아래 탭 "도감" 으로)
+  void _jumpInside(CollectionJump j) {
+    if (j == CollectionJump.guide) {
+      widget.onGuide?.call();
+      return;
+    }
+    setState(() {
+      _myPage = j == CollectionJump.myPage; // STATE: My Page 숫자 → 그 목록
+      _tab = switch (j) {
+        CollectionJump.owned => _Tab.owned,
+        CollectionJump.preorder => _Tab.preorder,
+        _ => _Tab.liked,
+      };
+      _kind = '';
+      _editing = false;
+    });
   }
 
   /// 휴지통 (UserStore.trash, 기기에 30일): 지운 상품 id → 어느 탭에서 지웠나 (true = 구매함).
@@ -140,6 +157,13 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
   void initState() {
     super.initState();
     initScope();
+    // 처음 열 때도 받은 자리로 (서랍 · 내 정보 숫자에서 처음 컬렉션을 여는 경우)
+    _myPage = widget.jump == CollectionJump.myPage;
+    _tab = switch (widget.jump) {
+      CollectionJump.owned => _Tab.owned,
+      CollectionJump.preorder => _Tab.preorder,
+      _ => _Tab.liked,
+    };
   }
 
   @override
@@ -153,7 +177,8 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
         CollectionJump.preorder => _Tab.preorder,
         _ => _Tab.liked,
       };
-      _guide = widget.jump == CollectionJump.guide;
+      _myPage = widget.jump == CollectionJump.myPage;
+      _kind = '';
       _editing = false;
       _selected.clear();
       // 셸도 이 탭을 전체로 바꿔 둔다(_jumpTo) — 여기서 셸에 다시 알리면 셸이 그리는 중에 setState 가 된다
@@ -255,7 +280,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
     _find.watch(context);
     final hits = [
       for (final k in _inTab(all))
-        if (_find.hit(k)) k,
+        if (_find.hit(k) && (_kind.isEmpty || collectionKindOf(k) == _kind)) k,
     ];
     return sortCollection(hits, _sort, Marks.read(context).store, paid: (k) => _paid(k).krw);
   }
@@ -286,9 +311,13 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
 
   /// F-12 필터 시트 — 검색 화면과 같은 상품 필터 (도감 탭이면 도감 필터)
   Future<void> _openFilter(List<Kit> all) async {
-    if (_guide) {
-      await _guideFilter.openSheet(context); // STATE: 도감 필터 → 칸
-      if (mounted) setState(() {});
+    if (_myPage) {
+      // A-25 My Page 거르기 — 좋아요 · 구매함 상품 풀에서
+      final cat = Catalog.instance;
+      final pool = [
+        for (final id in UserStore.instance.idsWith(const {CollectStatus.wanted, CollectStatus.owned})) ?cat.byId[id],
+      ];
+      if (await _find.openFilter(context, pool)) setState(() {}); // STATE: 필터 → My Page 목록
       return;
     }
     if (await _find.openFilter(context, _inTab(all))) setState(() {}); // STATE: 필터 → 목록
@@ -367,78 +396,95 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
                   CollapsingHeader(
                     // 채널 바가 접힌 뒤에도 더 내려 읽으면 이 줄까지 접힌다 (S-13 둘째 겹)
                     step: 2,
-                    child: ToolRow(
-                      // F-12 탭 줄과 아이콘이 한 줄 — 따로 두면 아이콘만 뜬 빈 띠가 생겼다 (2026-11-21 주인)
-                      leading: _TopRow(
-                        // F-2
-                        hasPreorder: _inTab(all, _Tab.preorder).isNotEmpty,
-                        tab: _guide ? null : _tab,
-                        onTab: (t) => setState(() {
-                          _tab = t; // STATE: 탭 → 목록 내용
-                          _guide = false;
-                          _selected.clear();
-                          _editing = false;
-                        }),
-                        onGuide: () => setState(() {
-                          _guide = true; // STATE: 도감 탭
-                          _editing = false;
-                        }),
-                      ),
-                      tools: [
-                        if (!_guide && !_editing)
-                          ToolIcon(
-                            // F-14 정렬 — 기본 순서가 아니면 파랑
-                            key: const ValueKey('collection-sort'),
-                            icon: Icons.swap_vert,
-                            tip: tr('정렬'),
-                            color: _sort == _sorts.first ? null : Gp.accent,
-                            onTap: _pickSort,
-                          ),
-                        // 아이콘은 세 칸까지 — 휴지통은 정리할 때(편집 중)만, 평소 그 자리는 정렬
-                        if (_guide || _editing)
-                          ToolIcon(
-                            // F-10 휴지통 (지운 수 배지)
-                            icon: Icons.delete_outline,
-                            tip: tr('휴지통'),
-                            badge: _removed.length,
-                            onTap: () => _openTrash(all),
-                          ),
-                        if (!_guide)
-                          ToolIcon(
-                            // F-6 편집 → 체크박스 · 지우기 바 (도감에는 지울 줄이 없다)
-                            icon: _editing ? Icons.done : Icons.checklist,
-                            tip: tr(_editing ? '완료' : '편집'),
-                            onTap: () => setState(() {
-                              _editing = !_editing; // STATE: 편집 → 체크박스 · 지우기 바
-                              _selected.clear();
-                            }),
-                          ),
-                        // 필터는 모든 화면에서 오른쪽 끝 (2026-12-11 주인) — 정렬 · 편집이 그 왼쪽.
-                        // 작품을 바꿔 이어 쓴 조건이 있으면 필터 아이콘 왼쪽에 글자 + × (상품 필터만 — 도감 필터는 따로)
-                        if (!_guide)
-                          CarryNote(
-                            carry: _find.carry,
-                            onChanged: (c) => setState(() => _find.apply(c)), // STATE: 이어 쓴 조건 지우기 → 목록
-                          ),
-                        FilterButton(
-                          count: _guide ? _guideFilter.filter.count : _find.filter.count,
-                          // 도감 '전체' = 채널 고르기 칸이라 필터가 없다 — 내 채널이 하나면 그 도감이 바로 열려 필터도 된다 (G-1)
-                          onTap: _guide && channel == allChannelId && myChannels.length != 1
-                              ? null
-                              : () => _openFilter(all),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MainTabRow(
+                          // F-2 셋째 줄 큰 탭 (아이콘 + 글자) — 필터는 이 줄 오른쪽 끝 (2026-12-28 대개편)
+                          tabs: [
+                            MainTab(id: 'mypage', label: tr('My Page'), icon: Icons.person_outline),
+                            MainTab(id: _Tab.liked.name, label: tr('좋아요'), icon: Icons.favorite_border),
+                            if (_inTab(all, _Tab.preorder).isNotEmpty || (!_myPage && _tab == _Tab.preorder))
+                              MainTab(id: _Tab.preorder.name, label: tr('예약'), icon: preorderIcon),
+                            MainTab(id: _Tab.owned.name, label: tr('구매함'), icon: Icons.bookmark_border),
+                          ],
+                          selected: _myPage ? 'mypage' : _tab.name,
+                          onSelect: (id) => setState(() {
+                            // STATE: 큰 탭 → My Page 또는 그 목록
+                            _myPage = id == 'mypage';
+                            if (!_myPage) _tab = _Tab.values.byName(id);
+                            _kind = '';
+                            _selected.clear();
+                            _editing = false;
+                          }),
+                          trailing: FilterButton(count: _find.filter.count, onTap: () => _openFilter(all)),
+                          keyPrefix: 'tab-',
                         ),
+                        if (!_myPage)
+                          ToolRow(
+                            // F-12 넷째 줄: 종류 작은 탭 + 오른쪽 아이콘 (필터는 위 줄 오른쪽 끝)
+                            leading: SubTabRow(
+                              labels: [('', tr('전체')), for (final k in collectionKindsOf(_inTab(all))) (k, tr(k))],
+                              selected: _kind,
+                              onSelect: (k) => setState(() => _kind = k), // STATE: 종류 → 목록
+                            ),
+                            tools: [
+                              if (_editing)
+                                ToolIcon(
+                                  // F-10 휴지통 (지운 수 배지) — 정리할 때(편집 중)만
+                                  icon: Icons.delete_outline,
+                                  tip: tr('휴지통'),
+                                  badge: _removed.length,
+                                  onTap: () => _openTrash(all),
+                                ),
+                              ToolIcon(
+                                // F-6 편집 → 체크박스 · 지우기 바
+                                icon: _editing ? Icons.done : Icons.checklist,
+                                tip: tr(_editing ? '완료' : '편집'),
+                                onTap: () => setState(() {
+                                  _editing = !_editing; // STATE: 편집 → 체크박스 · 지우기 바
+                                  _selected.clear();
+                                }),
+                              ),
+                              if (!_editing)
+                                ToolIcon(
+                                  // F-14 정렬 — 기본 순서가 아니면 파랑 (오른쪽에서 둘째 자리)
+                                  key: const ValueKey('collection-sort'),
+                                  icon: Icons.swap_vert,
+                                  tip: tr('정렬'),
+                                  color: _sort == _sorts.first ? null : Gp.accent,
+                                  onTap: _pickSort,
+                                ),
+                            ],
+                          ),
+                        // 작품을 바꿔 이어 쓴 조건 — 내용 위 한 줄 작은 글씨 (있을 때만)
+                        if (_find.carry != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                              child: CarryNote(
+                                carry: _find.carry,
+                                onChanged: (c) => setState(() => _find.apply(c)), // STATE: 이어 쓴 조건 지우기 → 목록
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
                   Expanded(
-                    child: _guide
-                        ? GuideView(
-                            // F-8
-                            channel: channel,
-                            myChannels: widget.myChannels,
-                            onPickChannel: selectChannel,
-                            loaders: widget.loaders,
-                            filter: _guideFilter,
+                    child: _myPage
+                        ? ListView(
+                            padding: EdgeInsets.only(top: 8, bottom: navClearance(context)),
+                            children: [
+                              MyPageView(
+                                // F-8 · A-21~25 (내 숫자 줄 · 좋아요 · 구매함 · 특별 관심)
+                                loaders: widget.loaders,
+                                onJump: _jumpInside,
+                                onGoSearch: widget.onGoSearch,
+                                filter: _find.filter,
+                              ),
+                            ],
                           )
                         : _list(_visible(all), all),
                   ),
@@ -737,56 +783,6 @@ String _sortLabel(CollectionSort s) => switch (s) {
   CollectionSort.priceLow => tr('가격 낮은순'),
   CollectionSort.priceHigh => tr('가격 높은순'),
 };
-
-/// F-2 좋아요 | 예약 | 구매함 | 도감 탭 (수 없이 — 합계는 목록 맨 끝). 예약 탭은 예약이 있거나 고른 때만. [tab] null = 도감.
-/// 채널 바보다 작은 글자 · 밑줄 없이 — 한 화면에 밑줄은 채널 바에만 (2026-11-21 주인)
-class _TopRow extends StatelessWidget {
-  const _TopRow({required this.hasPreorder, required this.tab, required this.onTab, required this.onGuide});
-
-  final bool hasPreorder;
-  final _Tab? tab;
-  final ValueChanged<_Tab> onTab;
-  final VoidCallback onGuide;
-
-  @override
-  Widget build(BuildContext context) {
-    // 첫 탭 글자는 채널 바 글자와 같은 자리 (ToolRow 가 왼쪽 16 을 준다 — 둘러보기 탭 줄과 같게)
-    Widget one(String label, _Tab t, {bool first = false}) => UnderlineTab(
-      key: ValueKey('tab-${t.name}'),
-      label: label,
-      fontSize: 13,
-      underline: false,
-      selected: tab == t,
-      padding: EdgeInsets.fromLTRB(first ? 0 : 8, 8, 8, 8),
-      onTap: () => onTab(t),
-    );
-
-    // 작은 폰(320) · 큰 글씨에서 탭 네 개가 넘치면 옆으로 밀어 본다 (왼쪽 정렬 그대로).
-    // 옆 여백은 ToolRow 가 가지므로 여기서는 위아래만
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const ClampingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          one(tr('좋아요'), _Tab.liked, first: true), // F-2 P06
-          if (hasPreorder || tab == _Tab.preorder) one(tr('예약'), _Tab.preorder),
-          one(tr('구매함'), _Tab.owned),
-          UnderlineTab(
-            // F-8 도감 (내 진행은 칸으로)
-            key: const ValueKey('tab-guide'),
-            label: tr('도감'),
-            fontSize: 13,
-            underline: false,
-            selected: tab == null,
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-            onTap: onGuide,
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// F-13 컬렉션 안내 (처음 컬렉션 탭을 열 때 · 서랍 › 사용법). 도감 칸 · 아이콘은 도감 안내에
 CoachTour get collectionTour => CoachTour('collection', tr('컬렉션'), [

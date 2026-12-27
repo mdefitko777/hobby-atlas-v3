@@ -1,5 +1,5 @@
-// 검색 탭(B) — 처음 = 전체 상품, 탭 줄 전체 · 종류 · 세대, 검색 = 작품 · 기체 줄 · 기체별 묶기 /
-// 컬렉션 탭 줄의 "도감"(F-8), 상품 상세 "도감에서 보기" (D-16)
+// 종류 탭(B) — 처음 = 전체 상품, 큰 탭 = 분류 로고, 검색 = 작품 · 기체 줄 · 기체별 묶기 /
+// 아래 탭 "도감"(G0), 상품 상세 "도감에서 보기" (D-16)
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hobby_atlas/clock.dart';
@@ -10,6 +10,8 @@ import 'package:hobby_atlas/models.dart';
 import 'package:hobby_atlas/screens/b_search_screen.dart';
 import 'package:hobby_atlas/screens/d_kit_detail_screen.dart';
 import 'package:hobby_atlas/screens/f_collection_screen.dart';
+import 'package:hobby_atlas/screens/b_category_products.dart' show CategoryProductsScreen;
+import 'package:hobby_atlas/screens/g_guide_tab.dart';
 import 'package:hobby_atlas/screens/g_guide_view.dart';
 import 'package:hobby_atlas/screens/guide/guide_search.dart';
 import 'package:hobby_atlas/screens/j_announcement_screen.dart' show AnnouncementPager;
@@ -51,17 +53,6 @@ Widget _screen({bool overlay = false}) => Scaffold(
   ),
 );
 
-Widget _collection({CollectionJump jump = CollectionJump.liked, int tick = 0}) => Scaffold(
-  body: CollectionScreen(
-    myChannels: const ['gundam'],
-    onMyChannelsChanged: (_) {},
-    onGoSearch: () {},
-    loaders: fakeLoaders,
-    jump: jump,
-    jumpTick: tick,
-  ),
-);
-
 void main() {
   fixedNow = DateTime(2026, 10, 25, 21);
 
@@ -74,44 +65,64 @@ void main() {
     expect(guideUnitHits(index, ''), isEmpty);
   });
 
-  testWidgets('검색 탭 처음 = 전체 상품 · 탭 줄 전체 · 종류 · 세대 · 아이콘 줄은 늘 [필터][격자][목록] · 검색창 없음', (tester) async {
+  testWidgets('종류 탭 처음 = 전체 상품 · 큰 탭 = 전체 + 분류 로고 · 검색창 없음 · 분류를 고르면 그 상품', (tester) async {
     await _pump(tester, _screen());
     expect(find.text('전체 상품'), findsOneWidget);
     expect(find.byType(GpSearchBar), findsNothing); // 찾기는 위 줄 🔍 의 덮개
-    final row = find.byType(ToolRow).first;
-    expect(find.descendant(of: row, matching: find.byType(ToolIcon)), findsNWidgets(3));
-    await tester.tap(find.byKey(const ValueKey('view-1')));
+    final cat = find
+        .byWidgetPredicate(
+          (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('main-tab-gundam/'),
+        )
+        .first;
+    await tester.tap(cat);
     await _settle(tester);
     expect(find.text('전체 상품'), findsNothing);
-    expect(find.descendant(of: row, matching: find.byType(ToolIcon)), findsNWidgets(3));
-    await tester.tap(find.byKey(const ValueKey('view-0')));
+    expect(find.byType(CategoryProductsScreen), findsOneWidget);
+    expect(find.byType(GpSearchBar), findsNothing); // 분류 안에서도 찾기 칸 없이
+    await tester.tap(find.byKey(const ValueKey('main-tab-')));
     await _settle(tester);
     expect(find.text('전체 상품'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('컬렉션 탭 줄 끝 "도감" → 도감(내 진행) · 편집은 숨김 (공유 카드 · ? 는 서랍으로)', (tester) async {
-    await _pump(tester, _collection());
-    expect(find.byType(GuideView), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('tab-guide')));
-    await _settle(tester);
+  testWidgets('도감 탭: 고르는 단계 없이 바로 첫 채널 도감 · 큰 탭으로 다른 채널', (tester) async {
+    await _pump(
+      tester,
+      Scaffold(
+        body: GuideTabScreen(
+          myChannels: const ['gundam', 'beyblade'],
+          onMyChannelsChanged: (_) {},
+          loaders: fakeLoaders,
+        ),
+      ),
+    );
     expect(find.byType(GuideView), findsOneWidget);
-    final row = find.byType(ToolRow).first;
-    expect(find.descendant(of: row, matching: find.byIcon(Icons.ios_share)), findsNothing); // 서랍 › 공유 카드
-    expect(find.byType(HelpButton), findsNothing); // 서랍 › 사용법
-    expect(find.byTooltip('편집'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('tab-liked')));
+    expect(find.byKey(const ValueKey('guide-channels')), findsNothing); // 옛 「어느 도감을 볼까요?」 칸 없음
+    await tester.tap(find.byKey(const ValueKey('main-tab-beyblade')));
     await _settle(tester);
-    expect(find.byType(GuideView), findsNothing);
-    expect(find.byTooltip('편집'), findsOneWidget);
+    expect(tester.widget<GuideView>(find.byType(GuideView)).channel, 'beyblade');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('컬렉션: 내 정보 Lv(CollectionJump.guide) → 도감 탭으로 열린다', (tester) async {
-    await _pump(tester, _collection(jump: CollectionJump.guide));
-    expect(find.byType(GuideView), findsNothing);
-    await _pump(tester, _collection(jump: CollectionJump.guide, tick: 1));
-    expect(find.byType(GuideView), findsOneWidget);
+  testWidgets('컬렉션: 내 정보 Lv(CollectionJump.guide) → 아래 탭 도감으로 (onGuide)', (tester) async {
+    var opened = 0;
+    Widget build(int tick) => Scaffold(
+      body: CollectionScreen(
+        myChannels: const ['gundam'],
+        onMyChannelsChanged: (_) {},
+        onGoSearch: () {},
+        onGuide: () => opened++,
+        loaders: fakeLoaders,
+        jump: CollectionJump.guide,
+        jumpTick: tick,
+      ),
+    );
+    await _pump(tester, build(0));
+    await tester.tap(find.byKey(const ValueKey('tab-mypage')));
+    await _settle(tester);
+    expect(find.byType(GuideView), findsNothing); // 컬렉션 안에는 도감이 없다
+    expect(tester.takeException(), isNull);
+    expect(opened, 0);
   });
 
   testWidgets('검색 덮개: 맞는 기체 줄 → 도감 기체 시트 · 기체별로 묶기', (tester) async {

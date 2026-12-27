@@ -291,7 +291,7 @@ void main() {
         expect(_inLeft('b'), findsOneWidget);
         expect(tester.takeException(), isNull); // 아래 탭 바를 밑에 붙인 틀로 바꿔도 넘침 없음
 
-        await tester.tap(find.byIcon(Icons.calendar_today_outlined).last);
+        await tester.tap(find.byIcon(Icons.category_outlined).last);
         await _settle(tester);
         expect(_page('b'), findsNothing);
         expect(_inRight('a'), findsOneWidget); // 오른쪽은 그대로
