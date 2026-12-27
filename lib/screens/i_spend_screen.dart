@@ -74,6 +74,12 @@ class _SpendScreenState extends State<SpendScreen> {
                         key: const ValueKey('spend-month'),
                         style: const TextStyle(fontSize: Gp.t24, fontWeight: FontWeight.w700),
                       ),
+                      // 그 달에 산 상품 수 (공통화면3_c.png)
+                      Text(
+                        trf('{n}개', {'n': bought.length}),
+                        key: const ValueKey('spend-count'),
+                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                      ),
                     ],
                   ),
                 ),
@@ -84,7 +90,13 @@ class _SpendScreenState extends State<SpendScreen> {
                   current: _month,
                   onTap: (m) => setState(() => _month = m), // STATE: 막대 → 위 숫자 · 아래 목록
                 ),
-                const SizedBox(height: 10),
+                if (bought.isNotEmpty)
+                  SectionHeader(
+                    trf('{m}월에 산 것', {'m': int.parse(_month.substring(5, 7))}),
+                    padding: const EdgeInsets.fromLTRB(Gp.gutter, 18, Gp.gutter, 6),
+                  )
+                else
+                  const SizedBox(height: 10),
                 FutureBuilder<List<Kit>>(
                   // IS-3
                   future: _kits ??= widget.loaders.kitsByIds(ids.toList()),
