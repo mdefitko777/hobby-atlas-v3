@@ -381,8 +381,8 @@ void main() {
       for (final row in ['liked', 'owned', 'preorder', 'friends', 'share', 'help', 'settings']) {
         expect(find.byKey(ValueKey('drawer-$row')), findsOneWidget, reason: row);
       }
-      // "친구" 는 메뉴 줄 하나뿐 (2026-11-21 주인: 머리의 "친구" 두 글자를 뺐다)
-      expect(find.descendant(of: drawer, matching: find.text('친구')), findsOneWidget);
+      // 머리에는 "친구" 가 없다 (2026-11-21 주인) — 묶음 이름표 「친구」 + 메뉴 줄 「친구」 둘뿐 (2026-12-28 서랍 A)
+      expect(find.descendant(of: drawer, matching: find.text('친구')), findsNWidgets(2));
       expect(find.descendant(of: drawer, matching: find.textContaining('@bbang')), findsNothing);
       expect(find.descendant(of: drawer, matching: find.byType(HelpButton)), findsNothing);
       expect(find.descendant(of: drawer, matching: find.byKey(const ValueKey('profile-cover'))), findsOneWidget);

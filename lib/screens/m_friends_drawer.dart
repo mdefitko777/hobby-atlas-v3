@@ -14,7 +14,8 @@
 // │ 번호 │ Flutter 위젯명                     │ 비즈니스 명칭(한글)                    │ 원칙(P번호)   │
 // │ M-1  │ Drawer (아바타 · 홈 가장자리 밀기)    │ 서랍 열기 · 닫기(밖 누르기 · X)          │ P03 · P07     │
 // │ M-2  │ 위 고정 띠: 배경 사진 위 색 고리 아바타 · 이름 · Lv · › │ 내 프로필 요약 → 내 정보 (배경 = 내 정보와 같은 사진, 없으면 옅은 그라데이션) │ P04 │
-// │ M-3  │ 가운데 띠: 줄 목록 (아이콘 + 이름, 좋아요 · 구매함 · 예약은 줄 끝에 수) │ 좋아요 · 구매함 · 예약 → 컬렉션 탭 그 목록(수 = 그 목록의 내 것의 수) / 친구 · 공유 카드 · 위젯 · 새 기능(안 읽으면 파란 점) (줄 목록만 움직인다) │ P06 · P07 │
+// │ M-2b │ 머리 아래 수 한 줄 (♡ · 예약 · 리본)   │ 좋아요 · 예약 · 구매함 수 → 컬렉션 탭 그 목록 (옛 세 줄을 합침) │ P01 · P07 │
+// │ M-3  │ 가운데 띠: 이름표 있는 두 묶음 줄 목록 │ 친구: 친구 · 공유 카드 / 도구: 위젯 · 포켓몬 지도 · 새 기능(안 읽으면 파란 점) (줄 목록만 움직인다) │ P06 · P07 │
 // │ M-3b │ 친구 줄 끝 빨간 숫자 · 파란 점         │ 받은 친구 요청 + 같이 쓰는 도감 새 소식 · 지난번에 본 뒤 새 사진 │ P01 │
 // │ M-4  │ GpSearchBar (카메라 없는 모드)        │ 친구 검색 (친구 화면)                    │ P07 · P04     │
 // │ M-5  │ SuggestionsPanel (U-7) · 요청 줄      │ 알 수도 있는 친구(함께 아는 친구 n명) · 친구 요청 │ P07 · P05 │
@@ -249,6 +250,8 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
                   ),
                 ),
               ),
+              const SizedBox(height: 8),
+              _stats(),
             ],
           ),
         ),
@@ -256,49 +259,84 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
     );
   }
 
-  /// M-3 가운데 띠 — 줄 목록만 혼자 움직인다 (머리 · 아래 아이콘 줄은 그대로 있다). 스크롤바는 두지 않는다.
-  /// 줄 끝 수 = 내 것의 수, 친구 줄만 받은 요청 수 · 새 사진 점 (M-3b)
-  Widget _rows(Account account) {
+  /// M-2b 머리 아래 수 한 줄 — ♡ 좋아요 · 예약 · 리본 구매함 (옛 세 줄을 합쳤다, 2026-12-28 대개편 서랍 A).
+  /// 누르면 컬렉션 탭 그 목록. 상품을 아직 못 받았으면 수 자리만 빈다
+  Widget _stats() {
     final marks = Marks.of(context); // 좋아요 · 구매함을 적으면 수가 따라간다
+    void jump(CollectionJump j) => widget.onJump?.call(j);
+    return FutureBuilder<List<Kit>>(
+      future: _kits,
+      builder: (context, snap) {
+        final c = _counts(marks, snap.data);
+        Widget cell(String key, Widget icon, String label, int? n, CollectionJump j) => Expanded(
+          child: InkWell(
+            key: ValueKey('drawer-$key'),
+            borderRadius: BorderRadius.circular(Gp.radius),
+            onTap: () => _close(() => jump(j)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      icon,
+                      const SizedBox(width: 4),
+                      Text(
+                        n == null ? '' : '$n',
+                        style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        return Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: Row(
+            children: [
+              cell('liked', LikedIcon(filled: false, size: Gp.iM), tr('좋아요'), c?.liked, CollectionJump.liked),
+              cell(
+                'preorder',
+                Icon(preorderIcon, size: Gp.iM, color: Gp.ink),
+                tr('예약'),
+                c?.preorder,
+                CollectionJump.preorder,
+              ),
+              cell('owned', OwnedIcon(filled: false, size: Gp.iM), tr('구매함'), c?.owned, CollectionJump.owned),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// M-3 가운데 띠 — 줄 목록만 혼자 움직인다 (머리 · 아래 아이콘 줄은 그대로 있다). 스크롤바는 두지 않는다.
+  /// 친구 줄 끝만 받은 요청 수 · 새 사진 점 (M-3b) — 좋아요 · 구매함 · 예약 수는 머리(M-2b)
+  Widget _rows(Account account) {
     final incoming = account.friendsBadge; // 받은 친구 요청 + 같이 쓰는 도감 새 소식
     final seen = account.store.social.friendsSeenAt;
     final freshPhotos = account.signedIn && account.friends.friends.any((f) => _newPhotos(account, f.handle, seen) > 0);
     Icon plain(IconData i) => Icon(i, size: Gp.iL, color: Gp.ink);
-    void jump(CollectionJump j) => widget.onJump?.call(j);
     // 서랍은 닫히며 사라진다 — 여는 화면 · 시트(공유 카드는 레벨을 센 뒤에 열린다)는 서랍 밖 앱 셸의 Scaffold 기준으로
     final host = Scaffold.maybeOf(context)?.context ?? context;
     return ScrollConfiguration(
       // 스크롤바 없이 (2026-11-22 주인)
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: FutureBuilder<List<Kit>>(
-        future: _kits,
-        builder: (context, snap) {
-          final counts = _counts(marks, snap.data);
+      child: Builder(
+        builder: (context) {
           return ListView(
             padding: const EdgeInsets.symmetric(vertical: 4),
             children: [
-              _row(
-                'liked',
-                LikedIcon(filled: false, size: Gp.iL),
-                tr('좋아요'),
-                () => jump(CollectionJump.liked),
-                count: counts?.liked,
-              ),
-              _row(
-                'owned',
-                OwnedIcon(filled: false, size: Gp.iL),
-                tr('구매함'),
-                () => jump(CollectionJump.owned),
-                count: counts?.owned,
-              ),
-              _row(
-                'preorder',
-                plain(preorderIcon),
-                tr('예약'),
-                () => jump(CollectionJump.preorder),
-                count: counts?.preorder,
-              ),
-              Divider(height: 11, thickness: 0.5, color: Gp.line),
+              // 서랍 A (2026-12-28): 줄마다 이름표가 있는 두 묶음 — 친구 · 도구 (큰 칸 B 는 안 씀)
+              _group(tr('친구')),
               _row(
                 'friends',
                 plain(Icons.people_outline),
@@ -317,6 +355,7 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
                 tr('공유 카드'),
                 () => openCollectionShare(host, loaders: widget.loaders),
               ),
+              _group(tr('도구')),
               // 2026-12-23 주인: 홈 화면 위젯 설정 · 이번에 생긴 것 (읽기 전에는 파란 점)
               _row('widgets', plain(Icons.widgets_outlined), tr('위젯'), () => openWidgets(host)),
               // 2026-12-27 주인: 포켓몬 지역 3D 지도 (관동부터, 지역마다 늘어난다)
@@ -357,6 +396,15 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
       preorder: mine.where((k) => marks.liked(k) && (marks.store.preorderOf(k.id)?.active ?? false)).length,
     );
   }
+
+  /// M-3a 묶음 이름표 (작은 회색 글자)
+  Widget _group(String label) => Padding(
+    padding: const EdgeInsets.fromLTRB(Gp.gutter, 12, Gp.gutter, 4),
+    child: Text(
+      label,
+      style: TextStyle(fontSize: Gp.t12, color: Gp.muted, fontWeight: FontWeight.w600),
+    ),
+  );
 
   /// M-3 줄 하나 — 아이콘 · 이름 · 오른쪽 끝 수(또는 요청 수 · 새 사진 점). 줄 사이 틈이 줄보다 커 보이지 않게 낮게
   Widget _row(String key, Widget icon, String label, VoidCallback onTap, {int? count, Widget? trailing}) => InkWell(
