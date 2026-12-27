@@ -1,4 +1,4 @@
-// 상세 정가 아래 작은 버튼 줄(D-5a) — 적은 것이 없으면 칩 한 줄, 적으면 그 줄 (시세 D-5b · 구매가 D-5c · 예약 D-5g)
+// 상세 정가 아래 세 칸(D-5a: 시세 · 조립 설명서 · 내 것) + 「내 것」 화면(D-19: 내 기록 · 예약 · 내 사진 · 친구, 2026-12-28 대개편)
 // 데이터는 test/fixtures/sample-db.json (layout_test 의 가짜 Loaders)
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,35 +47,50 @@ Future<void> _pump(WidgetTester tester, UserStore store, Kit kit, {Size size = c
 
 Finder _in(ValueKey<String> key, Finder f) => find.descendant(of: find.byKey(key), matching: f);
 
+const _mine = ValueKey('detail-mine');
+
+Future<void> _openMine(WidgetTester tester) async {
+  await tester.tap(find.byKey(_mine));
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+  expect(find.byType(MyKitScreen), findsOneWidget);
+}
+
 void main() {
   fixedNow = DateTime(2026, 10, 25, 21);
 
-  testWidgets('좋아요 · 예약 없음: 시세 · 예약 칩이 한 줄, 빈 예약 줄은 없다', (tester) async {
-    final store = UserStore.memory();
-    await _pump(tester, store, _kit('gu03'));
+  testWidgets('상세: 정가 아래 세 칸 한 줄 (시세 · 내 것), 예약 · 구매가 칩은 상세에 없다', (tester) async {
+    await _pump(tester, UserStore.memory(), _kit('gu03'));
     expect(find.byKey(_chips), findsOneWidget);
-    expect(find.byKey(_market), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(_market)).dy, tester.getTopLeft(find.byKey(_mine)).dy);
+    expect(find.byKey(_preorder), findsNothing);
+    expect(find.byKey(_paid), findsNothing);
+  });
+
+  testWidgets('내 것 · 좋아요 · 예약 없음: 예약 + 칸 → 예약 시트, 빈 예약 줄은 없다', (tester) async {
+    await _pump(tester, UserStore.memory(), _kit('gu03'));
+    await _openMine(tester);
     expect(find.byKey(_preorder), findsOneWidget);
     expect(find.byKey(_paid), findsNothing);
     expect(find.byKey(const ValueKey('preorder-row')), findsNothing);
-    expect(tester.getTopLeft(find.byKey(_market)).dy, tester.getTopLeft(find.byKey(_preorder)).dy);
-    // 칩을 누르면 전과 같은 예약 시트
     await tester.tap(find.byKey(_preorder));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('pre-shop')), findsOneWidget);
   });
 
-  testWidgets('예약을 적었으면 예약 줄 · 칩은 시세만', (tester) async {
+  testWidgets('내 것 · 예약을 적었으면 예약 줄', (tester) async {
     final store = UserStore.memory()..putPreorder('gu03', const Preorder(shop: '동네 샵', price: 8800));
     await _pump(tester, store, _kit('gu03'));
+    await _openMine(tester);
     expect(find.byKey(const ValueKey('preorder-row')), findsOneWidget);
     expect(find.byKey(_preorder), findsNothing);
-    expect(find.byKey(_market), findsOneWidget);
   });
 
-  testWidgets('구매함 · 구매가 없음: 구매가 칩 → 입력 시트, 구매가 줄은 없다', (tester) async {
+  testWidgets('내 것 · 구매함 · 구매가 없음: 내 기록 + 칸 → 입력 시트', (tester) async {
     final store = UserStore.memory()..setStatus('gu06', CollectStatus.owned);
     await _pump(tester, store, _kit('gu06'));
+    await _openMine(tester);
     expect(find.byKey(_paid), findsOneWidget);
     expect(find.byKey(_preorder), findsNothing, reason: '구매함은 예약 칸이 없다');
     expect(find.byKey(const ValueKey('paid-row')), findsNothing);
@@ -84,9 +99,9 @@ void main() {
     expect(find.byKey(const Key('paid-field')), findsOneWidget);
   });
 
-  testWidgets('구매함 · 구매가 있음: 구매가 줄 · 칩 없음', (tester) async {
-    final store = UserStore.memory();
-    await _pump(tester, store, _kit('gu01')); // 구매함 · 41,000원
+  testWidgets('내 것 · 구매함 · 구매가 있음: 구매가 줄 · + 칸 없음', (tester) async {
+    await _pump(tester, UserStore.memory(), _kit('gu01')); // 구매함 · 41,000원
+    await _openMine(tester);
     expect(find.byKey(const ValueKey('paid-row')), findsOneWidget);
     expect(find.byKey(_paid), findsNothing);
   });
@@ -101,16 +116,15 @@ void main() {
   });
 
   for (final lang in AppLang.values) {
-    testWidgets('360 dp 에서 넘치지 않는다 · 칩은 한 줄 (${lang.name})', (tester) async {
+    testWidgets('360 dp 에서 넘치지 않는다 · 세 칸은 한 줄 · 내 것도 (${lang.name})', (tester) async {
       L10n.debugSet(lang);
       addTearDown(() => L10n.debugSet(AppLang.ko));
       const narrow = Size(360, 780);
-      await _pump(tester, UserStore.memory(), _kit('gu03'), size: narrow);
-      expect(tester.takeException(), isNull);
-      expect(tester.getTopLeft(find.byKey(_market)).dy, tester.getTopLeft(find.byKey(_preorder)).dy);
       await _pump(tester, UserStore.memory()..setStatus('gu06', CollectStatus.owned), _kit('gu06'), size: narrow);
       expect(tester.takeException(), isNull);
-      expect(tester.getTopLeft(find.byKey(_market)).dy, tester.getTopLeft(find.byKey(_paid)).dy);
+      expect(tester.getTopLeft(find.byKey(_market)).dy, tester.getTopLeft(find.byKey(_mine)).dy);
+      await _openMine(tester);
+      expect(tester.takeException(), isNull);
     });
   }
 }

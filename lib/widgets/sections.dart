@@ -279,3 +279,34 @@ class ListSummary extends StatelessWidget {
     ),
   );
 }
+
+/// 아직 적은 것이 없는 줄 — 회색 둥근 칸 · 아이콘 + 이름 · 오른쪽 회색 + (앱 전체 「+ 칸」 모양, 2026-12-28 대개편)
+class AddRow extends StatelessWidget {
+  const AddRow({super.key, required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Gp.soft,
+    borderRadius: BorderRadius.circular(Gp.radius),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(Gp.radius),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        child: Row(
+          children: [
+            Icon(icon, size: Gp.iM, color: Gp.ink),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(label, style: const TextStyle(fontSize: Gp.t14)),
+            ),
+            Icon(Icons.add, size: Gp.iM, color: Gp.muted),
+          ],
+        ),
+      ),
+    ),
+  );
+}

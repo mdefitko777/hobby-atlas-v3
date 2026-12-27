@@ -152,6 +152,9 @@ void main() {
       ),
       store,
     );
+    // 내 기록 · 예약 · 내 사진은 상세의 「내 것」 칸 안 (2026-12-28 대개편 §14)
+    await tester.tap(find.byKey(const ValueKey('detail-mine')));
+    await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('chip-paid')));
     await _settle(tester);
     await tester.enterText(find.byKey(const Key('paid-field')), '23,000');
@@ -287,6 +290,9 @@ void main() {
       UserStore.memory()..setStatus('gu06', CollectStatus.owned),
       size: const Size(360, 640),
     );
+    // 내 기록 · 예약 · 내 사진은 상세의 「내 것」 칸 안 (2026-12-28 대개편 §14)
+    await tester.tap(find.byKey(const ValueKey('detail-mine')));
+    await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('chip-paid')));
     await _settle(tester);
     expect(find.text('存放位置'), findsOneWidget);

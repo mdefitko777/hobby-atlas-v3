@@ -10,7 +10,7 @@
 // │ D-4  │ 제목 (일본어 이름은 공식 정보 시트) │ 상품명 (공식 사이트 검색용 원문)        │ P02           │
 // │ D-5  │ Text(₩ · ¥) + 발매일 + 한정 표시     │ 한국 · 일본 정가 · 발매 · 한정/PB        │ P02 · P01     │
 // │ D-5i │ 둘째 정가 줄 + ↗ (짝 상품만)          │ 같은 바코드의 다른 나라 정가 · 각 가게 페이지 │ P02 · P10   │
-// │ D-5a │ Wrap(ChipButton …) 정가 아래 한 줄   │ 아직 적은 것이 없는 줄 대신 작은 버튼: 시세 찾아보기 · 예약 적기 · 내 기록 적기 │ P08 · P07 │
+// │ D-5a │ 세 칸 Row(_Cell) 정가 아래          │ 시세 · 조립 설명서 · 내 것 (2026-12-28 대개편) │ P08 · P07 │
 // │ D-5b │ ChipButton(show_chart) → 바텀 시트 │ 국내 시세 찾아보기 (시세는 이 한 곳에만 · ↗ 는 공식 · 바깥 링크만) │ P01 · P08 │
 // │ D-5c │ 구매함: 적었으면 MyRecordRow, 아니면 칩 → 적는 시트 (d_my_record.dart) │ 내 기록: 구매가 · 구매일 · 보관 장소 · 메모 │ P01 · P03 │
 // │ D-5d │ KitPhotoStrip (T-8)                │ 구매함이면 이 상품의 내 사진 + 넣기       │ P07           │
@@ -29,7 +29,8 @@
 // │ D-15 │ 오른쪽 위 ? (뒤로 맞은편, 떠 있는 원) │ 아이콘 뜻 한 줄씩 (♡ · 리본 · 수량 · 제보) │ P10        │
 // │ D-16 │ _GuideLink 줄 (기체 그림 · 이름 ›)    │ 도감에서 보기 → 그 작품 도감의 기체 시트   │ P07 · P06     │
 // │ D-18 │ 오른쪽 위 공유 (떠 있는 원)           │ 이 상품 링크 보내기 → 앱이 있으면 상세로   │ P07           │
-// │ D-17 │ _ManualLink 줄 (책 아이콘 · ›)        │ 공식 조립 설명서 → X 화면 (있는 상품만)   │ P10 · P07     │
+// │ D-17 │ _Cell 조립 설명서 (세 칸 가운데)       │ 공식 조립 설명서 → X 화면 (있는 상품만)   │ P10 · P07     │
+// │ D-19 │ _Cell 내 것 → MyKitScreen            │ 내 기록 · 예약 · 내 사진 · 친구 (없으면 점선 + 칸) │ P01 · P07 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 홈 · 검색 · 설명 후보 · 바코드에서 쌓기(push, 오른쪽에서). 공식 정보 · 시세 · 내 기록 → 덮기(바텀 시트).
 // 좋아요 · 구매함은 화면 아래에 고정 — 길게 내려 읽어도 바로 누를 수 있다 (쇼핑 앱 상세와 같은 위치).
@@ -482,38 +483,41 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                   _shopLink(p),
                 ],
               ),
-            const SizedBox(height: 10),
-            // 아직 적은 것이 없는 줄은 작은 버튼 한 줄로 (빈 줄 셋이 정가 아래를 회색 칸으로 채웠다), 적으면 그 줄이 나온다
-            Wrap(
+            const SizedBox(height: 14),
+            // D-5a 세 칸: 시세 · 조립 설명서 · 내 것 (2026-12-28 대개편 §14 — 상품 상세에는 상품 이야기만,
+            // 내 기록 · 예약 · 내 사진 · 친구는 「내 것」 안으로)
+            Row(
               key: const ValueKey('detail-chips'),
-              spacing: 8,
-              runSpacing: 8,
               children: [
-                // D-5b 국내 시세 — Gunpula 에 모은 시세가 없어 늘 찾아보기 (숫자를 지어내지 않는다). 모은 시세가 생기면 그 줄로
-                ChipButton(
-                  key: const ValueKey('chip-market'),
-                  icon: marketIcon,
-                  label: tr('시세 검색'),
-                  onTap: _openMarket,
+                Expanded(
+                  child: _Cell(
+                    key: const ValueKey('chip-market'),
+                    icon: marketIcon,
+                    label: tr('시세'),
+                    onTap: _openMarket, // D-5b
+                  ),
                 ),
-                if (!_owned && !hasPreorder)
-                  ChipButton(
-                    // D-5g
-                    key: const ValueKey('chip-preorder'),
-                    icon: preorderIcon,
-                    color: Gp.reserve,
-                    label: tr('예약 입력'),
-                    onTap: () => showPreorderSheet(context, k),
+                if (k.manualId > 0) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _Cell(
+                      key: const ValueKey('manual-link'),
+                      icon: Icons.menu_book_outlined,
+                      label: tr('조립 설명서'),
+                      onTap: () => openManual(context, id: k.manualId, kitName: k.name), // D-17
+                    ),
                   ),
-                if (_owned && !hasMyRecord(record))
-                  ChipButton(
-                    // D-5c 정가로 어림한 값은 시트 안 입력칸에
-                    key: const ValueKey('chip-paid'),
-                    icon: paidIcon,
-                    color: Gp.own,
-                    label: tr('내 기록 입력'),
-                    onTap: () => showMyRecordSheet(context, k),
+                ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _Cell(
+                    key: const ValueKey('detail-mine'),
+                    icon: Icons.inventory_2_outlined,
+                    label: tr('내 것'),
+                    dot: hasPreorder || hasMyRecord(record),
+                    onTap: () => openPage(context, MyKitScreen(kit: k)), // D-19
                   ),
+                ),
               ],
             ),
             // D-7 1 개면 아래 버튼의 ×1 로 충분 — 2 개 이상일 때만 줄로 (길게 누르기를 몰라도 고칠 수 있게)
@@ -521,24 +525,6 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
               const SizedBox(height: 8),
               _QtyRow(owned: _owned, qty: qty, onChanged: _setQty),
             ],
-            if (!_owned && hasPreorder) ...[
-              const SizedBox(height: 8),
-              PreorderRow(kit: k), // D-5g 예약 (좋아요와 구매함 사이)
-            ],
-            if (_owned) ...[
-              if (hasMyRecord(record)) ...[
-                const SizedBox(height: 8),
-                MyRecordRow(
-                  key: const ValueKey('paid-row'),
-                  record: record,
-                  onTap: () => showMyRecordSheet(context, k),
-                ), // D-5c
-              ],
-              // 조립 상태 줄은 뺐다 (2026-11-20 주인 결정) — 적어 둔 기록(build_status)은 지우지 않고 그대로 둔다
-              const SizedBox(height: 8),
-              KitPhotoStrip(kitId: widget.kit.id), // D-5d 내 사진 (사진 벽에도)
-            ],
-            _FriendsWithKit(kitId: widget.kit.id), // D-5e 이 상품을 가진 · 좋아요한 친구
             if (_restocks.isNotEmpty) _RestockList(events: _restocks, onOpen: _openUrl), // D-5h
           ],
         ),
@@ -549,7 +535,6 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
         child: _SpecStrip(specs: _specs, onTap: _openSpecs), // D-8 P08
       ),
       if (k.franchiseId == 'gundam') _GuideLink(kit: k, loaders: widget.loaders), // D-16
-      if (k.manualId > 0) _ManualLink(kit: k), // D-17
       // 같은 작품의 다른 상품
       SectionPanel(
         padding: const EdgeInsets.only(bottom: 18),
@@ -1131,44 +1116,137 @@ class _GuideLinkState extends State<_GuideLink> {
   );
 }
 
-/// D-17 공식 조립 설명서 — 반다이 설명서 사이트에 이 상품의 설명서가 있을 때만
-class _ManualLink extends StatelessWidget {
-  const _ManualLink({required this.kit});
-  final Kit kit;
+/// D-5a 세 칸 하나 — 회색 둥근 칸, 아이콘 위 · 이름 아래 (태그스타 도구 칸과 같은 모양)
+class _Cell extends StatelessWidget {
+  const _Cell({super.key, required this.icon, required this.label, required this.onTap, this.dot = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  /// 적어 둔 것이 있으면 파란 점 (내 것)
+  final bool dot;
 
   @override
-  Widget build(BuildContext context) => SectionPanel(
-    padding: EdgeInsets.zero,
+  Widget build(BuildContext context) => Material(
+    color: Gp.soft,
+    borderRadius: BorderRadius.circular(Gp.radius),
     child: InkWell(
-      key: const ValueKey('manual-link'),
-      onTap: () => openManual(context, id: kit.manualId, kitName: kit.name),
+      borderRadius: BorderRadius.circular(Gp.radius),
+      onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(
           children: [
-            Icon(Icons.menu_book_outlined, size: Gp.iM, color: Gp.ink),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr('조립 설명서'),
-                    style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
-                  ),
-                  Text(
-                    tr('BANDAI HOBBY 공식'),
-                    style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                  ),
-                ],
-              ),
+            Badge(
+              isLabelVisible: dot,
+              smallSize: 7,
+              backgroundColor: Gp.accent,
+              child: Icon(icon, size: Gp.iM, color: Gp.ink),
             ),
-            Icon(Icons.chevron_right, size: Gp.iM, color: Gp.muted),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+            ),
           ],
         ),
       ),
     ),
   );
+}
+
+/// D-19 내 것 — 이 상품의 내 기록 · 예약 · 내 사진 · 친구 (상품 상세 「내 것」 칸에서, 2026-12-28 대개편 §14).
+/// 적은 것이 없으면 점선 칸 + 를 눌러 적는다. 보이는 조건은 옛 상세와 같다 (내 기록 · 내 사진 = 구매함, 예약 = 구매함 전)
+class MyKitScreen extends StatelessWidget {
+  const MyKitScreen({super.key, required this.kit});
+  final Kit kit;
+
+  @override
+  Widget build(BuildContext context) {
+    final marks = Marks.of(context); // 적으면 다시 그린다
+    final store = marks.store;
+    final owned = marks.owned(kit); // 상세와 같은 셈 (기기 기록이 없으면 상품의 상태)
+    final record = myRecordOf(store, kit);
+    final hasPreorder = store.preorderOf(kit.id) != null;
+    Widget add(String key, IconData icon, String label, VoidCallback onTap) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: AddRow(key: ValueKey(key), icon: icon, label: label, onTap: onTap),
+    );
+    return Scaffold(
+      appBar: AppBar(title: BarTitle(tr('내 것'))),
+      body: ListView(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(Gp.rSmall),
+                  child: SizedBox.square(dimension: 52, child: AppImage(kit.image, fit: BoxFit.cover)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        kit.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        kitCellLine(kit),
+                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (owned) ...[
+            if (hasMyRecord(record)) ...[
+              SectionHeader(tr('내 기록')),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: MyRecordRow(
+                  key: const ValueKey('paid-row'),
+                  record: record,
+                  onTap: () => showMyRecordSheet(context, kit),
+                ),
+              ),
+            ] else
+              add('chip-paid', paidIcon, tr('내 기록'), () => showMyRecordSheet(context, kit)), // D-5c
+          ],
+          if (!owned) ...[
+            if (hasPreorder) ...[
+              SectionHeader(tr('예약')),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: PreorderRow(kit: kit), // D-5g
+              ),
+            ] else
+              add('chip-preorder', preorderIcon, tr('예약'), () => showPreorderSheet(context, kit)),
+          ],
+          if (owned) ...[
+            SectionHeader(tr('내 사진')),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: KitPhotoStrip(kitId: kit.id), // D-5d
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _FriendsWithKit(kitId: kit.id), // D-5e
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// D-15 상품 상세 안내 — 열 때마다 만든다 (고른 언어를 따라가게)

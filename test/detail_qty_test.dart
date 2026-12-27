@@ -60,6 +60,9 @@ void main() {
     expect(find.byKey(_row), findsNothing);
     expect(find.byIcon(Icons.construction), findsNothing); // 조립 중 칸
     expect(find.byKey(const ValueKey('paint-gu01')), findsNothing);
+    // 내 기록 · 예약 · 내 사진은 상세의 「내 것」 칸 안 (2026-12-28 대개편 §14)
+    await tester.tap(find.byKey(const ValueKey('detail-mine')));
+    await _settle(tester);
     expect(find.byType(KitPhotoStrip), findsOneWidget);
   });
 
