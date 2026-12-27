@@ -289,6 +289,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: _pickPrefetch,
                   ),
                 ),
+                ListTile(
+                  // K-4 상품 데이터 기준일 · 지금 받기 (공통화면3_a.png — 개발자 메뉴에서 데이터로)
+                  key: const Key('settings-data'),
+                  leading: const Icon(Icons.storage_outlined), // 상자 = 미조립과 겹치지 않게
+                  title: Text(tr('상품 데이터')),
+                  subtitle: Text(
+                    cat.kits.isEmpty
+                        ? (cat.progress.isNotEmpty ? cat.progress : tr('아직 받지 않았어요'))
+                        : trf('{date} 기준', {'date': dateDot(cat.updatedAt)}),
+                  ),
+                  trailing: _refreshing
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : TextButton(onPressed: _refresh, child: Text(tr('지금 받기'))),
+                ),
               ],
             ),
           ),
@@ -348,19 +362,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SectionHeader(tr('개발자')),
-                        ListTile(
-                          // K-4
-                          leading: const Icon(Icons.storage_outlined), // 상자 = 미조립과 겹치지 않게
-                          title: Text(tr('상품 데이터')),
-                          subtitle: Text(
-                            cat.kits.isEmpty
-                                ? (cat.progress.isNotEmpty ? cat.progress : tr('아직 받지 않았어요'))
-                                : trf('{date} · {n}개', {'date': dateDot(cat.updatedAt), 'n': cat.kits.length}),
-                          ),
-                          trailing: _refreshing
-                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                              : TextButton(onPressed: _refresh, child: Text(tr('지금 새로 다운로드'))),
-                        ),
                         ListTile(
                           key: const Key('settings-dev-close'),
                           leading: const Icon(Icons.lock_outline),

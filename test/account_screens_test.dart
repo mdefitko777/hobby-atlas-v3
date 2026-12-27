@@ -142,7 +142,7 @@ void main() {
     await tapSeven();
     expect(DevMode.on, isFalse);
     expect(find.byKey(const Key('settings-dev')), findsNothing);
-    expect(find.text('상품 데이터'), findsNothing); // 보통 사용자에게는 숨긴다
+    expect(find.byKey(const Key('settings-data')), findsOneWidget); // 상품 데이터는 이제 데이터 칸 (모두에게)
 
     auth.admin = true;
     await settle(tester);
@@ -150,7 +150,7 @@ void main() {
     await tapSeven();
     expect(DevMode.on, isTrue);
     await tester.scrollUntilVisible(find.byKey(const Key('settings-dev')), 200);
-    expect(find.text('상품 데이터'), findsOneWidget);
+    expect(find.text('상품 데이터'), findsOneWidget); // 개발자 칸에는 없다 (하나뿐)
 
     await tester.pump(const Duration(seconds: 4)); // 「열었어요」 토스트가 사라지게
     await tester.scrollUntilVisible(find.byKey(const Key('settings-dev-close')), 200);
