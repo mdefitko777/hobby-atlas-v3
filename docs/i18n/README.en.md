@@ -27,6 +27,8 @@ and records your collection with likes, purchases and picture books.
 
 ## Overview
 
+The current version is **Hobby Atlas 1.3.0**. Version 1.3.0 reorganizes the screens. The bottom tabs are now Home · Category · 📷 · Guide · Collection. Search is a single 🔍 in the top bar, and it searches within the page you are on. The calendar moved into Home, and My Page is the first Collection tab. Home has a new "pre-order closing" timeline, and every product cell shows "price · release month". All features of earlier versions are kept.
+
 Hobby Atlas is a personal Android app. It gathers hobby product information scattered across official sites into one app, and stores your collection records on the device and in your account.
 
 - Product data is collected daily from official sites by the [Gunpula](https://github.com/mdefitko777/Gunpula) repository and published as JSON on GitHub Pages. The app downloads only the channels you pick.
@@ -53,7 +55,7 @@ Hobby Atlas is a personal Android app. It gathers hobby product information scat
 
 ## Install
 
-1. Download the APK from the [`apk-latest`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/apk-latest) release and install it (arm64 Android devices).
+1. Download the Hobby Atlas 1.3.0 APK from the [`v1.3.0`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/v1.3.0) release and install it (arm64 Android devices). The newest build is on [`apk-latest`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/apk-latest).
 2. The app announces later updates and installs them in place. Updates that change only Dart code are applied automatically on the next launch.
 
 ## Development

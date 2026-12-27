@@ -143,52 +143,49 @@ void main() {
     await _save(t, '05_wide');
   });
 
-  testWidgets('검색 탭 · 전체 · 아이콘 줄 · 종류 · 세대 (묶음 목록 펴고 접기) · 기체별 검색', (t) async {
+  testWidgets('종류 탭 · 분류(작품별) · 🔍 검색 덮개(범위)', (t) async {
     await _open(t, phone, AppShell(loaders: fakeLoaders));
-    await t.tap(find.byIcon(Icons.search).last);
+    await t.tap(find.text('종류').last);
     await _settle(t);
-    await _save(t, '10_search_all');
-    // 검색창 아래 아이콘 줄 (발매 예정 켬)
-    await t.tap(find.byKey(const ValueKey('toggle-upcoming')));
+    await _save(t, '10_category');
+    final cat = find
+        .byWidgetPredicate(
+          (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('main-tab-gundam/'),
+        )
+        .first;
+    await t.tap(cat);
     await _settle(t);
-    await _save(t, '10e_search_toggles');
-    await t.tap(find.byKey(const ValueKey('toggle-upcoming')));
+    await _save(t, '10b_category_works');
+    await t.tap(find.byIcon(Icons.search).first);
     await _settle(t);
-    // 종류 · 세대: 왼쪽 묶음 목록 펴짐(한 줄 2칸) → 접힘(3칸)
-    await t.tap(find.byKey(const ValueKey('view-1')));
-    await _settle(t);
-    await _save(t, '10b_search_by_type');
-    await t.tap(find.byKey(const ValueKey('dir-handle')));
-    await _settle(t);
-    await _save(t, '10b2_search_by_type_closed');
-    await t.tap(find.byKey(const ValueKey('view-2')));
-    await _settle(t);
-    await _save(t, '10d2_search_by_era_closed');
-    await t.tap(find.byKey(const ValueKey('dir-handle')));
-    await _settle(t);
-    await _save(t, '10d_search_by_era');
+    await _save(t, '10c_search_scope');
     await t.enterText(find.byType(TextField).first, '스트라이크');
     await _settle(t);
-    await t.tap(find.byKey(const ValueKey('group-toggle')));
+    await _save(t, '10d_search_results');
+  });
+
+  testWidgets('도감 탭', (t) async {
+    await _open(t, phone, AppShell(loaders: fakeLoaders));
+    await t.tap(find.text('도감').last);
     await _settle(t);
-    await _save(t, '10c_search_grouped');
+    await _save(t, '10_guide_tab');
   });
 
   testWidgets('캘린더', (t) async {
     await _open(t, phone, AppShell(loaders: fakeLoaders));
-    await t.tap(find.byIcon(Icons.calendar_today_outlined).last);
+    await t.tap(find.byKey(const ValueKey('main-tab-calendar')));
     await _settle(t);
     await _save(t, '11_calendar');
   });
 
   testWidgets('컬렉션', (t) async {
     await _open(t, phone, AppShell(loaders: fakeLoaders));
-    await t.tap(find.byIcon(Icons.auto_awesome_mosaic_outlined).last);
+    await t.tap(find.text('컬렉션').last);
     await _settle(t);
     await _save(t, '12_collection');
-    await t.tap(find.byKey(const ValueKey('tab-guide')));
+    await t.tap(find.byKey(const ValueKey('tab-liked')));
     await _settle(t);
-    await _save(t, '12b_collection_guide');
+    await _save(t, '12b_collection_liked');
   });
 
   testWidgets('친구 서랍', (t) async {

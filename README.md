@@ -7,6 +7,7 @@
 건프라 · 베이블레이드 X · 포켓몬 · Fate · 마도카 · 아머드 코어 · 레고의 공식 상품, 발매일, 새 소식을 한곳에서 보고<br>
 좋아요 · 구매함 · 도감으로 컬렉션을 기록하는 안드로이드 앱
 
+[![version](https://img.shields.io/badge/Hobby%20Atlas-1.3.0-1a73e8)](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/v1.3.0)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)](https://docs.flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Android](https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white)](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/apk-latest)
@@ -20,6 +21,7 @@
 ## 목차
 
 - [개요](#개요)
+- [1.3.0 에서 바뀐 점](#130-에서-바뀐-점)
 - [주요 기능](#주요-기능)
 - [스크린샷](#스크린샷)
 - [설치](#설치)
@@ -33,23 +35,40 @@
 
 ## 개요
 
+현재 버전은 **Hobby Atlas 1.3.0** 입니다.
+
 Hobby Atlas 는 개인용 안드로이드 앱입니다. 여러 공식 사이트에 흩어진 취미 상품 정보를 한 앱에서 보여 주고, 컬렉션 기록을 기기와 계정에 저장합니다.
 
 - 상품 데이터는 [Gunpula](https://github.com/mdefitko777/Gunpula) 저장소가 매일 공식 사이트에서 모아 GitHub Pages 에 JSON 으로 올립니다. 앱은 사용자가 고른 채널의 파일만 받습니다.
 - 컬렉션 기록은 기기에 저장되고, 로그인하면 Supabase 계정으로 다른 기기와 동기화됩니다.
 - `main` 브랜치가 배포판입니다. 푸시하면 GitHub Actions 가 새 APK 또는 Shorebird 패치로 설치된 앱에 배포합니다.
 
+## 1.3.0 에서 바뀐 점
+
+1.3.0 은 화면 구성을 크게 바꾼 버전입니다. 이전 버전의 기능은 모두 그대로 있습니다.
+
+- 아래 탭이 **홈 · 종류 · 📷 · 도감 · 컬렉션** 으로 바뀌었습니다.
+- 검색은 위 줄의 🔍 하나로 합쳤습니다. 🔍 를 누르면 지금 보는 범위(분류 · 도감 · 내 것)에서 찾고, × 로 전체 검색으로 돌아갑니다.
+- 캘린더는 홈 안의 탭이 되었습니다. My Page 는 컬렉션의 첫 탭이 되었습니다.
+- 종류 탭은 HG · RG · MG 같은 분류 로고 탭으로 고르고, 상품을 작품별로 나누어 보여 줍니다.
+- 도감 탭은 고르는 단계 없이 바로 도감을 엽니다.
+- 홈에 「예약 마감」 줄이 생겼습니다. 오늘 마감은 빨강, 내일 마감은 주황으로 표시합니다.
+- 모든 상품 칸의 이름 아래에 「가격 · 발매월」 줄이 생겼습니다.
+- 서랍 · 내 정보 · 손잡이 판 · 태그스타 도구 줄 · QR 지갑의 모양을 바꾸었습니다.
+
 ## 주요 기능
 
 | 화면 | 기능 |
 |---|---|
-| 홈 | 고른 채널의 예고 배너(공식 소식 우선, 비공식 소식은 「비공식」 표시), 새 상품, 발매 예정 상품. 사진 위에서 바로 좋아요 · 구매함 |
-| 검색 | 이름 · 설명으로 찾기. 검색어가 없으면 전체 · 종류 · 세대별로 둘러보기, 기체별로 묶어 보기 |
+| 홈 | 새 소식 · 캘린더 두 탭. 예고 배너(공식 소식 우선), 예약 마감, 새 상품, 발매 예정 상품. 사진 위에서 바로 좋아요 · 구매함 |
+| 종류 | 분류 로고 탭(HG · RG · MG …)과 세부 탭. 상품을 작품별로 나누어 보고, 기체별로 묶어 보기 |
+| 도감 | 채널마다 바로 열리는 도감. 건담 작품 · 기체, 베이블레이드 부품, 포켓몬, Fate 서번트, 마도카 캐릭터 |
+| 검색 | 위 줄 🔍 하나. 지금 보는 범위에서 이름 · 설명 · 예고 · 기체를 찾는다 |
 | 카메라 | 사진 · 바코드 · 앨범 · 공유받은 이미지로 상품 찾기. 기기 안의 이미지 모델로 인터넷 없이 동작 |
-| 캘린더 | 발매일과 예고(공식 · 비공식)를 날짜별로 |
-| 컬렉션 | 좋아요 · 예약 · 구매함 · 도감, 월별 지출. 건담 작품 · 기체, 베이블레이드 부품 · 조합, 포켓몬, Fate 서번트, 마도카 캐릭터 |
+| 캘린더 | 홈 안의 탭. 발매일과 예고(공식 · 비공식)를 날짜별로 |
+| 컬렉션 | My Page · 좋아요 · 예약 · 구매함. 프라모델 · 완성품 · 굿즈로 나누어 보기, 월별 지출 |
 | 상품 상세 | 공식 사진, 일본 정가, 국내 시세, 공식 페이지, 내 기록(구매가 · 구매일 · 보관 장소 · 메모), 공유 카드 |
-| 메자스타 | 배틀 추천, 카메라, 순위, 배틀 기록, 통계, QR 지갑 |
+| 메자스타 | 배틀 추천, 순위, 배틀 기록, 통계, 하트, QR 지갑, 카메라 |
 | 베이블레이드 X | 조합 · 저장 · 덱, 배틀 기록, 통계, 블레이드 카메라 |
 | 포켓몬 지도 | 관동 지방 3D 지도. 장소를 누르면 그곳에 나오는 포켓몬이 지도 위에 나타나고, 포켓몬을 누르면 울음소리와 함께 카메라가 다가간다 |
 | 홈 화면 위젯 | 메자스타 · 베이블레이드 X · 카메라. 크기를 자유롭게 바꾸고 보일 기능을 고른다 |
@@ -63,13 +82,17 @@ Hobby Atlas 는 개인용 안드로이드 앱입니다. 여러 공식 사이트�
 |---|---|---|---|
 | ![홈](docs/screenshots/02_home.png) | ![상세](docs/screenshots/03_detail.png) | ![도감](docs/screenshots/04_guide.png) | ![넓은 화면](docs/screenshots/05_wide.png) |
 
+| 종류 (작품별) | 🔍 범위 검색 | 컬렉션 · My Page | 서랍 |
+|---|---|---|---|
+| ![종류](docs/screenshots/10b_category_works.png) | ![검색 범위](docs/screenshots/10c_search_scope.png) | ![컬렉션](docs/screenshots/12_collection.png) | ![서랍](docs/screenshots/13_friends_drawer.png) |
+
 | 홈 화면 위젯 | 위젯 설정 | 베이블레이드 X 통계 | 탭 위치 |
 |---|---|---|---|
 | ![위젯](docs/screenshots/06_widgets.png) | ![위젯 설정](docs/screenshots/07_widget_edit.png) | ![베이 통계](docs/screenshots/08_bey_stats.png) | ![탭 위치](docs/screenshots/09_tab_side.png) |
 
 ## 설치
 
-1. 릴리스 [`apk-latest`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/apk-latest) 에서 APK 를 받아 설치합니다 (arm64 안드로이드 기기).
+1. 릴리스 [`v1.3.0`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/v1.3.0) 에서 Hobby Atlas 1.3.0 APK 를 받아 설치합니다 (arm64 안드로이드 기기). 가장 새 빌드는 [`apk-latest`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/apk-latest) 에 있습니다.
 2. 이후 업데이트는 앱이 알려 주고 앱 안에서 받습니다. 다트 코드만 바뀐 업데이트는 다음 실행 때 자동으로 적용됩니다.
 
 ## 개발 환경

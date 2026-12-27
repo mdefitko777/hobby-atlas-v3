@@ -27,6 +27,8 @@
 
 ## 概述
 
+当前版本是 **Hobby Atlas 1.3.0**。1.3.0 大幅调整了界面：底栏改为 首页 · 种类 · 📷 · 图鉴 · 收藏，搜索合并成顶栏的 🔍（按当前页面的范围搜索），日历放进首页，My Page 成为收藏的第一个标签，首页新增「预订截止」时间轴，所有商品格子下加了「价格 · 发售月」。旧版的功能全部保留。
+
 Hobby Atlas 是一个个人安卓应用。它把分散在各官方网站的模玩商品信息集中到一个应用里，并把收藏记录保存在设备和账号中。
 
 - 商品数据由 [Gunpula](https://github.com/mdefitko777/Gunpula) 仓库每天从官方网站收集，以 JSON 发布到 GitHub Pages。应用只下载用户选择的频道。
@@ -53,7 +55,7 @@ Hobby Atlas 是一个个人安卓应用。它把分散在各官方网站的模�
 
 ## 安装
 
-1. 从 [`apk-latest`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/apk-latest) 下载并安装 APK（arm64 安卓设备）。
+1. 从 [`v1.3.0`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/v1.3.0) 下载并安装 Hobby Atlas 1.3.0 的 APK（arm64 安卓设备）。最新构建在 [`apk-latest`](https://github.com/mdefitko777/hobby-atlas-v3/releases/tag/apk-latest)。
 2. 之后的更新由应用提示并在应用内下载。只改动 Dart 代码的更新会在下次启动时自动生效。
 
 ## 开发环境
