@@ -204,10 +204,23 @@ void main() {
     expect(find.text('친구B님의 친구 요청'), findsOneWidget);
     await tester.tap(find.text('친구B님의 친구 요청'));
     await settle(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '수락'));
+    await tester.tap(find.widgetWithText(FilledButton, '수락').last); // 시트의 수락 (줄 안에도 하나)
     await settle(tester);
     expect(server.friends, contains('friend_b'));
     expect(find.text('친구B님의 친구 요청'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('알림: 친구 요청 줄 안의 수락 단추로 바로 (N-7b)', (tester) async {
+    await loadMe(tester);
+    await show(tester, NotificationsScreen(myChannels: const ['gundam'], loaders: _loaders));
+    final accept = find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('notice-accept-'),
+    );
+    expect(accept, findsWidgets);
+    await tester.tap(accept.first);
+    await settle(tester);
+    expect(server.friends, contains('friend_b'));
     expect(tester.takeException(), isNull);
   });
 

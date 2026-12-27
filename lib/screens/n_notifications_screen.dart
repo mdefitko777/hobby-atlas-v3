@@ -10,7 +10,7 @@
 // │ N-6  │ AppBar: 모두 읽음 · ⚙                │ 한 번에 읽음 · 알림 설정(K 알림 페이지)    │ P07           │
 // │ N-10 │ AppBar 오른쪽 ? (HelpButton)       │ 알림 종류 아이콘 · 밀어서 지우기 · ⚙      │ P10           │
 // │ N-9  │ RefreshIndicator                   │ 당겨서 새 소식 확인                      │ P10           │
-// │ N-7  │ 바텀 시트: 수락 · 거절                │ 친구 요청 응답 (Gunpula v3 respond_friend) │ P05        │
+// │ N-7  │ 줄 안 거절 · 수락 단추 + 바텀 시트     │ 친구 요청 응답 (Gunpula v3 respond_friend) │ P05        │
 // │ N-8  │ 친구 줄 (사진 = 상품)                │ 내 좋아요가 친구 구매함에 있음 → 상품 상세 │ P01 · P09     │
 // │ N-11 │ LoadingView / ErrorView / EmptyView │ 불러오는 중 · 오류 · 알림 없음           │ P01 · P09     │
 // └──────────────────────────────────────────────────────────────────────────────────┘
@@ -458,6 +458,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               read: _isRead(row),
               time: row.id.startsWith('req-') ? tr('수락 · 거절') : noticeTime(row.at),
               onTap: () => _open(row),
+              // N-7b 친구 요청은 줄 안에서 바로 수락 · 거절 (2026-12-28 대개편 §14, 누르면 시트도 그대로)
+              onAnswer: row.type == NoticeType.request ? (accept) => _respond(row, accept: accept) : null,
             ),
           );
         }
@@ -470,9 +472,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
 /// N-3 알림 한 줄
 class _NoticeRow extends StatelessWidget {
-  const _NoticeRow({required this.notice, required this.read, required this.time, required this.onTap});
+  const _NoticeRow({required this.notice, required this.read, required this.time, required this.onTap, this.onAnswer});
   final AppNotice notice;
   final bool read;
+
+  /// 주면 때 글 대신 거절 · 수락 단추 (true = 수락)
+  final ValueChanged<bool>? onAnswer;
 
   /// "3시간 전" · 친구 요청은 "누르면 수락 · 거절"
   final String time;
@@ -533,10 +538,35 @@ class _NoticeRow extends StatelessWidget {
                     style: TextStyle(fontSize: Gp.t12, color: Gp.muted, height: 1.35),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    time,
-                    style: TextStyle(fontSize: Gp.t11, color: Gp.faint),
-                  ),
+                  if (onAnswer case final answer?)
+                    Row(
+                      children: [
+                        OutlinedButton(
+                          key: ValueKey('notice-decline-${n.id}'),
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          onPressed: () => answer(false),
+                          child: Text(tr('거절')),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          key: ValueKey('notice-accept-${n.id}'),
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          onPressed: () => answer(true),
+                          child: Text(tr('수락')),
+                        ),
+                      ],
+                    )
+                  else
+                    Text(
+                      time,
+                      style: TextStyle(fontSize: Gp.t11, color: Gp.faint),
+                    ),
                 ],
               ),
             ),
