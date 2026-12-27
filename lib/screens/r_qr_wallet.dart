@@ -2,7 +2,7 @@
 //
 // ┌──────── 디자인 가이드 대응표: R-QR QR 지갑 ───────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명                    │ 비즈니스 명칭(한글)                       │ 원칙(P번호) │
-// │ QR-1  │ _QrCard (트레이너 ID)              │ 내 트레이너 ID QR: 넣기 · 바꾸기 · 지우기 (이 기기에만) │ P07 · P05 │
+// │ QR-1  │ _QrCard (트레이너 ID, 화면 위 크게)  │ 내 트레이너 ID QR: 넣기 · 범위 · 바꾸기 · 지우기 (이 기기에만) │ P07 · P05 │
 // │ QR-2  │ ThumbRow (서포트 티켓 줄)           │ 지금 서포트 포켓몬 티켓: 공식 그림 · 기술 · n탄 — 누르면 공식 티켓 크게 (QR-5) │ P06 · P07 │
 // │ QR-3  │ addQrPhoto (카메라 · 갤러리 → 틀)    │ 사진에서 QR 을 찾아 자동으로 자르고, 못 찾으면 손으로 틀 │ P07 · P09 │
 // │ QR-4  │ QrFullScreen (흰 바탕)             │ QR 크게 보기 — 기계에 갖다 대기             │ P02 · P08   │
@@ -128,7 +128,7 @@ class _QrWalletScreenState extends State<QrWalletScreen> {
   }
 }
 
-/// QR-1 트레이너 ID 칸
+/// QR-1 트레이너 ID — 화면 위에 크게 (기계 앞에서 바로 갖다 대게, 2026-12-28 주인). 아래에 범위 · 사진 · 삭제 아이콘
 class _QrCard extends StatelessWidget {
   const _QrCard({required this.entry, required this.onAdd, required this.onOpen, required this.onRemove});
   final MzQrEntry? entry;
@@ -137,67 +137,69 @@ class _QrCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = entry;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
-      child: Material(
-        color: Gp.panel,
-        borderRadius: BorderRadius.circular(Gp.radius),
-        child: InkWell(
-          key: const Key('qr-account'),
-          borderRadius: BorderRadius.circular(Gp.radius),
-          onTap: e == null ? onAdd : onOpen,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                SizedBox.square(
-                  dimension: 72,
-                  child: e == null
-                      ? Icon(Icons.qr_code_2, size: Gp.iXL, color: Gp.faint)
-                      : ColoredBox(color: Colors.white, child: CroppedImage(e.bytes, e.box)),
-                ),
-                const SizedBox(width: 12),
-                // 글자 없이 — 칸을 누르면 크게 (없을 때는 사진 추가). 2026-12-26 주인: 동사 조각 금지
-                if (e == null)
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Icon(Icons.add_a_photo_outlined, size: Gp.iM, color: Gp.ink),
-                        const SizedBox(width: 6),
-                        Text(
-                          tr('사진 추가'),
-                          style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  const Spacer(),
-                if (e != null) ...[
-                  IconButton(
-                    key: const Key('qr-account-crop'),
-                    tooltip: tr('범위 조정'),
-                    icon: const Icon(Icons.crop),
-                    onPressed: () => cropQr(context, mzAccountQr),
-                  ),
-                  IconButton(
-                    key: const Key('qr-account-change'),
-                    tooltip: tr('사진 교체'),
-                    icon: const Icon(Icons.add_a_photo_outlined),
-                    onPressed: onAdd,
-                  ),
-                  IconButton(
-                    key: const Key('qr-account-remove'),
-                    tooltip: tr('삭제'),
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: onRemove,
-                  ),
-                ],
-              ],
+    final side = (MediaQuery.sizeOf(context).width - Gp.gutter * 2).clamp(160.0, 280.0);
+    return Column(
+      children: [
+        Center(
+          child: Material(
+            // 없을 때는 앱 전체 빈 칸 모양 (회색 바탕 · 회색 아이콘), 있을 때는 흰 바탕 위 QR
+            color: e == null ? Gp.soft : Colors.white,
+            borderRadius: BorderRadius.circular(Gp.radius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const Key('qr-account'),
+              onTap: e == null ? onAdd : onOpen,
+              child: SizedBox.square(
+                dimension: side,
+                child: e == null
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.qr_code_2, size: 64, color: Gp.faint),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.add_a_photo_outlined, size: Gp.iM, color: Gp.muted),
+                              const SizedBox(width: 6),
+                              Text(
+                                tr('사진 추가'),
+                                style: TextStyle(fontSize: Gp.t14, color: Gp.muted),
+                              ),
+                            ],
+                          ),
+                        ],
+                      )
+                    : Padding(padding: const EdgeInsets.all(12), child: CroppedImage(e.bytes, e.box)),
+              ),
             ),
           ),
         ),
-      ),
+        if (e != null)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                key: const Key('qr-account-crop'),
+                tooltip: tr('범위 조정'),
+                icon: const Icon(Icons.crop),
+                onPressed: () => cropQr(context, mzAccountQr),
+              ),
+              IconButton(
+                key: const Key('qr-account-change'),
+                tooltip: tr('사진 교체'),
+                icon: const Icon(Icons.add_a_photo_outlined),
+                onPressed: onAdd,
+              ),
+              IconButton(
+                key: const Key('qr-account-remove'),
+                tooltip: tr('삭제'),
+                icon: const Icon(Icons.delete_outline),
+                onPressed: onRemove,
+              ),
+            ],
+          ),
+      ],
     );
   }
 }

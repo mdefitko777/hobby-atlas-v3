@@ -23,15 +23,20 @@ class BbxToolRow extends StatelessWidget {
     this.onPicked,
     this.onReturned,
     this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter),
+    this.perRow = 0,
   });
   final Loaders loaders;
   final VoidCallback? onPicked;
   final VoidCallback? onReturned;
   final EdgeInsets padding;
 
+  /// 한 줄 칸 수 (0 = 전부 한 줄, 3 = 손잡이 판 A)
+  final int perRow;
+
   @override
   Widget build(BuildContext context) => EdgeToolRow(
     padding: padding,
+    perRow: perRow,
     onPicked: onPicked,
     onReturned: onReturned,
     items: [

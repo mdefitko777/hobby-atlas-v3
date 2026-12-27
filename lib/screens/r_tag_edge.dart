@@ -8,13 +8,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/tag_atlas.dart' show TagGame, TagGameInfo;
 import '../data/user_store.dart';
 import '../l10n/l10n.dart';
 import '../marks.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../api.dart';
-import 'r_mezastar_screen.dart' show tagGameTiles;
+import '../channels.dart';
+import 'r_mezastar_screen.dart' show tagGameCover, tagGameTiles;
 import 'r_mezastar_tools.dart' show MzToolRow;
 import 't_bbx_tools.dart' show BbxToolRow, bbxEdgeTile;
 
@@ -224,8 +226,9 @@ class _TagEdgeHandle extends StatelessWidget {
   }
 }
 
-/// 판 — ✕ + 입구 칸 (메자스타 · 프렌다 · 베이블레이드 X, 도감의 칸과 같은 칸) + 도구 줄 (메자스타 · 베이)
-class _TagEdgePanel extends StatelessWidget {
+/// 판 A (2026-12-28 주인): 맨 위 공식 로고 탭(MEZASTAR · Frienda · 베이블레이드 X) → 그 도감 입구 큰 그림 칸 →
+/// 도구 칸 한 줄 셋 (메자스타: 배틀 추천 · 순위 · 배틀 기록 · 통계 · 하트 · QR, 베이: 조합 · 저장 · 덱 · 배틀 기록 · 통계 · 카메라)
+class _TagEdgePanel extends StatefulWidget {
   const _TagEdgePanel({
     required this.onClose,
     this.onReopen,
@@ -244,52 +247,100 @@ class _TagEdgePanel extends StatelessWidget {
   final bool left;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Gp.bg,
-    elevation: 8,
-    borderRadius: left
-        ? const BorderRadius.horizontal(right: Radius.circular(Gp.rLarge))
-        : const BorderRadius.horizontal(left: Radius.circular(Gp.rLarge)),
-    clipBehavior: Clip.antiAlias,
-    child: SafeArea(
-      left: left,
-      right: !left,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
-              child: Row(
-                children: [
-                  const Spacer(),
-                  IconButton(tooltip: tr('종료'), icon: const Icon(Icons.close), onPressed: onClose),
-                ],
+  State<_TagEdgePanel> createState() => _TagEdgePanelState();
+}
+
+class _TagEdgePanelState extends State<_TagEdgePanel> {
+  /// 고른 탭 — 'mezastar' · 'frienda' · 'bey' (처음은 첫 탭)
+  String? _pick;
+
+  List<String> get _tabs => [
+    if (widget.tags) ...['mezastar', 'frienda'],
+    if (widget.bey) 'bey',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = _tabs;
+    final cur = tabs.contains(_pick) ? _pick! : tabs.first;
+    final w = widget;
+    String logo(String id) => switch (id) {
+      'mezastar' => tagGameCover(TagGame.mezastar),
+      'frienda' => tagGameCover(TagGame.frienda),
+      _ => lineCovers['beyblade']?['BX'] ?? '',
+    };
+    String label(String id) => switch (id) {
+      'mezastar' => TagGame.mezastar.label,
+      'frienda' => TagGame.frienda.label,
+      _ => tr(channelOf('beyblade').label),
+    };
+    // 도감 입구 큰 칸 (도감 칸과 같은 그림 · 같은 열기)
+    final entry = switch (cur) {
+      'mezastar' => tagGameTiles(context, only: TagGame.mezastar, onPicked: w.onClose).first,
+      'frienda' => tagGameTiles(context, only: TagGame.frienda, onPicked: w.onClose).first,
+      _ => bbxEdgeTile(context, loaders: w.loaders, onPicked: w.onClose),
+    };
+    return Material(
+      color: Gp.bg,
+      elevation: 8,
+      borderRadius: w.left
+          ? const BorderRadius.horizontal(right: Radius.circular(Gp.rLarge))
+          : const BorderRadius.horizontal(left: Radius.circular(Gp.rLarge)),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        left: w.left,
+        right: !w.left,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 8, 4, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: MainTabRow(
+                        keyPrefix: 'edge-tab-',
+                        tabs: [
+                          for (final id in tabs)
+                            MainTab(id: id, label: label(id), image: logo(id), icon: Icons.style_outlined),
+                        ],
+                        selected: cur,
+                        onSelect: (id) => setState(() => _pick = id), // STATE: 판 탭 → 그 게임 입구 · 도구
+                      ),
+                    ),
+                    IconButton(tooltip: tr('종료'), icon: const Icon(Icons.close), onPressed: w.onClose),
+                  ],
+                ),
               ),
-            ),
-            CategoryGrid(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              children: [
-                if (tags) ...tagGameTiles(context, onPicked: onClose),
-                if (bey) bbxEdgeTile(context, loaders: loaders, onPicked: onClose),
-              ],
-            ),
-            // 메자스타 도구 (기계 앞에서 바로 QR · 기록)
-            if (tags)
-              MzToolRow(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), onPicked: onClose, onReturned: onReopen),
-            // 베이 도구 (조합 · 기록 · 카메라)
-            if (bey)
-              BbxToolRow(
-                loaders: loaders,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                onPicked: onClose,
-                onReturned: onReopen,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                // 도감 칸과 같은 칸을 크게 (정사각 그림 + 이름)
+                child: Center(
+                  child: SizedBox(width: 180, height: 180 + categoryNameExtent(context, 180), child: entry),
+                ),
               ),
-          ],
+              if (cur == 'mezastar')
+                MzToolRow(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  perRow: 3,
+                  onPicked: w.onClose,
+                  onReturned: w.onReopen,
+                ),
+              if (cur == 'bey')
+                BbxToolRow(
+                  loaders: w.loaders,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  perRow: 3,
+                  onPicked: w.onClose,
+                  onReturned: w.onReopen,
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// R-12b 위 줄(아바타 줄)의 손잡이 소개 단추 — 포켓몬 채널인데 아직 켤지 고르지 않았을 때만, 빨간 점과 함께.

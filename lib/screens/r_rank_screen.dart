@@ -648,20 +648,17 @@ class _SetLogos extends StatelessWidget {
     button: true,
     selected: picked,
     label: s.name,
-    child: Material(
-      color: picked ? Color.alphaBlend(Gp.accent.withValues(alpha: 0.1), Gp.bg) : Gp.bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Gp.radius),
-        side: BorderSide(color: picked ? Gp.accent : Gp.line, width: picked ? 1.5 : 1),
-      ),
-      child: InkWell(
-        key: ValueKey('rank-set-${s.id}'),
-        borderRadius: BorderRadius.circular(Gp.radius),
-        onTap: () => onTap(s.id),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+    // 틀 없이 공식 로고만: 켠 탄 = 원색, 끈 탄 = 회색 · 옅게 (2026-12-28 주인)
+    child: InkWell(
+      key: ValueKey('rank-set-${s.id}'),
+      borderRadius: BorderRadius.circular(Gp.radius),
+      onTap: () => onTap(s.id),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+        child: ColorFiltered(
+          colorFilter: picked ? const ColorFilter.mode(Colors.transparent, BlendMode.dst) : greyFilter,
           child: Opacity(
-            opacity: picked ? 1 : 0.35,
+            opacity: picked ? 1 : 0.4,
             child: s.logo.isEmpty
                 ? Center(
                     child: Text(
@@ -678,6 +675,14 @@ class _SetLogos extends StatelessWidget {
     ),
   );
 }
+
+/// 끈 로고 · 기믹 아이콘을 회색으로 (사진이 아니라 공식 로고 · 아이콘에만)
+const greyFilter = ColorFilter.matrix([
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0, 0, 0, 1, 0,
+]);
 
 // ── RK-3 공격 고르기 ───────────────────────────────────────────────────────────────
 
@@ -772,9 +777,14 @@ class _AttackOptions extends StatelessWidget {
                   key: ValueKey('rank-gim-${e.key.name}'),
                   on: gims.contains(e.key),
                   onTap: () => onGim(e.key),
-                  child: Opacity(
-                    opacity: gims.contains(e.key) ? 1 : 0.35,
-                    child: gimmickIcon(e.value, size: 28) ?? const SizedBox.shrink(),
+                  child: ColorFiltered(
+                    colorFilter: gims.contains(e.key)
+                        ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
+                        : greyFilter,
+                    child: Opacity(
+                      opacity: gims.contains(e.key) ? 1 : 0.4,
+                      child: gimmickIcon(e.value, size: 28) ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ],
@@ -829,18 +839,28 @@ class _AttackOptions extends StatelessWidget {
         onTap: () => onRoll(r),
         child: Container(
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: on ? Gp.bg : null,
-            borderRadius: BorderRadius.circular(Gp.radius - 2),
-            border: Border.all(color: on ? Gp.accent : Colors.transparent, width: 2),
-          ),
+          // 최소 · 최대 글자 칸은 상자 없이 파란 글자 + 밑줄 (2026-12-28 주인), 동전 칸은 그대로
+          decoration: word.isNotEmpty
+              ? null
+              : BoxDecoration(
+                  color: on ? Gp.bg : null,
+                  borderRadius: BorderRadius.circular(Gp.radius - 2),
+                  border: Border.all(color: on ? Gp.accent : Colors.transparent, width: 2),
+                ),
           child: word.isEmpty
               ? Opacity(opacity: on ? 1 : 0.6, child: RouletteCoin(r, size: 28))
               : FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     word,
-                    style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: on ? Gp.accent : Gp.muted),
+                    style: TextStyle(
+                      fontSize: Gp.t12,
+                      fontWeight: FontWeight.w700,
+                      color: on ? Gp.accent : Gp.muted,
+                      decoration: on ? TextDecoration.underline : null,
+                      decorationColor: Gp.accent,
+                      decorationThickness: 2,
+                    ),
                   ),
                 ),
         ),
@@ -849,7 +869,7 @@ class _AttackOptions extends StatelessWidget {
   }
 }
 
-/// 네모 켜고 끄기
+/// 켜고 끄기 (틀 없음 — 안의 글자 · 아이콘이 켠 것을 보인다)
 class _Toggle extends StatelessWidget {
   const _Toggle({super.key, required this.on, required this.onTap, required this.child});
   final bool on;
@@ -860,12 +880,9 @@ class _Toggle extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: on,
+    // 틀 없이 (켜고 끈 것은 안의 글자 색 · 아이콘 색으로) — 2026-12-28 주인
     child: Material(
-      color: on ? Gp.accent.withValues(alpha: 0.1) : Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Gp.rSmall),
-        side: BorderSide(color: on ? Gp.accent : Gp.line),
-      ),
+      color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(Gp.rSmall),
         onTap: onTap,

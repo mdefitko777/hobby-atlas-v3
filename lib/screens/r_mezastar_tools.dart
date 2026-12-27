@@ -238,7 +238,11 @@ class MzToolRow extends StatelessWidget {
     this.onPicked,
     this.onReturned,
     this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter),
+    this.perRow = 0,
   });
+
+  /// 한 줄 칸 수 (0 = 전부 한 줄 — 도감 화면, 3 = 손잡이 판 A)
+  final int perRow;
 
   /// 누른 뒤 (손잡이 판을 닫을 때)
   final VoidCallback? onPicked;
@@ -252,13 +256,16 @@ class MzToolRow extends StatelessWidget {
     padding: padding,
     onPicked: onPicked,
     onReturned: onReturned,
+    // 차례: 배틀 추천 · 순위 · 배틀 기록 · 통계 · 하트 · QR — QR 은 맨 끝 주황 (2026-12-28 주인, 도감 줄 · 손잡이 판 같게)
+    highlight: const Key('mz-tool-qr'),
+    perRow: perRow,
     items: [
       (const Key('mz-tool-battle'), Icons.bolt_outlined, '배틀 추천', (_) => const BattleScreen()),
       (const Key('mz-tool-rank'), Icons.leaderboard_outlined, '순위', (_) => const RankScreen()),
       (const Key('mz-tool-log'), Icons.edit_note_outlined, '배틀 기록', (_) => const PlayLogScreen()),
       (const Key('mz-tool-stats'), Icons.insights_outlined, '통계', (_) => const PlayStatsScreen()),
-      (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', (_) => const QrWalletScreen()),
       (const Key('mz-tool-hearts'), Icons.favorite_border, '하트', (_) => const HeartScreen()),
+      (const Key('mz-tool-qr'), Icons.qr_code_2_outlined, 'QR', (_) => const QrWalletScreen()),
     ],
   );
 }
@@ -275,8 +282,16 @@ class EdgeToolRow extends StatelessWidget {
     this.onPicked,
     this.onReturned,
     this.padding = const EdgeInsets.symmetric(horizontal: Gp.gutter),
+    this.highlight,
+    this.perRow = 0,
   });
   final List<EdgeTool> items;
+
+  /// 한 줄 칸 수 (0 = 전부 한 줄)
+  final int perRow;
+
+  /// 이 칸만 주황 (메자스타 QR — 게임기 앞에서 바로 찾게)
+  final Key? highlight;
   final VoidCallback? onPicked;
   final VoidCallback? onReturned;
   final EdgeInsets padding;
@@ -292,53 +307,71 @@ class EdgeToolRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: padding,
-    child: Row(
-      children: [
-        for (final (i, (key, icon, label, open)) in items.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              color: Gp.panel,
-              borderRadius: BorderRadius.circular(Gp.radius),
-              child: InkWell(
-                key: key,
-                borderRadius: BorderRadius.circular(Gp.radius),
-                onTap: () {
-                  onPicked?.call();
-                  switch (open) {
-                    case final WidgetBuilder page:
-                      _open(context, page(context));
-                    case final Future<void> Function(BuildContext) run:
-                      run(context).ignore();
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Column(
-                    children: [
-                      SizedBox.square(
-                        dimension: Gp.iL,
-                        child: icon is IconData ? Icon(icon, size: Gp.iL, color: Gp.accent) : icon as Widget,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tr(label),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final n = perRow <= 0 ? items.length : perRow;
+    return Padding(
+      padding: padding,
+      child: Column(
+        children: [
+          for (var r = 0; r * n < items.length; r++) ...[
+            if (r > 0) const SizedBox(height: 8),
+            _row(context, [for (var k = r * n; k < (r + 1) * n; k++) k < items.length ? items[k] : null]),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, List<EdgeTool?> items) => Row(
+    children: [
+      for (final (i, tool) in items.indexed) ...[
+        if (i > 0) const SizedBox(width: 8),
+        if (tool == null) const Expanded(child: SizedBox.shrink()) else Expanded(child: _cell(context, tool)),
       ],
-    ),
+    ],
   );
+
+  Widget _cell(BuildContext context, EdgeTool tool) {
+    final (key, icon, label, open) = tool;
+    return Material(
+      // 회색 둥근 칸 (손잡이 판 · 도감 줄 한 모양, 2026-12-28)
+      color: key == highlight ? Gp.star.withValues(alpha: 0.16) : Gp.soft,
+      borderRadius: BorderRadius.circular(Gp.radius),
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(Gp.radius),
+        onTap: () {
+          onPicked?.call();
+          switch (open) {
+            case final WidgetBuilder page:
+              _open(context, page(context));
+            case final Future<void> Function(BuildContext) run:
+              run(context).ignore();
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            children: [
+              SizedBox.square(
+                dimension: Gp.iL,
+                child: icon is IconData
+                    ? Icon(icon, size: Gp.iL, color: key == highlight ? Gp.star : Gp.accent)
+                    : icon as Widget,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr(label),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ── R-13a 태그 고르기 ─────────────────────────────────────────────────────────────

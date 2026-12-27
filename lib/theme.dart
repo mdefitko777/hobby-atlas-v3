@@ -369,6 +369,12 @@ ThemeData buildGpTheme() {
       ), // 모든 화면 제목 한 벌 (화면에서 덮어쓰지 않는다)
     ),
     dividerTheme: DividerThemeData(color: Gp.line, thickness: 1, space: 1),
+    // 켜고 끄기는 앱 전체 파랑 한 가지 (설정만 검정이었다 — 알림 화면과 같게, 2026-12-28 대개편)
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Gp.accent : null),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Gp.accent : null),
+    ),
     // 큰 검정 바탕 + 흰 글자는 쓰지 않는다 → 옅은 회색 바탕 + 검정 글자 (밤에는 한 단 밝은 회색 + 흰 글자)
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
