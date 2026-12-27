@@ -623,6 +623,12 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
             ),
           ),
         ],
+        // 차례 최근 → 자주 찾은 → 설명 검색 → 새 상품 (2026-12-28 대개편 §6)
+        SectionHeader(tr('설명 검색'), padding: const EdgeInsets.fromLTRB(16, 24, 12, 10)), // B-5 P10
+        wrap([
+          for (final example in byLang(ko: sentenceExamples, zh: sentenceExamplesZh))
+            _chip(example, icon: Icons.manage_search, onTap: () => _search(example)),
+        ]),
         if (fresh.isNotEmpty) ...[
           SectionHeader(tr('새 상품'), subtitle: tr('이번 주'), padding: const EdgeInsets.fromLTRB(16, 24, 12, 4)), // B-4
           for (final k in fresh)
@@ -635,11 +641,6 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
               onTap: () => openKitDetail(context, k, loaders: widget.loaders, list: fresh),
             ),
         ],
-        SectionHeader(tr('설명 검색'), padding: const EdgeInsets.fromLTRB(16, 24, 12, 10)), // B-5 P10
-        wrap([
-          for (final example in byLang(ko: sentenceExamples, zh: sentenceExamplesZh))
-            _chip(example, icon: Icons.manage_search, onTap: () => _search(example)),
-        ]),
       ],
     );
   }
