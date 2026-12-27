@@ -14,6 +14,7 @@ import '../channels.dart';
 import '../logic/photo_crop.dart';
 import '../logic/visual_pick.dart';
 import '../ml/visual_search.dart';
+import '../logic/kit_rules.dart' show kitCellLine;
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -260,12 +261,13 @@ class _VisualMatchesState extends State<VisualMatches> {
             crossAxisSpacing: 10,
             mainAxisSpacing: 12,
             // 사진 + 이름 두 줄 (글자 크기 설정을 따른다 — 고정 비율이면 큰 글자에서 둘째 줄이 빠진다)
-            mainAxisExtent: productTileHeight(context, (box.maxWidth - 20) / 3),
+            mainAxisExtent: productTileHeight(context, (box.maxWidth - 20) / 3, subtitle: true),
           ),
           itemCount: kits.length,
           itemBuilder: (context, i) => ProductTile(
             image: kits[i].image,
             title: kits[i].name,
+            subtitle: kitCellLine(kits[i]),
             id: kits[i].id,
             marks: QuickMarks(kit: kits[i]),
             onTap: () => openKitDetail(context, kits[i], loaders: widget.loaders, list: kits),

@@ -34,6 +34,7 @@ import '../l10n/l10n.dart';
 import '../logic/announcement_match.dart';
 import '../logic/data_labels.dart' show sourceLabel;
 import '../logic/preorder_open.dart';
+import '../logic/kit_rules.dart' show kitCellLine;
 import '../models.dart';
 import '../notifications/live_reminders.dart' show liveLead;
 import '../notifications/notify_store.dart';
@@ -481,7 +482,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
 
   /// 가로 상품 줄 (누르면 시트를 닫고 상세)
   Widget _tiles(BuildContext sheet, List<Kit> kits) => SizedBox(
-    height: productTileHeight(context, 148), // 사진 + 이름 두 줄
+    height: productTileHeight(context, 148, subtitle: true), // 사진 + 이름 두 줄 + 가격
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
@@ -490,6 +491,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
       itemBuilder: (context, i) => ProductTile(
         image: kits[i].image,
         title: kits[i].name,
+        subtitle: kitCellLine(kits[i]),
         imageWidth: 148,
         onTap: () {
           Navigator.pop(sheet);

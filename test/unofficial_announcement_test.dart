@@ -483,8 +483,12 @@ void main() {
             size: narrow,
           );
           expect(tester.takeException(), isNull);
-          expectInside(tester, find.byKey(longTag).first); // 배너 첫 장
-          await tester.scrollUntilVisible(find.byType(TagPill).first, 300, scrollable: find.byType(Scrollable).first);
+          // 상품 칸에 「가격 · 발매월」 줄이 붙어 (2026-12-28) 640 높이에서는 예고 줄이 첫 화면 밖 — 세로 목록을 내려 본다
+          final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
+          await tester.scrollUntilVisible(find.byKey(longTag, skipOffstage: false).first, 300, scrollable: page);
+          await tester.pumpAndSettle();
+          expectInside(tester, find.byKey(longTag).first);
+          await tester.scrollUntilVisible(find.byType(TagPill, skipOffstage: false).first, 300, scrollable: page);
           expect(tester.takeException(), isNull);
         }
       });

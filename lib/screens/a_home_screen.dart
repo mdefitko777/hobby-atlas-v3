@@ -9,6 +9,7 @@
 // │ A-5  │ SectionHeader (색 막대 + ›)         │ 줄 이름 · 전체 보기 → O 전체 목록(홈 안)  │ P06 · P07     │
 // │ A-6  │ 가로 ListView + ProductTile         │ 새 상품 · 10월 발매 · 공식 예고(비공식이 섞이면 예고) · 최근 본 (사진 + 이름 두 줄) │ P08 │
 // │ A-7  │ LoadingView / ErrorView / EmptyView │ 불러오는 중 · 오류 · 빈 채널           │ P01 · P09     │
+// │ A-27 │ _ClosingRow (closing_soon)          │ 예약 마감: 오늘 빨강(남은 시간) · 내일 주황 · 그 뒤 회색 날짜, 사진 아래 가격 │ P01 · P08 │
 // │ A-8  │ 흰 띠(섹션마다) + 머리카락 줄        │ 줄과 줄 사이 층 구분                   │ P08 · P04     │
 // │ A-9  │ ProductTile 의 QuickMarks (리본 · ♡)  │ 좋아요 · 구매함 바로 담기 (앱 전체 한 벌)  │ P07 · P04     │
 // │ A-10 │ MainTabRow 두 칸 (셋째 줄)           │ 새 소식 · 캘린더 (캘린더 = H 화면, 머리 아래부터) │ P07 · P02 │
@@ -20,6 +21,8 @@
 // 왜 이렇게: 홈은 버전 번호 · 총 개수 · IP 입구 카드 대신 "내 채널의 새 소식"만.
 import '../l10n/l10n.dart';
 import '../logic/announcement_match.dart';
+import '../logic/closing_soon.dart';
+import '../logic/kit_rules.dart' show kitCellLine, kitPrice;
 import '../logic/preorder_open.dart';
 
 import 'dart:async' show Timer;
@@ -380,6 +383,14 @@ class _HomeScreenState extends State<HomeScreen> with ChannelScope {
       _Row(tr('최근 본 상품'), [for (final k in viewed) kitItem(k)], onMore: () => _openSection(HomeSection.viewed)),
     ];
     final heroes = annHeroes(data.announcements); // 공식 먼저, 채운 비공식은 뒤
+    final closing = closingSoon(
+      [
+        for (final k in data.kits)
+          if (home(k)) k,
+      ],
+      data.announcements,
+      appNow(),
+    );
 
     // 당겨서 새로 고침 = Gunpula 새 데이터 확인 (바뀌면 앱 셸이 화면을 다시 불러온다)
     return _pinned(
@@ -397,6 +408,18 @@ class _HomeScreenState extends State<HomeScreen> with ChannelScope {
                 // A-3 떠 있는 카드
                 items: heroes,
                 onTap: (a) => openAnnouncement(context, a, loaders: widget.loaders, list: heroes),
+              ),
+            if (closing.isNotEmpty)
+              SectionPanel(
+                // A-27 예약 마감 (오늘 빨강 · 내일 주황 · 그 뒤 회색)
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SectionHeader(tr('예약 마감')),
+                    _ClosingRow(items: closing, loaders: widget.loaders),
+                  ],
+                ),
               ),
             for (final row in rows)
               if (row.items.isNotEmpty)
@@ -568,7 +591,8 @@ class _HorizontalRow extends StatelessWidget {
     // 화면 밖 몇 칸도 미리 받아 둔다 — 옆으로 밀거나 「전체 보기」를 열면 바로 보이게
     prefetchImages(context, [for (final it in row.items.take(12)) it.image], size: width);
     return SizedBox(
-      height: productTileHeight(context, width, imageAspect: aspect), // 이름 두 줄 (글자 크기 설정을 따른다)
+      // 이름 두 줄 + 상품은 「가격 · 발매월」 (글자 크기 설정을 따른다)
+      height: productTileHeight(context, width, imageAspect: aspect, subtitle: !row.wide),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
@@ -581,6 +605,7 @@ class _HorizontalRow extends StatelessWidget {
           return ProductTile(
             image: item.image,
             title: item.title,
+            subtitle: kit == null ? '' : kitCellLine(kit),
             imageWidth: width,
             imageAspect: aspect,
             id: kit?.id ?? item.ann?.id,
@@ -602,6 +627,136 @@ class _HorizontalRow extends StatelessWidget {
                     child: Padding(padding: const EdgeInsets.all(6), child: AnnTag(ann, onPhoto: true)),
                   )
                 : null,
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A-27 예약 마감 줄 — 사진(왼쪽 위 남은 때) · 가격, 그 아래 때 줄(점 + 선 + 오늘 · 내일 · 날짜)
+class _ClosingRow extends StatelessWidget {
+  const _ClosingRow({required this.items, required this.loaders});
+  final List<ClosingItem> items;
+  final Loaders loaders;
+
+  static const _w = 86.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = appNow();
+    Color colorOf(int d) => d <= 0 ? Gp.danger : (d == 1 ? Gp.star : Gp.faint);
+    String whenOf(ClosingItem it) {
+      final d = it.daysFrom(now);
+      if (d <= 0) return tr('오늘');
+      if (d == 1) return tr('내일');
+      return '${int.parse(it.day.substring(5, 7))}.${int.parse(it.day.substring(8, 10))}';
+    }
+
+    String badgeOf(ClosingItem it) {
+      final d = it.daysFrom(now);
+      if (d <= 0) {
+        final h = it.hoursLeft(now);
+        return h == null ? tr('오늘') : trf('{n}시간', {'n': h});
+      }
+      return 'D-$d';
+    }
+
+    return SizedBox(
+      height: _w + 64,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: Gp.gutter - 5),
+        itemCount: items.length,
+        itemBuilder: (context, i) {
+          final it = items[i];
+          final d = it.daysFrom(now);
+          final c = colorOf(d);
+          final kit = it.kit;
+          final ann = it.ann;
+          final image = kit?.image ?? ann?.image ?? '';
+          return SizedBox(
+            width: _w + 10,
+            child: Column(
+              children: [
+                GestureDetector(
+                  key: ValueKey('closing-${kit?.id ?? ann?.id}'),
+                  onTap: () {
+                    if (kit != null) {
+                      openKitDetail(context, kit, loaders: loaders, list: [for (final x in items) ?x.kit]);
+                    } else if (ann != null) {
+                      openAnnouncement(context, ann, loaders: loaders);
+                    }
+                  },
+                  child: Container(
+                    width: _w,
+                    height: _w,
+                    decoration: BoxDecoration(
+                      color: Gp.soft,
+                      borderRadius: BorderRadius.circular(Gp.radius),
+                      border: d <= 0 ? Border.all(color: Gp.danger, width: 2) : null,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        AppImage(image, fit: BoxFit.cover),
+                        Align(
+                          alignment: Alignment.topLeft,
+                          child: Container(
+                            margin: const EdgeInsets.all(4),
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: d <= 0 ? Gp.danger : (d == 1 ? Gp.star : Gp.scrim),
+                              borderRadius: BorderRadius.circular(Gp.rSmall),
+                            ),
+                            child: Text(
+                              badgeOf(it),
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  kit != null ? kitPrice(kit) : '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: Gp.t11, color: Gp.ink, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 6),
+                // 때 줄: 앞 칸과 이어지는 선 + 점
+                SizedBox(
+                  height: 10,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Container(height: 2, color: i == 0 ? Colors.transparent : c.withValues(alpha: 0.5)),
+                      ),
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                      ),
+                      Expanded(
+                        child: Container(
+                          height: 2,
+                          color: i == items.length - 1 ? Colors.transparent : c.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  whenOf(it),
+                  style: TextStyle(fontSize: Gp.t11, color: c, fontWeight: d <= 1 ? FontWeight.w700 : FontWeight.w400),
+                ),
+              ],
+            ),
           );
         },
       ),

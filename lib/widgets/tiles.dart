@@ -139,8 +139,19 @@ const _titleGap = 8.0;
 double _titleLineHeight(BuildContext context) => MediaQuery.textScalerOf(context).scale(Gp.t14) * _titleHeight;
 
 /// 가로 줄에 놓는 상품 카드 높이 — 사진 + 이름 [titleLines] 줄 (글자 크기 설정을 따른다)
-double productTileHeight(BuildContext context, double imageWidth, {double imageAspect = 1, int titleLines = 2}) =>
-    imageWidth / imageAspect + _titleGap + titleLines * _titleLineHeight(context) + 2;
+/// [subtitle] = 이름 아래 「가격 · 발매월」 한 줄까지 (2026-12-28 대개편 — 가로 줄도 가격)
+double productTileHeight(
+  BuildContext context,
+  double imageWidth, {
+  double imageAspect = 1,
+  int titleLines = 2,
+  bool subtitle = false,
+}) =>
+    imageWidth / imageAspect +
+    _titleGap +
+    titleLines * _titleLineHeight(context) +
+    2 +
+    (subtitle ? 3 + MediaQuery.textScalerOf(context).scale(Gp.t12) * 1.4 : 0);
 
 /// 한국어 낱말 안에서 줄이 바뀌지 않게 (Flutter 는 한글을 글자마다 끊는다 — '베이블레이 / 드 X').
 /// 글자 사이에 단어 이음표(U+2060)를 넣어 띄어쓰기 · 붙임표(-) 뒤에서만 끊는다 ('Hi- / Resolution Model').

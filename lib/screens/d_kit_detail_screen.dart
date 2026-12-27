@@ -43,7 +43,7 @@ import '../api.dart';
 import '../logic/data_labels.dart';
 import '../logic/friends.dart';
 import '../logic/kit_link.dart';
-import '../logic/kit_rules.dart' show kitPrice, kitWorkTitle, shopUrl;
+import '../logic/kit_rules.dart' show kitCellLine, kitPrice, kitWorkTitle, shopUrl;
 import '../logic/market.dart';
 import '../logic/restock.dart';
 import '../marks.dart';
@@ -575,7 +575,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
               children: [
                 SectionHeader(same.isNotEmpty ? tr('같은 작품의 다른 상품') : tr('같은 채널의 다른 상품')), // D-10 P06
                 SizedBox(
-                  height: productTileHeight(context, 148), // 사진 + 이름 두 줄
+                  height: productTileHeight(context, 148, subtitle: true), // 사진 + 이름 두 줄 + 가격
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
@@ -584,6 +584,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                     itemBuilder: (context, i) => ProductTile(
                       image: rest[i].image,
                       title: rest[i].name,
+                      subtitle: kitCellLine(rest[i]),
                       imageWidth: 148,
                       onTap: () => openKitDetail(context, rest[i], loaders: widget.loaders),
                       marks: QuickMarks(kit: rest[i]),

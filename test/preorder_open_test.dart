@@ -818,7 +818,10 @@ void main() {
         size: const Size(360, 640),
       );
       expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(find.byType(TagPill).first, 300, scrollable: find.byType(Scrollable).first);
+      // 세로 목록 — 위의 「예약 마감」 가로 줄도 Scrollable 이다 (2026-12-28)
+      final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
+      await tester.scrollUntilVisible(find.byType(TagPill, skipOffstage: false).first, 300, scrollable: page);
+      await tester.pumpAndSettle();
       final pill = tester.widgetList<TagPill>(find.byKey(const ValueKey('preorder-tag-pre-today'))).last;
       expect(pill.text, '예약 · 오늘 ${clock(_open)}');
       expect(pill.filled, isTrue);

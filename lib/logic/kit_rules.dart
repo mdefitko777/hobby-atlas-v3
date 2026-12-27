@@ -127,6 +127,11 @@ List<String> kitPriceParts(Kit k) {
   return k.region == 'jp' ? [?jpy, ?krw] : [?krw, ?jpy];
 }
 
+/// 상품 칸 아래 한 줄 「가격 · 발매월」 (2026-12-28 대개편 §9 — 모든 상품 칸 같게). 정가가 없으면 「가격 미정」,
+/// 정가가 둘이면 그 나라 돈 하나만 (둘째는 [ProductTile.note] 가 따로)
+String kitCellLine(Kit k) =>
+    joinDot([kitPriceParts(k).firstOrNull ?? tr('가격 미정'), k.date.length >= 7 ? dateDot(k.date.substring(0, 7)) : '']);
+
 /// 상품 [k] 의 그 나라 가게 페이지 ([kr] = 한국). 두 나라 출처 상품(both — 일본 상품에 BNKR · 아카데미 가격)은 공식 주소
 /// (첫 출처)가 일본 페이지라 상세의 「한국 정가 ↗」 가 일본 가게를 열고 일본 줄에는 ↗ 가 없었다 → 주소가 .kr 인 것이 한국
 String shopUrl(Kit k, {required bool kr}) {

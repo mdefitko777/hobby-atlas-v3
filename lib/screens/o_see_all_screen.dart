@@ -515,7 +515,7 @@ class _SectionListViewState extends State<SectionListView> {
       image: k.image,
       title: k.name,
       titleLines: 2,
-      subtitle: joinDot([p.firstOrNull ?? tr('가격 미정'), dateDot(k.date)]),
+      subtitle: kitCellLine(k),
       note: p.length > 1 ? p[1] : '',
       marks: QuickMarks(kit: k),
       onTap: () => openKitDetail(context, k, loaders: widget.loaders, list: _shown),
