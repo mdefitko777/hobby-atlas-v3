@@ -17,7 +17,7 @@
 // │ M-2b │ 머리 아래 수 한 줄 (♡ · 예약 · 리본)   │ 좋아요 · 예약 · 구매함 수 → 컬렉션 탭 그 목록 (옛 세 줄을 합침) │ P01 · P07 │
 // │ M-3  │ 가운데 띠: 이름표 있는 두 묶음 줄 목록 │ 친구: 친구 · 공유 카드 / 도구: 위젯 · 포켓몬 지도 · 새 기능(안 읽으면 파란 점) (줄 목록만 움직인다) │ P06 · P07 │
 // │ M-3b │ 친구 줄 끝 빨간 숫자 · 파란 점         │ 받은 친구 요청 + 같이 쓰는 도감 새 소식 · 지난번에 본 뒤 새 사진 │ P01 │
-// │ M-4  │ GpSearchBar (카메라 없는 모드)        │ 친구 검색 (친구 화면)                    │ P07 · P04     │
+// │ M-4  │ 위 줄 🔍 → 줄 전체 찾기 칸 + ✕         │ 친구 검색 (친구 화면)                    │ P07 · P04     │
 // │ M-5  │ SuggestionsPanel (U-7) · 요청 줄      │ 알 수도 있는 친구(함께 아는 친구 n명) · 친구 요청 │ P07 · P05 │
 // │ M-6  │ 접히는 그룹 (탭 줄 없음)              │ 친구                                   │ P06           │
 // │ M-7  │ 친구 줄 (아바타 · 상태 한 줄 · Lv)    │ 친구 → 친구 프로필(I 친구 보기) · 새 사진 점 · ★ 특별 관심 │ P07 · P01 │
@@ -494,6 +494,9 @@ class _FriendsPageState extends State<FriendsPage> {
   late final Future<Profile> _future = widget.loaders.profile();
 
   String _query = '';
+
+  /// M-4 위 줄이 찾기 칸인가
+  bool _searching = false;
   bool _collapsed = false;
 
   /// 지난번 친구 화면을 연 시각 — 그 뒤에 올라온 친구 사진 = 새 사진 (M-7 점)
@@ -527,14 +530,41 @@ class _FriendsPageState extends State<FriendsPage> {
   Widget build(BuildContext context) {
     final account = AccountScope.of(context); // 친구 · 요청이 바뀌면 다시 그림
     return Scaffold(
+      // M-4 위 줄 🔍 → 줄 전체가 찾기 칸 + ✕ (순위 화면과 같은 방식, 2026-12-28 대개편 §15)
       appBar: AppBar(
-        title: Text(tr('친구')),
+        title: _searching
+            ? TextField(
+                key: const ValueKey('friend-search'),
+                autofocus: true,
+                decoration: InputDecoration(hintText: tr('친구 검색'), border: InputBorder.none),
+                onChanged: (v) => setState(() => _query = v.trim()), // STATE: 검색어 → 아래 목록 거르기
+              )
+            : Text(tr('친구')),
         actions: [
-          IconButton(
-            tooltip: tr('아이디로 친구 추가'),
-            onPressed: () => showAddFriend(context),
-            icon: Icon(Icons.person_add_alt_1_outlined, color: Gp.ink),
-          ),
+          if (_searching)
+            IconButton(
+              key: const ValueKey('friend-search-close'),
+              tooltip: tr('닫기'),
+              onPressed: () => setState(() {
+                _searching = false; // STATE: 찾기 닫기 → 전체 목록
+                _query = '';
+              }),
+              icon: Icon(Icons.close, color: Gp.ink),
+            )
+          else ...[
+            if (account.signedIn)
+              IconButton(
+                key: const ValueKey('friend-search-open'),
+                tooltip: tr('친구 검색'),
+                onPressed: () => setState(() => _searching = true), // STATE: 🔍 → 찾기 칸
+                icon: Icon(Icons.search, color: Gp.ink),
+              ),
+            IconButton(
+              tooltip: tr('아이디로 친구 추가'),
+              onPressed: () => showAddFriend(context),
+              icon: Icon(Icons.person_add_alt_1_outlined, color: Gp.ink),
+            ),
+          ],
           const SizedBox(width: 6),
         ],
       ),
@@ -553,7 +583,6 @@ class _FriendsPageState extends State<FriendsPage> {
               if (!signedIn)
                 _signInHint()
               else ...[
-                _search(),
                 if (_query.isEmpty) const SuggestionsPanel(), // M-5
                 _newFriends(account),
                 const BooksPanel(), // UB-1 같이 쓰는 도감 (빨간 점 → 설명 카드)
@@ -591,17 +620,6 @@ class _FriendsPageState extends State<FriendsPage> {
           const SizedBox(width: 8),
           FilledButton(onPressed: () => openSignIn(context), child: Text(tr('로그인'))),
         ],
-      ),
-    );
-  }
-
-  /// M-4 친구 검색
-  Widget _search() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: GpSearchBar(
-        hint: tr('친구 검색'), // 검색 덮개와 같은 검색창 (카메라 없음)
-        onChanged: (v) => setState(() => _query = v.trim()), // STATE: 검색어 → 아래 목록 거르기
       ),
     );
   }

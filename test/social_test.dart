@@ -474,6 +474,20 @@ void main() {
     });
   });
 
+  testWidgets('M-4 위 줄 🔍 → 찾기 칸 (목록 거르기, 알 수도 있는 친구 숨김) · ✕ 로 닫기', (tester) async {
+    await openFriendsPage(tester);
+    expect(find.byKey(const ValueKey('friend-search')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('friend-search-open')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('friend-search')), 'zzz');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('suggestions')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('friend-search-close')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('friend-search')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   group('M-5 알 수도 있는 친구', () {
     testWidgets('친구의 친구 · 함께 아는 친구 수 · 요청 보내면 사라짐 · ×는 기기에 남는다', (tester) async {
       server.users['aunt'] = (name: '이모', collection: const {});
