@@ -288,7 +288,7 @@ class _ChannelManagerScreenState extends State<ChannelManagerScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                tr('회색 = 아직 상품 없음 · 추가해 두면 새 상품이 홈에 먼저 떠요'), // C-6 P10
+                tr('흐린 채널은 아직 상품이 없어요. 추가해 두면 새 상품이 홈에 먼저 떠요.'), // C-6 P10
                 style: TextStyle(color: Gp.muted, fontSize: Gp.t12),
               ),
             ],
@@ -306,18 +306,30 @@ class _GroupTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 다른 화면과 같은 머리: 파란 막대 + 제목, 안내는 오른쪽 (공통화면3_c.png)
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
+          Container(
+            width: 4,
+            height: 18,
+            decoration: BoxDecoration(color: Gp.accent, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(width: 8),
           Text(
             title,
             style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w800),
           ),
           const SizedBox(width: 8),
-          Text(
-            hint,
-            style: TextStyle(fontSize: Gp.t12, color: Gp.faint),
+          Expanded(
+            child: Text(
+              hint,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: Gp.t12, color: Gp.faint),
+            ),
           ),
         ],
       ),
@@ -388,8 +400,8 @@ class _ChannelTile extends StatelessWidget {
   final bool highlighted;
   final bool lifted;
 
-  /// 까만 동그라미 (− · ✓), 아니면 테두리만 (+ · 빈 칸)
-  bool get _filled => badge == _Badge.remove || badge == _Badge.check;
+  /// 파란 동그라미 (✓ — 처음 고르기), 아니면 흰 동그라미 + 회색 테두리 (− · + · 빈 칸)
+  bool get _filled => badge == _Badge.check;
 
   @override
   Widget build(BuildContext context) {
@@ -397,8 +409,11 @@ class _ChannelTile extends StatelessWidget {
       children: [
         Positioned.fill(
           child: DecoratedBox(
-            decoration: Gp.raised().copyWith(
-              border: Border.all(color: highlighted ? Gp.ink : Gp.glass, width: highlighted ? 1.5 : 1),
+            // 회색 평평한 칸 (공통화면3_c.png) — 끌어 올린 칸만 그림자
+            decoration: BoxDecoration(
+              color: Gp.soft,
+              borderRadius: BorderRadius.circular(Gp.radius),
+              border: highlighted ? Border.all(color: Gp.accent, width: 1.5) : null,
               boxShadow: lifted ? [BoxShadow(color: Gp.shadow, blurRadius: 24, offset: Offset(0, 10))] : null,
             ),
             child: GestureDetector(
@@ -407,7 +422,11 @@ class _ChannelTile extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircleThumb(image: channel.image, label: tr(channel.label)),
+                  // 흐린 채널 = 아직 상품 없음
+                  Opacity(
+                    opacity: channel.hasData ? 1 : 0.45,
+                    child: CircleThumb(image: channel.image, label: tr(channel.label)),
+                  ),
                   const SizedBox(height: 8),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -433,8 +452,8 @@ class _ChannelTile extends StatelessWidget {
                 height: 18,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _filled ? Gp.ink : Colors.transparent,
-                  border: Border.all(color: _filled ? Gp.ink : Gp.faint),
+                  color: _filled ? Gp.accent : Gp.panel,
+                  border: Border.all(color: _filled ? Gp.accent : Gp.faint),
                 ),
                 child: badge == _Badge.empty
                     ? null
