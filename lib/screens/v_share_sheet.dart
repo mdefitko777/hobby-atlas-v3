@@ -6,7 +6,7 @@
 // │ V-2  │ CollectionShareCard                 │ 내 컬렉션: 아바타 · Lv · ♡ · 리본 · 예약 · 박스 아트 │ P07 · P08 │
 // │ V-3  │ GuideShareCard                      │ 도감 작품: 켜진 칸 / 전체 · 칸 격자        │ P01 · P07     │
 // │ V-4  │ 워터마크 "HA · @아이디"              │ 어디서 만든 카드인지 (내 아이디)          │ P10           │
-// │ V-5  │ 아이콘 버튼 두 개: 공유 · 저장        │ 안드로이드 공유 창(share_plus) · 파일로 저장 │ P07 · P03   │
+// │ V-5  │ 아래 단추: 저장(테두리) · 공유(채움)  │ 안드로이드 공유 창(share_plus) · 파일로 저장 │ P07 · P03   │
 // │ V-6  │ KitShareCard + 링크 버튼            │ 상품 카드: 공식 로고 · 이름 ─ 정가 · 같은 크기 사진 · QR(상품 링크) │ P01 · P07 │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 입구: 서랍 › 공유 카드 · 내 정보(I) 맨 아래 공유 카드 · 작품 도감(G-4) 머리 공유 · 상품 상세(D-18) 공유. 전환: 덮기(바텀 시트).
@@ -93,13 +93,19 @@ class _ShareSheetState extends State<_ShareSheet> {
 
   @override
   Widget build(BuildContext context) {
-    Widget action(IconData icon, String tip, VoidCallback onTap, {Key? key}) => RaisedCircleButton(
-      key: key,
-      tooltip: tip,
-      size: 52,
-      onTap: () => _busy ? null : onTap(),
-      child: Icon(icon, size: Gp.iL, color: _busy ? Gp.faint : Gp.ink),
-    );
+    // 아래 단추: 저장 · 링크 = 테두리, 공유 = 채움 (공통화면3_c.png — 주 단추는 채움, 보조는 테두리)
+    Widget action(IconData icon, String label, VoidCallback onTap, {Key? key, bool primary = false}) {
+      final style = ButtonStyle(minimumSize: const WidgetStatePropertyAll(Size(0, 48)));
+      final onPressed = _busy ? null : onTap;
+      final child = Text(label);
+      final leading = Icon(icon, size: Gp.iS);
+      return Expanded(
+        child: primary
+            ? FilledButton.icon(key: key, style: style, onPressed: onPressed, icon: leading, label: child)
+            : OutlinedButton.icon(key: key, style: style, onPressed: onPressed, icon: leading, label: child),
+      );
+    }
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 16),
@@ -112,15 +118,20 @@ class _ShareSheetState extends State<_ShareSheet> {
             ),
             const SizedBox(height: 16),
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                action(Icons.ios_share, tr('공유'), _share, key: const ValueKey('share-card-share')), // V-5
-                const SizedBox(width: 24),
                 action(Icons.download_outlined, tr('저장'), _save, key: const ValueKey('share-card-save')),
                 if (widget.onLink case final link?) ...[
-                  const SizedBox(width: 24),
+                  const SizedBox(width: 10),
                   action(Icons.link, tr('링크 공유'), link, key: const ValueKey('share-card-link')),
                 ],
+                const SizedBox(width: 10),
+                action(
+                  Icons.ios_share,
+                  tr('공유'),
+                  _share,
+                  key: const ValueKey('share-card-share'),
+                  primary: true,
+                ), // V-5
               ],
             ),
           ],
