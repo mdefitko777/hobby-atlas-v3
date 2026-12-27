@@ -55,6 +55,7 @@ import 'u_social.dart';
 import 'v_share_sheet.dart' show openCollectionShare;
 import 'y_whats_new.dart' show WhatsNew, openWhatsNew;
 import 'y_widget_screen.dart' show openWidgets;
+import 'z_region_map_screen.dart' show openRegionMap;
 import '../level.dart';
 
 /// 친구별 지난번에 친구 화면을 본 뒤 새 사진 수
@@ -318,6 +319,8 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
               ),
               // 2026-12-23 주인: 홈 화면 위젯 설정 · 이번에 생긴 것 (읽기 전에는 파란 점)
               _row('widgets', plain(Icons.widgets_outlined), tr('위젯'), () => openWidgets(host)),
+              // 2026-12-27 주인: 포켓몬 지역 3D 지도 (관동부터, 지역마다 늘어난다)
+              _row('region-map', plain(Icons.map_outlined), tr('포켓몬 지도'), () => openRegionMap(host)),
               ValueListenableBuilder<bool>(
                 valueListenable: WhatsNew.unseen,
                 builder: (context, unseen, _) => _row(
