@@ -103,11 +103,28 @@ class _BbxBattleScreenState extends State<BbxBattleScreen> {
           final byId = {for (final c in combos) c.id: c};
           final rows = <Widget>[];
           String? day;
+          // 날짜 머리 오른쪽: 그날 판 수 · 이김 · 짐 (베이_도구.png)
+          final perDay = <String, (int, int)>{};
           for (final b in store.bbxBattles) {
-            final d = dayKey(b.at.toLocal()).replaceAll('-', '.');
+            final (w, l) = perDay[dayKey(b.at.toLocal())] ?? (0, 0);
+            perDay[dayKey(b.at.toLocal())] = b.win ? (w + 1, l) : (w, l + 1);
+          }
+          for (final b in store.bbxBattles) {
+            final key = dayKey(b.at.toLocal());
+            final d = key.replaceAll('-', '.');
             if (d != day) {
               day = d;
-              rows.add(SectionHeader(d, padding: const EdgeInsets.fromLTRB(Gp.gutter, 16, Gp.gutter, 4)));
+              final (w, l) = perDay[key]!;
+              rows.add(
+                SectionHeader(
+                  d,
+                  padding: const EdgeInsets.fromLTRB(Gp.gutter, 16, Gp.gutter, 4),
+                  trailing: Text(
+                    trf('{n}판 · {w}승 {l}패', {'n': w + l, 'w': w, 'l': l}),
+                    style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                  ),
+                ),
+              );
             }
             rows.add(
               _BattleRow(
@@ -407,83 +424,134 @@ class _TallyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tally, c = combo, cat = catalog;
     final pct = (t.winRate * 100).round();
+    final most = BbxFinish.values.map((f) => t.winsBy[f] ?? 0).fold(1, (a, b) => b > a ? b : a);
+    Widget big(String value, String label) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w800, color: Gp.ink),
+        ),
+        Text(
+          label,
+          style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+        ),
+      ],
+    );
+    Widget finish(BbxFinish f) {
+      final n = t.winsBy[f] ?? 0;
+      return Row(
+        children: [
+          SizedBox(
+            width: 52,
+            child: Text(
+              bbxFinishLabel(f),
+              style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  width: n == 0 ? 4 : box.maxWidth * 0.8 * n / most,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: n == 0 ? Gp.line : Gp.accent,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 18,
+            child: Text(
+              '$n',
+              style: TextStyle(fontSize: Gp.t11, color: Gp.ink, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      );
+    }
+
+    // 베이_도구.png 통계: 테두리 카드 — 조합 사진 · 이름 · 승률 원(가운데 %) / 한 판 평균 · 이긴 판 / 이긴 방법 넷 막대
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gp.gutter, 10, Gp.gutter, 0),
       child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.radius)),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+        decoration: BoxDecoration(
+          color: Gp.panel,
+          borderRadius: BorderRadius.circular(Gp.radius),
+          border: Border.all(color: Gp.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox.square(
-              dimension: 64,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned.fill(
-                    child: Padding(
-                      padding: const EdgeInsets.all(3),
-                      child: CircularProgressIndicator(
-                        value: t.winRate,
-                        strokeWidth: 5,
-                        color: Gp.own,
-                        backgroundColor: Gp.line,
-                      ),
-                    ),
-                  ),
-                  if (c != null && cat != null)
-                    Padding(
-                      padding: const EdgeInsets.all(13),
-                      child: AppImage(bbxTopImage(c, cat), fit: BoxFit.contain),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+            Row(
+              children: [
+                SizedBox.square(
+                  dimension: 40,
+                  child: c != null && cat != null ? AppImage(bbxTopImage(c, cat), fit: BoxFit.contain) : null,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
                     c == null || cat == null ? tr('지운 조합') : bbxComboTitle(c, cat),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w600, color: c == null ? Gp.faint : Gp.ink),
+                    style: TextStyle(
+                      fontSize: Gp.t14,
+                      fontWeight: FontWeight.w700,
+                      color: c == null ? Gp.faint : Gp.ink,
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                ),
+                SizedBox.square(
+                  dimension: 54,
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
+                      Positioned.fill(
+                        child: CircularProgressIndicator(
+                          value: t.winRate,
+                          strokeWidth: 5,
+                          color: Gp.accent,
+                          backgroundColor: Gp.line,
+                        ),
+                      ),
                       Text(
                         '$pct%',
-                        style: TextStyle(fontSize: Gp.t19, fontWeight: FontWeight.w800, color: Gp.ink),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${t.wins}/${t.games}',
-                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        trf('평균 {n}점', {'n': t.avgPoints.toStringAsFixed(1)}),
-                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                        style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w800, color: Gp.ink),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 10,
-                    children: [
-                      for (final f in BbxFinish.values)
-                        if ((t.winsBy[f] ?? 0) > 0)
-                          Text(
-                            '${bbxFinishLabel(f)} ${t.winsBy[f]}',
-                            style: TextStyle(fontSize: Gp.t11, color: _finishColor(f)),
-                          ),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                big(t.avgPoints.toStringAsFixed(1), tr('한 판 평균')),
+                const SizedBox(width: 28),
+                big('${t.wins}/${t.games}', tr('이긴 판')),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: finish(BbxFinish.spin)),
+                const SizedBox(width: 16),
+                Expanded(child: finish(BbxFinish.over)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(child: finish(BbxFinish.burst)),
+                const SizedBox(width: 16),
+                Expanded(child: finish(BbxFinish.xtreme)),
+              ],
             ),
           ],
         ),

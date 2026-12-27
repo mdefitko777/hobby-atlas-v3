@@ -27,13 +27,28 @@ class _SavedRow extends StatelessWidget {
     final box = boxName(combo, cat, lang: bbxNameLang);
     final legal = isLegalBey(combo, cat);
     final buildable = legal && canBuild(combo, inventory);
+    final w = comboStats(combo, cat).weightG;
+    // 부품 사진 셋 (맨 위 블레이드 · 래칫 · 비트) — 베이_도구.png
+    String imageAt(Slot s) => switch (combo.parts[s]) {
+      final id? => cat.variantFor(id)?.image ?? '',
+      null => '',
+    };
+    final images = [
+      bbxTopImage(combo, cat),
+      imageAt(Slot.ratchet),
+      imageAt(Slot.bit),
+    ].where((i) => i.isNotEmpty).toList();
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
         child: Row(
           children: [
-            SizedBox.square(dimension: 48, child: AppImage(bbxTopImage(combo, cat), fit: BoxFit.contain)),
+            for (final (i, img) in images.indexed) ...[
+              if (i > 0) const SizedBox(width: 2),
+              SizedBox.square(dimension: 36, child: AppImage(img, fit: BoxFit.contain)),
+            ],
+            if (images.isEmpty) const SizedBox.square(dimension: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -45,9 +60,9 @@ class _SavedRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w600, color: current ? Gp.accent : Gp.ink),
                   ),
-                  if (box.isNotEmpty && box != title)
+                  if ((box.isNotEmpty && box != title) || w != null)
                     Text(
-                      box,
+                      joinDot([if (box != title) box, if (w != null) bbxGrams(w)]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: Gp.t12, color: Gp.muted),

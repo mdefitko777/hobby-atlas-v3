@@ -146,7 +146,8 @@ void main() {
     expect(find.byKey(const ValueKey('bbx-tally-c1')), findsOneWidget);
     expect(find.text('50%'), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget);
-    expect(find.text('평균 1.5점'), findsOneWidget);
+    expect(find.text('1.5'), findsOneWidget);
+    expect(find.text('한 판 평균'), findsOneWidget);
   });
 
   testWidgets('베이 도구 줄: 조합 · 저장 · 덱 · 배틀 기록 · 통계 · 카메라', (tester) async {

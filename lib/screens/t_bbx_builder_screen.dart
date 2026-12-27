@@ -128,7 +128,7 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
                   children: [
                     const SizedBox(width: 8),
                     for (final (i, (label, count)) in [
-                      (tr('조합'), null),
+                      (tr('만들기'), null), // 베이_도구.png: 만들기 · 저장 n · 덱 n
                       (tr('저장'), store.bbxCombos.length),
                       (tr('덱'), store.bbxDecks.length),
                     ].indexed)
