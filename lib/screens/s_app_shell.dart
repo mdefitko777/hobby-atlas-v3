@@ -678,6 +678,7 @@ class _AppShellState extends State<AppShell> {
         onMyChannelsChanged: _setChannels,
         channel: _tabChannels[2],
         onChannelChanged: (id) => _pickChannel(2, id),
+        onScope: (sc) => _scopes[_tabGuide] = sc, // B-26
         loaders: widget.loaders,
       ),
       _tabCollection => CollectionScreen(

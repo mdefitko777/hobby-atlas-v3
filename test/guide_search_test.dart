@@ -79,6 +79,13 @@ void main() {
     expect(find.text('전체 상품'), findsNothing);
     expect(find.byType(CategoryProductsScreen), findsOneWidget);
     expect(find.byType(GpSearchBar), findsNothing); // 분류 안에서도 찾기 칸 없이
+    // B-23g 작품별 묶음 머리 (2026-12-28 대개편 §3)
+    expect(
+      find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('section-'),
+      ),
+      findsWidgets,
+    );
     await tester.tap(find.byKey(const ValueKey('main-tab-')));
     await _settle(tester);
     expect(find.text('전체 상품'), findsOneWidget);
@@ -101,6 +108,50 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('main-tab-beyblade')));
     await _settle(tester);
     expect(tester.widget<GuideView>(find.byType(GuideView)).channel, 'beyblade');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('B-26 도감 탭이 🔍 범위를 알린다 = 지금 보는 채널 도감', (tester) async {
+    SearchScope? scope;
+    await _pump(
+      tester,
+      Scaffold(
+        body: GuideTabScreen(
+          myChannels: const ['gundam', 'beyblade'],
+          onMyChannelsChanged: (_) {},
+          onScope: (sc) => scope = sc,
+          loaders: fakeLoaders,
+        ),
+      ),
+    );
+    expect(scope?.label, contains('도감'));
+    final kits = await fakeLoaders.kits(const ['gundam', 'beyblade']);
+    expect(kits.map((k) => k.franchiseId).toSet(), hasLength(greaterThan(1)), reason: '두 채널 상품으로 시험');
+    expect(kits.where(scope!.test).every((k) => k.franchiseId == 'gundam'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('main-tab-beyblade')));
+    await _settle(tester);
+    expect(kits.where(scope!.test).every((k) => k.franchiseId == 'beyblade'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('B-26 검색 덮개: 범위 표시 + × 로 지우기', (tester) async {
+    await _pump(
+      tester,
+      Scaffold(
+        body: SearchScreen(
+          myChannels: const ['gundam'],
+          onMyChannelsChanged: (_) {},
+          onCamera: () {},
+          overlay: true,
+          scope: SearchScope(label: '내 것', icon: Icons.person_outline, test: (_) => false),
+          loaders: fakeLoaders,
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('search-scope')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('search-scope-clear')));
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('search-scope')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

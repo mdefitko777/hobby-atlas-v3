@@ -19,7 +19,7 @@ import '../api.dart';
 import '../detail_pane.dart';
 import '../logic/category_browse.dart';
 import '../logic/data_labels.dart';
-import '../logic/kit_rules.dart' show kitMatches;
+import '../logic/kit_rules.dart' show kitMatches, kitWork, kitWorkLabel;
 import '../logic/waves.dart';
 import '../data/catalog.dart';
 import '../marks.dart';
@@ -280,15 +280,59 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
   );
 
   /// B-23c 검색 결과와 같은 격자/목록 (필터 · 정렬 · 찾기) — 탄 화면이면 위에 라인업 그림
-  Widget _listBody(List<Kit> kits, {Widget? header}) => SectionListView(
-    tools: _tools,
-    titleRow: false,
-    title: widget.title,
-    kits: kits,
-    query: _query,
-    header: header ?? (widget.heroImage.isEmpty ? null : WaveHero(image: widget.heroImage)),
-    loaders: widget.loaders,
-  );
+  Widget _listBody(List<Kit> kits, {Widget? header}) {
+    Widget list(GuideIndex? index) => SectionListView(
+      tools: _tools,
+      titleRow: false,
+      title: widget.title,
+      kits: kits,
+      query: _query,
+      header: header ?? (widget.heroImage.isEmpty ? null : WaveHero(image: widget.heroImage)),
+      // B-23g 종류 탭(embedded): 작품별로 나누고 머리는 작품 로고 (2026-12-28 대개편 §3)
+      sectionOf: widget.embedded ? (k) => _workSection(k, index) : null,
+      loaders: widget.loaders,
+    );
+    if (!widget.embedded) return list(null);
+    _index ??= widget.loaders.guideIndex().catchError((Object _) => GuideIndex.empty);
+    return FutureBuilder<GuideIndex>(future: _index, builder: (context, s) => list(s.data));
+  }
+
+  /// B-23g 상품의 작품 묶음 — 도감 기체의 작품(로고가 있으면 로고), 없으면 상품의 작품 이름 글자
+  (String, Widget) _workSection(Kit k, GuideIndex? index) {
+    final work = switch (index?.unitOf(k.id)) {
+      final u? => index!.work(u.workId),
+      _ => null,
+    };
+    if (work != null) {
+      return (
+        'w-${work.id}',
+        Row(
+          children: [
+            if (work.image.isNotEmpty) ...[
+              SizedBox(height: 26, width: 78, child: AppImage(work.image, fit: BoxFit.contain)),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text(
+                work.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final name = kitWorkLabel(k);
+    return (
+      's-${kitWork(k)}',
+      Text(
+        name.isEmpty ? tr('기타') : name,
+        style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink),
+      ),
+    );
+  }
 
   /// B-23f 탄 · EX · 한정 줄
   Widget _waveRow() => Padding(

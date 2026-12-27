@@ -17,6 +17,7 @@ import '../channels.dart';
 import '../l10n/l10n.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart';
+import 'b_search_screen.dart' show SearchScope;
 import 'g_guide_view.dart';
 
 class GuideTabScreen extends StatefulWidget {
@@ -27,8 +28,12 @@ class GuideTabScreen extends StatefulWidget {
     this.channel,
     this.onChannelChanged,
     this.leading,
+    this.onScope,
     this.loaders = const Loaders(),
   });
+
+  /// B-26 지금 보는 도감 = 🔍 의 범위 (그리기만 알리고, 앱 셸은 🔍 를 누를 때 읽는다)
+  final ValueChanged<SearchScope?>? onScope;
 
   final List<String> myChannels;
   final ValueChanged<List<String>> onMyChannelsChanged;
@@ -89,6 +94,16 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
   @override
   Widget build(BuildContext context) {
     final ch = _guideChannel;
+    widget.onScope?.call(
+      ch == null
+          ? null
+          : SearchScope(
+              label: trf('{name} 도감', {'name': tr(channelOf(ch).label)}),
+              image: channelOf(ch).image,
+              icon: Icons.auto_awesome_mosaic_outlined,
+              test: (k) => k.franchiseId == ch,
+            ),
+    );
     return Column(
       children: [
         ChannelHeader(

@@ -133,6 +133,7 @@ class SectionListView extends StatefulWidget {
     this.header,
     this.tools,
     this.titleRow = true,
+    this.sectionOf,
     this.loaders = const Loaders(),
   });
 
@@ -165,6 +166,10 @@ class SectionListView extends StatefulWidget {
   /// 격자 위에 함께 스크롤되는 머리 (검색의 설명 후보)
   final Widget? header;
   final Loaders loaders;
+
+  /// O-4b 주면 격자를 묶음마다 나눈다 — 상품 → (묶음 열쇠, 머리 위젯). 순서는 지금 정렬에서 처음 나온 차례
+  /// (종류 탭: 작품별, 머리 = 작품 로고 — 2026-12-28 대개편 §3)
+  final (String, Widget) Function(Kit)? sectionOf;
 
   @override
   State<SectionListView> createState() => _SectionListViewState();
@@ -480,6 +485,8 @@ class _SectionListViewState extends State<SectionListView> {
             SliverToBoxAdapter(child: bar),
             if (visible.isEmpty)
               SliverFillRemaining(hasScrollBody: false, child: empty)
+            else if (_grid && widget.sectionOf != null)
+              ..._sectionSlivers(visible, cols, cell)
             else if (_grid)
               SliverPadding(
                 // O-4
@@ -505,6 +512,44 @@ class _SectionListViewState extends State<SectionListView> {
         );
       },
     );
+  }
+
+  /// O-4b 묶음마다 머리 + 격자 (마지막 묶음 아래만 아래 탭 높이만큼 비운다)
+  List<Widget> _sectionSlivers(List<Kit> visible, int cols, double cell) {
+    final of = widget.sectionOf!;
+    final heads = <String, Widget>{};
+    final groups = <String, List<Kit>>{};
+    for (final k in visible) {
+      final (key, head) = of(k);
+      heads.putIfAbsent(key, () => head);
+      (groups[key] ??= []).add(k);
+    }
+    final extent = cell + 76 + (visible.any((k) => kitPriceParts(k).length > 1) ? 16 : 0);
+    final keys = groups.keys.toList();
+    return [
+      for (final (i, key) in keys.indexed) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            key: ValueKey('section-$key'),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: heads[key],
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, i == keys.length - 1 ? navClearance(context) : 4),
+          sliver: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              mainAxisSpacing: 14,
+              crossAxisSpacing: 10,
+              mainAxisExtent: extent,
+            ),
+            itemCount: groups[key]!.length,
+            itemBuilder: (context, j) => _tile(groups[key]![j]),
+          ),
+        ),
+      ],
+    ];
   }
 
   /// 정가가 둘(₩ · ¥)이면 360dp 칸(약 100dp)에 날짜와 한 줄로 다 들어가지 않아 둘째 정가는 아래 작은 줄로
