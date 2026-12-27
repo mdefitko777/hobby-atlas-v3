@@ -92,6 +92,9 @@ class CategoryProductsScreen extends StatefulWidget {
 }
 
 class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
+  /// B-23a 쌓아 연 화면: 위 줄 🔍 를 눌러 찾기 칸을 열었나
+  bool _searching = false;
+
   late final _tools = ListTools()..filter = widget.filter?.copy() ?? KitFilter();
   final _controller = TextEditingController();
   String _query = '';
@@ -142,6 +145,8 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
               selected: _waveTab.name,
               onSelect: (v) => setState(() => _waveTab = WaveTab.values.byName(v)), // STATE: 탄 줄 → 칸
             )
+          : _choices.isEmpty
+          ? null // 세부 시리즈가 없으면 「전체」 하나뿐인 줄은 그리지 않는다 (도구는 오른쪽에 그대로)
           : SubTabRow(
               labels: [('', tr('전체')), for (final c in _choices) (c, c == pbChoice ? tr(c) : dataLabel(c))],
               selected: _choice,
@@ -202,82 +207,50 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
           ],
         ),
         actions: [
+          // B-23a 찾기는 위 줄 🔍 — 누르면 그 아래 줄이 찾기 칸 (늘 떠 있던 찾기 칸 대신, 2026-12-28 대개편 §1)
+          IconButton(
+            key: const ValueKey('cat-search'),
+            tooltip: tr(_searching ? '닫기' : '검색'),
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            onPressed: () => setState(() {
+              _searching = !_searching; // STATE: 🔍 ↔ 찾기 칸
+              if (!_searching) {
+                _controller.clear();
+                _query = '';
+              }
+            }),
+          ),
           HelpButton(tour: categoryProductsTour(groupByUnit: widget.groupByUnit)), // B-23e
           const SizedBox(width: 6),
         ],
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ToolRow(
-            // B-23a 검색 결과와 같은 줄
-            field: GpSearchBar(
-              controller: _controller,
-              hint: trf('{name} 검색', {'name': widget.title}),
-              onChanged: (q) => setState(() => _query = q.trim()), // STATE: 찾기 → 상품
-            ),
-            tools: [
-              ListToolIcons(
-                tools: _tools,
-                pool: [
-                  for (final k in kits)
-                    if (kitMatches(k, _query)) k,
-                ],
-              ),
-            ],
-          ),
-          if (_waveMode && _query.isEmpty) ...[
-            if (_waveTabs.length > 1) _waveRow(),
-            Expanded(child: _waveBody()),
-          ] else ...[
-            if (_choices.isNotEmpty || widget.groupByUnit) _choiceRow(),
-            Expanded(child: _grouped ? _groupedBody(kits) : _listBody(kits)),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// B-23b 세부 시리즈 줄 (+ B-23d 기체별로 묶기)
-  Widget _choiceRow() => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-    child: Row(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+      body: !_searching
+          ? _embeddedBody(kits) // 종류 탭과 같은 모양: 세부 탭 · 도구 한 줄 → 탄 / 목록
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_choices.isNotEmpty)
-                  for (final c in ['', ..._choices])
-                    UnderlineTab(
-                      key: ValueKey('sub-$c'),
-                      label: c.isEmpty ? tr('전체') : (c == pbChoice ? tr(c) : dataLabel(c)),
-                      fontSize: Gp.t14,
-                      selected: _choice == c,
-                      onTap: () => setState(() => _choice = c), // STATE: 세부 시리즈 → 상품
+                ToolRow(
+                  field: GpSearchBar(
+                    controller: _controller,
+                    autofocus: true,
+                    hint: trf('{name} 검색', {'name': widget.title}),
+                    onChanged: (q) => setState(() => _query = q.trim()), // STATE: 찾기 → 상품
+                  ),
+                  tools: [
+                    ListToolIcons(
+                      tools: _tools,
+                      pool: [
+                        for (final k in kits)
+                          if (kitMatches(k, _query)) k,
+                      ],
                     ),
+                  ],
+                ),
+                Expanded(child: _grouped ? _groupedBody(kits) : _listBody(kits)),
               ],
             ),
-          ),
-        ),
-        if (widget.groupByUnit)
-          TextButton.icon(
-            key: const ValueKey('group-toggle'),
-            style: TextButton.styleFrom(
-              foregroundColor: _grouped ? Gp.accent : Gp.muted,
-              visualDensity: VisualDensity.compact,
-            ),
-            onPressed: () => setState(() {
-              _grouped = !_grouped; // STATE: 기체별로 묶기
-              _index ??= widget.loaders.guideIndex().catchError((Object _) => GuideIndex.empty);
-            }),
-            icon: Icon(_grouped ? Icons.account_tree : Icons.account_tree_outlined, size: Gp.iS),
-            label: Text(_grouped ? tr('기체별로 묶는 중') : tr('기체별 묶음'), style: const TextStyle(fontSize: Gp.t12)),
-          ),
-      ],
-    ),
-  );
+    );
+  }
 
   /// B-23c 검색 결과와 같은 격자/목록 (필터 · 정렬 · 찾기) — 탄 화면이면 위에 라인업 그림
   Widget _listBody(List<Kit> kits, {Widget? header}) {
@@ -334,27 +307,6 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     );
   }
 
-  /// B-23f 탄 · EX · 한정 줄
-  Widget _waveRow() => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-    child: Row(
-      children: [
-        for (final t in _waveTabs)
-          UnderlineTab(
-            key: ValueKey('wave-tab-${t.name}'),
-            label: switch (t) {
-              WaveTab.regular => tr('탄'),
-              WaveTab.ex => 'EX',
-              WaveTab.limited => tr('한정'),
-            },
-            fontSize: Gp.t14,
-            selected: _waveTab == t,
-            onTap: () => setState(() => _waveTab = t), // STATE: 탄 줄 → 칸
-          ),
-      ],
-    ),
-  );
-
   /// B-23f 고른 줄의 탄 칸 (+ 한 개씩 나온 상품은 그 아래 보통 격자)
   Widget _waveBody() {
     final mine = [
@@ -399,6 +351,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
 
 /// B-23e 분류 상품 ? — 검색 결과와 같은 아이콘
 CoachTour categoryProductsTour({bool groupByUnit = false}) => CoachTour('category-products', tr('분류 상품'), [
+  CoachStep(Icons.search, tr('검색'), tr('위 줄 돋보기를 누르면 이 분류 안에서 이름으로 찾을 수 있어요.')),
   CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
   CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('상품을 격자나 목록으로 볼 수 있어요.')),
   CoachStep(Icons.swap_vert, tr('정렬'), tr('최신순이나 발매일순 또는 가격순으로 바꿀 수 있어요.')),

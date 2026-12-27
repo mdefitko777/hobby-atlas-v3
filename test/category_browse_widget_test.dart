@@ -355,19 +355,23 @@ void main() {
     await _frames(t);
     expect(find.byType(CategoryProductsScreen), findsOneWidget);
     expect(find.widgetWithText(AppBar, 'HG'), findsOneWidget);
-    expect(find.byType(GpSearchBar), findsOneWidget);
+    expect(find.byType(GpSearchBar), findsNothing); // 찾기는 위 줄 🔍
     expect(find.byType(ProductTile), findsNWidgets(6));
     for (final c in ['', 'HGUC', 'HGCE', 'PB 한정']) {
-      expect(find.byKey(ValueKey('sub-$c')), findsOneWidget);
+      expect(find.byKey(ValueKey('sub-tab-$c')), findsOneWidget);
     }
-    await t.tap(find.byKey(const ValueKey('sub-HGUC')));
+    await t.tap(find.byKey(const ValueKey('sub-tab-HGUC')));
     await _frames(t, 2);
     expect(find.byType(ProductTile), findsNWidgets(3));
-    await t.tap(find.byKey(const ValueKey('sub-PB 한정')));
+    await t.tap(find.byKey(const ValueKey('sub-tab-PB 한정')));
     await _frames(t, 2);
     expect(find.byType(ProductTile), findsOneWidget);
     // 찾기
-    await t.tap(find.byKey(const ValueKey('sub-')));
+    await t.tap(find.byKey(const ValueKey('sub-tab-')));
+    await _frames(t, 2);
+    await t.tap(find.byKey(const ValueKey('cat-search')));
+    await _frames(t, 2);
+    expect(find.byType(GpSearchBar), findsOneWidget);
     await t.enterText(find.byType(TextField), 'uc1');
     await _frames(t, 2);
     expect(find.byType(ProductTile), findsOneWidget);
@@ -377,7 +381,7 @@ void main() {
     await _show(t, TypeBrowse(channel: 'gundam', loaders: _loaders()));
     await t.tap(_cat('gundam', 'MG'));
     await _frames(t);
-    expect(find.byKey(const ValueKey('sub-')), findsNothing);
+    expect(find.byKey(const ValueKey('sub-tab-')), findsNothing);
     expect(find.byType(ProductTile), findsNWidgets(3));
   });
 
@@ -479,7 +483,7 @@ void main() {
     await _frames(t);
     expect(find.widgetWithText(AppBar, '건담 SEED'), findsOneWidget);
     expect(find.byType(ProductTile), findsNWidgets(3)); // ce0 · ce1 · m0 (없는 상품은 뺀다)
-    expect(find.byKey(const ValueKey('sub-HGCE')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sub-tab-HGCE')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('group-toggle')));
     await _frames(t);
     expect(find.byKey(const ValueKey('grouped-results')), findsOneWidget);
