@@ -5,7 +5,7 @@
 // │ X-1  │ 위 띠: 뒤로 · "조립 설명서" · 상품명   │ 어떤 상품의 설명서인지 (한 줄)           │ P01 · P03     │
 // │ X-2  │ WebViewWidget (+ 읽는 중 가는 줄)     │ 공식 설명서 (넘기기 · 두 손가락 확대)    │ P02 · P10     │
 // │ X-3  │ ErrorView + 브라우저로                │ 앱 안에서 못 열 때                      │ P09           │
-// │ X-4  │ 아래 띠: 브라우저로 (↗)               │ Chrome 등에서 열기 · 내려받기           │ P10           │
+// │ X-4  │ 오른쪽 위 ↗ (브라우저로)             │ Chrome 등에서 열기 · 내려받기           │ P10           │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 상품 상세 D-17 「조립 설명서」에서 쌓기(push). 설명서는 반다이 사이트에 있는 그대로 — 앱은 주소만 안다.
 import 'package:flutter/foundation.dart' show Factory;
@@ -124,7 +124,14 @@ class _ManualScreenState extends State<ManualScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: Gp.gutter),
+                  // X-4 브라우저로 — 아래 띠에서 오른쪽 위로 (2026-12-28 대개편 §15)
+                  IconButton(
+                    key: const ValueKey('manual-browser'),
+                    tooltip: tr('브라우저로'),
+                    icon: const Icon(Icons.north_east, size: Gp.iM),
+                    onPressed: _openOutside,
+                  ),
+                  const SizedBox(width: 4),
                 ],
               ),
             ),
@@ -143,39 +150,9 @@ class _ManualScreenState extends State<ManualScreen> {
                 : ErrorView(
                     // X-3 P09
                     title: _web == null ? tr('이 기기에서는 앱 안에서 볼 수 없어요') : tr('설명서를 열지 못했어요'),
-                    message: tr('아래 「브라우저로」로 열 수 있어요'),
+                    message: tr('오른쪽 위 ↗ 로 브라우저에서 열 수 있어요'),
                     onRetry: _web == null ? _openOutside : _retry,
                   ),
-          ),
-          // X-4
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: Gp.panel,
-              border: Border(top: BorderSide(color: Gp.line)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: SizedBox(
-                height: 52,
-                child: Row(
-                  children: [
-                    const SizedBox(width: Gp.gutter),
-                    Expanded(
-                      child: Text(
-                        tr('BANDAI HOBBY 공식 설명서'),
-                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: _openOutside,
-                      icon: const Icon(Icons.north_east, size: Gp.iS),
-                      label: Text(tr('브라우저로')),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ),
-              ),
-            ),
           ),
         ],
       ),

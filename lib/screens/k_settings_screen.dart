@@ -242,6 +242,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           _accountPanel(account),
           SectionPanel(
+            // 차례 계정 · 알림 · 데이터 · 앱 (2026-12-28 대개편 §15)
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeader(tr('알림')),
+                ListenableBuilder(
+                  // 알림 설정은 NotifyStore 한 벌 (🔔 · 알림 화면과 같은 값, 기기에 저장)
+                  listenable: _n,
+                  builder: (context, _) => ListTile(
+                    // K-3 P07 — 규칙 · 채널별 설정은 알림 페이지에
+                    key: const Key('settings-notify'),
+                    leading: const Icon(Icons.notifications_none),
+                    title: Text(tr('알림')),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          notifySummary(_n.config, permitted: _permitted),
+                          style: TextStyle(color: Gp.muted),
+                        ),
+                        Icon(Icons.chevron_right, color: Gp.faint),
+                      ],
+                    ),
+                    onTap: () => openNotifySettings(context, notify: _n),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SectionPanel(
             padding: const EdgeInsets.only(bottom: 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,30 +290,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ],
-            ),
-          ),
-          SectionPanel(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: ListenableBuilder(
-              // 알림 설정은 NotifyStore 한 벌 (🔔 · 알림 화면과 같은 값, 기기에 저장)
-              listenable: _n,
-              builder: (context, _) => ListTile(
-                // K-3 P07 — 규칙 · 채널별 설정은 알림 페이지에
-                key: const Key('settings-notify'),
-                leading: const Icon(Icons.notifications_none),
-                title: Text(tr('알림')),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      notifySummary(_n.config, permitted: _permitted),
-                      style: TextStyle(color: Gp.muted),
-                    ),
-                    Icon(Icons.chevron_right, color: Gp.faint),
-                  ],
-                ),
-                onTap: () => openNotifySettings(context, notify: _n),
-              ),
             ),
           ),
           SectionPanel(
@@ -596,10 +603,14 @@ class _SideChoice extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 ExcludeSemantics(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(fontSize: Gp.t11, color: on ? Gp.ink : Gp.muted),
+                  // 「오른쪽 아래」 가 칸보다 길어 잘렸다 — 칸 너비에 맞춰 줄인다
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(fontSize: Gp.t11, color: on ? Gp.ink : Gp.muted),
+                    ),
                   ),
                 ),
               ],

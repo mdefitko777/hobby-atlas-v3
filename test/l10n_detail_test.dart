@@ -72,7 +72,7 @@ void main() {
     await _pump(tester, const ManualScreen(id: 2234, kitName: 'RG'));
     expect(find.text('组装说明书'), findsOneWidget);
     expect(find.text('这台设备不能在 App 里看'), findsOneWidget);
-    expect(find.text('用浏览器'), findsOneWidget);
+    expect(find.byTooltip('用浏览器'), findsOneWidget); // 오른쪽 위 ↗
 
     await _pump(tester, const HelpScreen());
     expect(find.text('帮助'), findsOneWidget);
