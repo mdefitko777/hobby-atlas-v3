@@ -14,6 +14,7 @@
 //   sheets        showPickSheet · SquareSegments · CheckGrid · ExpandRow
 //   split_view    SplitView (넓은 화면 왼쪽 · 오른쪽, 폴드 접힘선) · isSplitWidth · halfFoldOf (반쯤 접어 세움)
 //   side_directory  SideDirectory · SideGrid · SideDirItem · SideDirHead (왼쪽 묶음 목록 + 오른쪽 칸 격자 — 검색 종류 · 세대 · 도감 한 벌)
+//   logo_pick_grid  LogoPickGrid 필터의 로고 칸 (누르면 고름 · 길게 누르면 뺌)
 //   kit_filter_sheet · guide_filter_sheet  상품 · 도감 필터 시트 (같은 틀 · 같은 상태 줄 MineStateLabel, 규칙은 lib/logic/)
 //   tier_cell     CellTier · tierFrame · cellImage · tierMarks · TierCell (도감 칸 한 벌, 늘 컬러)
 //   feedback      showToast · errorText · navClearance
@@ -34,6 +35,7 @@ export 'widgets/icons.dart';
 export 'widgets/images.dart';
 export 'widgets/kit_filter_sheet.dart';
 export 'widgets/kit_progress.dart';
+export 'widgets/logo_pick_grid.dart';
 export 'widgets/main_tabs.dart';
 export 'widgets/mark_overlay.dart';
 export 'widgets/rings.dart';

@@ -417,6 +417,9 @@ class GuideIndex {
   const GuideIndex({this.works = const [], this.units = const {}, this.unitsByKit = const {}});
   static const empty = GuideIndex();
 
+  /// 마지막으로 만든 표 — 필터 시트가 작품 로고 · 시대 묶음을 찾는다 (아직 없으면 null → 이름 글자 칸)
+  static GuideIndex? latest;
+
   final List<GuideWork> works;
 
   /// 기체 id → 칸 ([GuideUnit.workId] = 처음 나온 작품, 없으면 첫 작품)

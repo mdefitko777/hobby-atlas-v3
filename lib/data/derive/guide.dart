@@ -130,7 +130,7 @@ Future<GuideIndex> deriveGuideIndex() async {
   final works = await deriveGuideWorks(); // 수집 수는 매번 (내 기록이 바뀐다)
   // 기체 · 상품 → 기체 표는 도감 데이터가 같으면 그대로 (기체 3,000개)
   if (_indexCache case (final ca, final cu, final ck) when identical(ca, a)) {
-    return GuideIndex(works: works, units: cu, unitsByKit: ck);
+    return GuideIndex.latest = GuideIndex(works: works, units: cu, unitsByKit: ck);
   }
   final units = <String, GuideUnit>{};
   final byKit = <String, List<String>>{};
@@ -156,7 +156,7 @@ Future<GuideIndex> deriveGuideIndex() async {
     }
   }
   _indexCache = (a, units, byKit);
-  return GuideIndex(works: works, units: units, unitsByKit: byKit);
+  return GuideIndex.latest = GuideIndex(works: works, units: units, unitsByKit: byKit);
 }
 
 /// 작품 안 화수 · 장 (gundam-chapters.json 이 없으면 빈 목록 → 화수별 보기를 숨긴다)

@@ -286,7 +286,7 @@ void main() {
     }
 
     for (final width in [320.0, 390.0]) {
-      testWidgets('상태 줄 = 전체 · ♡ · 리본 · 아직 없음 (+ 내 사진) → 라인 → 시대 · 기체 종류 · 상품 있는 것만 · 정렬 (폭 $width)', (t) async {
+      testWidgets('상태 줄 = 전체 · ♡ · 리본 · 아직 없음 (+ 내 사진) → 라인 → 기체 종류 · 시대 · 상품 있는 것만 · 정렬 (폭 $width)', (t) async {
         await open(
           t,
           (c) => showGuideFilterSheet(c, pool: pool, initial: GuideFilter(), groupLabel: '시대'),
@@ -301,18 +301,18 @@ void main() {
         expect(find.text('단계'), findsNothing);
         expect(find.text('등급 · 라인'), findsNothing);
         double y(String s) => t.getTopLeft(find.text(s)).dy;
-        final order = ['라인', '시대', '기체 종류', '상품 있는 것만', '정렬'];
+        final order = ['라인', '기체 종류', '시대', '상품 있는 것만', '정렬'];
         for (var i = 1; i < order.length; i++) {
           expect(y(order[i - 1]), lessThan(y(order[i])), reason: '${order[i - 1]} → ${order[i]}');
         }
         expect(y('아직 없음'), lessThan(y('라인'))); // 상태가 맨 위
-        expect(find.text('결과 3개'), findsOneWidget);
+        expect(find.text('3개 보기'), findsOneWidget);
         await t.tap(find.text('아직 없음'));
         await _settle(t, 2);
-        expect(find.text('결과 1개'), findsOneWidget);
+        expect(find.text('1개 보기'), findsOneWidget);
         await t.tap(find.text('초기화'));
         await _settle(t, 2);
-        expect(find.text('결과 3개'), findsOneWidget);
+        expect(find.text('3개 보기'), findsOneWidget);
         expect(t.takeException(), isNull);
       });
     }

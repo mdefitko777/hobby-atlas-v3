@@ -600,7 +600,7 @@ void main() {
       expect(find.byType(MineStateLabel), findsNWidgets(4)); // 상품 필터와 같은 상태 줄
       await tester.tap(find.text('아직 없음'));
       await _settle(tester);
-      await tester.tap(find.text('결과 1개'));
+      await tester.tap(find.text('1개 보기'));
       await _settle(tester);
       expect(find.text('아르세우스'), findsNothing);
       expect(find.text('디아루가'), findsOneWidget);
@@ -615,7 +615,7 @@ void main() {
       await _settle(tester);
       await tester.tap(find.byTooltip('좋아요').last);
       await _settle(tester);
-      await tester.tap(find.text('결과 1개'));
+      await tester.tap(find.text('1개 보기'));
       await _settle(tester);
       expect(find.text('디아루가'), findsOneWidget);
       expect(find.text('아르세우스'), findsNothing);

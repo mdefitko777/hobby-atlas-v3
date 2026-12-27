@@ -168,8 +168,8 @@ void main() {
     expect(find.text('도감 필터'), findsOneWidget);
     await t.tap(find.byWidgetPredicate((w) => w is OwnedIcon).first); // 상태: 구매함
     await _settle(t, 2);
-    expect(find.text('결과 1개'), findsOneWidget);
-    await t.tap(find.text('결과 1개'));
+    expect(find.text('1개 보기'), findsOneWidget);
+    await t.tap(find.text('1개 보기'));
     await _settle(t);
     expect(ctrl.filter.tier, GuideTier.owned);
     expect(_dir('SEED'), findsOneWidget);

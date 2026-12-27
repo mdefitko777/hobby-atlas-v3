@@ -3,11 +3,13 @@
 // 거르는 규칙(GuideFilter.matches · apply)은 lib/logic/guide_filter.dart
 import 'package:flutter/material.dart';
 
+import '../channels.dart' show lineCovers;
 import '../l10n/l10n.dart';
 import '../logic/guide_filter.dart';
 import '../logic/kit_filter.dart' show valueCounts;
 import '../theme.dart';
 import 'kit_filter_sheet.dart' show MineStateLabel;
+import 'logo_pick_grid.dart';
 import 'sheets.dart';
 
 export '../logic/guide_filter.dart';
@@ -78,8 +80,16 @@ class GuideFilterSheet extends StatefulWidget {
 class _GuideFilterSheetState extends State<GuideFilterSheet> {
   late final GuideFilter _draft = widget.initial.copy();
 
-  /// 펼친 줄 (라인 · 시대 · 기체 종류 · 정렬)
-  String _open = '';
+  /// 펼친 줄 (라인 · 시대 · 기체 종류 · 정렬) — 라인 로고가 있으면 처음부터 라인을 펼친다 (필터_통일.png)
+  late String _open = widget.pool.any((f) => f.grades.any((g) => _gradeLogo(g).isNotEmpty)) ? tr('라인') : '';
+
+  /// 라인 → 공식 로고 (채널마다 lineCovers 에서 처음 찾은 것, 없으면 '')
+  static String _gradeLogo(String grade) {
+    for (final m in lineCovers.values) {
+      if (m[grade] case final img? when img.isNotEmpty) return img;
+    }
+    return '';
+  }
 
   int _hits(GuideFilter f) => widget.pool.where(f.matches).length;
 
@@ -165,7 +175,27 @@ class _GuideFilterSheetState extends State<GuideFilterSheet> {
         const Divider(height: 20),
         // 상품 필터와 같은 줄: 라인
         if (grades.isNotEmpty)
-          _expand(tr('라인'), _summary(_draft.grades), _checks(grades, _draft.grades, (f) => f.grades)),
+          _expand(
+            tr('라인'),
+            _summary(_draft.grades),
+            grades.any((g) => _gradeLogo(g).isNotEmpty)
+                ? LogoPickGrid(
+                    groups: [('', grades)],
+                    imageOf: _gradeLogo,
+                    label: tr,
+                    selected: _draft.grades,
+                    countOf: (v) => _with(
+                      (f) => f.grades
+                        ..clear()
+                        ..add(v),
+                    ),
+                    onToggle: (v) => _toggle(_draft.grades, v),
+                  )
+                : _checks(grades, _draft.grades, (f) => f.grades),
+          ),
+        // 차례 라인 · 기체 종류 · 시대 · 정렬 (필터_통일.png)
+        if (types.length > 1)
+          _expand(tr('기체 종류'), _summary(_draft.types), _checks(types, _draft.types, (f) => f.types)),
         // 도감에만: 시대 · 기체 종류 · 상품 있는 것만 · 정렬
         if (groups.length > 1)
           _expand(
@@ -173,8 +203,6 @@ class _GuideFilterSheetState extends State<GuideFilterSheet> {
             _summary(_draft.groups),
             _checks(groups, _draft.groups, (f) => f.groups, columns: 1),
           ),
-        if (types.length > 1)
-          _expand(tr('기체 종류'), _summary(_draft.types), _checks(types, _draft.types, (f) => f.types)),
         CheckGrid(
           columns: 1,
           values: [tr('상품 있는 것만')],

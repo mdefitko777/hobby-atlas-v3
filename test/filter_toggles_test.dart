@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hobby_atlas/api.dart';
+import 'package:hobby_atlas/channels.dart' show lineCovers;
 import 'package:hobby_atlas/clock.dart';
 import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/detail_pane.dart';
@@ -308,17 +309,17 @@ void main() {
 
     testWidgets('종류 칸의 × 는 그 종류를 빼고, 이름을 누르면 빼기가 풀려 고르기로 바뀐다', (t) async {
       await _show(t, FilterSheet(kits: _gundam, initial: KitFilter()));
-      expect(find.text('결과 4개'), findsOneWidget);
+      expect(find.text('4개 보기'), findsOneWidget);
       t.widget<CheckGrid>(_key('filter-types')).onExclude!('피규어');
       await t.pump();
       expect(t.widget<CheckGrid>(_key('filter-types')).excluded, {'피규어'});
-      expect(find.text('결과 3개'), findsOneWidget); // ROBOT魂 피규어가 빠진다
+      expect(find.text('3개 보기'), findsOneWidget); // ROBOT魂 피규어가 빠진다
       t.widget<CheckGrid>(_key('filter-types')).onToggle('피규어');
       await t.pump();
       final grid = t.widget<CheckGrid>(_key('filter-types'));
       expect(grid.excluded, isEmpty);
       expect(grid.selected, {'피규어'});
-      expect(find.text('결과 1개'), findsOneWidget);
+      expect(find.text('1개 보기'), findsOneWidget);
     });
 
     testWidgets('접은 라인 줄 요약에 뺀 값이 보인다 (MG · HG 제외)', (t) async {
@@ -335,7 +336,7 @@ void main() {
     testWidgets('뺀 칸이 걸린 조건으로 열면 풀린다 (보이지 않는 조건에 갇히지 않게)', (t) async {
       final hidden = KitFilter(sale: SaleState.base, release: ReleaseState.thisMonth, mine: MineState.none);
       await _show(t, FilterSheet(kits: _gundam, initial: hidden));
-      expect(find.text('결과 4개'), findsOneWidget);
+      expect(find.text('4개 보기'), findsOneWidget);
     });
   });
 
@@ -361,7 +362,7 @@ void main() {
         await t.tap(f);
         await t.pump(const Duration(milliseconds: 300));
       }
-      await t.tap(find.textContaining(RegExp(r'^결과 \d+개$')));
+      await t.tap(find.textContaining(RegExp(r'^\d+개 보기$')));
       await t.pumpAndSettle();
     }
 
@@ -384,6 +385,52 @@ void main() {
       expect(t.widget<ProductTile>(find.byType(ProductTile)).id, 'kr1');
       await pick(t, [_key('toggle-region')]);
       expect(t.widget<ProductTile>(find.byType(ProductTile)).id, 'jp1');
+      expect(t.takeException(), isNull);
+    });
+  });
+
+  group('로고 칸 (2026-12-28 대개편 §5)', () {
+    tearDown(() {
+      GuideIndex.latest = null;
+      lineCovers.remove('gundam');
+    });
+
+    testWidgets('작품 · 라인이 공식 로고 칸 — 누르면 고름(✓), 길게 누르면 뺌, 시대 묶음 머리', (t) async {
+      GuideUnit unit(String id, String work, List<String> kits) => GuideUnit(
+        id: id,
+        workId: work,
+        name: id,
+        nameEn: '',
+        image: '',
+        status: CollectStatus.none,
+        kitIds: kits,
+      );
+      GuideWork work(String id, String section) =>
+          GuideWork(id: id, section: section, name: id, image: 'assets/gp/kits/gu01.jpg', total: 1, owned: 0);
+      GuideIndex.latest = GuideIndex(
+        works: [work('w-seed', '코즈믹 에라'), work('w-00', '서기')],
+        units: {'u1': unit('u1', 'w-seed', ['hg1']), 'u2': unit('u2', 'w-00', ['hg3'])},
+        unitsByKit: {
+          'hg1': ['u1'],
+          'hg3': ['u2'],
+        },
+      );
+      lineCovers['gundam'] = {'HG': 'assets/gp/kits/gu01.jpg', 'MG': 'assets/gp/kits/gu01.jpg'};
+      await _show(t, FilterSheet(kits: _twoWorks, initial: KitFilter()));
+      // 로고가 있으면 작품 줄이 처음부터 펼쳐져 있다
+      expect(find.byType(LogoPickGrid), findsOneWidget);
+      expect(find.text('코즈믹 에라'), findsOneWidget);
+      expect(find.text('서기'), findsOneWidget);
+      await t.tap(_key('logo-pick-SEED'));
+      await t.pump();
+      expect(find.text('4개 보기'), findsOneWidget);
+      await t.longPress(_key('logo-pick-SEED'));
+      await t.pump();
+      expect(find.text('2개 보기'), findsOneWidget); // SEED 를 빼면 00 둘
+      // 라인 줄도 로고 칸
+      await t.tap(_key('filter-lines'));
+      await t.pump();
+      expect(find.byKey(const ValueKey('logo-pick-MG')), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

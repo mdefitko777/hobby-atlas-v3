@@ -8,6 +8,7 @@
 // 거르는 규칙(KitFilter.matches)은 lib/logic/kit_filter.dart
 import 'package:flutter/material.dart';
 
+import '../channels.dart' show channelOf, lineCovers;
 import '../clock.dart';
 import '../format.dart';
 import '../l10n/l10n.dart';
@@ -19,6 +20,7 @@ import '../marks.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'icons.dart';
+import 'logo_pick_grid.dart';
 import 'sheets.dart';
 
 export '../logic/filter_carryover.dart';
@@ -234,8 +236,66 @@ class _FilterSheetState extends State<FilterSheet> {
   // 화면에서 뺀 칸(아직 없음 · 이번 달 · 판매)이 걸려 있던 조건은 열 때 푼다
   late KitFilter _draft = widget.initial.copy()..dropHidden();
 
-  /// 펼친 줄 (작품 · 라인 · 기간 · 가격)
-  String _open = '';
+  /// 펼친 줄 (작품 · 라인 · 기간 · 가격) — 로고 칸이 있으면 처음부터 그 줄을 펼친다 (필터_통일.png)
+  late String _open = _workLogos.isNotEmpty ? '작품' : (_lineLogos.isNotEmpty ? '라인' : '');
+
+  /// 상품 종류 줄 펼침 (처음엔 펼침 — 전에는 늘 보이던 칸)
+  bool _typesOpen = true;
+
+  /// 작품 → 도감 작품(공식 로고 · 시대 묶음). 그 작품 상품들의 기체가 가장 많이 나온 도감 작품, 로고가 있을 때만.
+  /// 도감 표가 아직 없으면(GuideIndex.latest == null) 비어서 이름 체크 칸
+  late final Map<String, GuideWork> _workLogos = () {
+    final idx = GuideIndex.latest;
+    if (idx == null) return const <String, GuideWork>{};
+    final votes = <String, Map<String, int>>{};
+    for (final k in widget.kits) {
+      final u = idx.unitOf(k.id);
+      if (u == null) continue;
+      final m = votes.putIfAbsent(kitWork(k), () => {});
+      m[u.workId] = (m[u.workId] ?? 0) + 1;
+    }
+    final out = <String, GuideWork>{};
+    for (final MapEntry(:key, :value) in votes.entries) {
+      final best = value.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+      if (idx.work(best) case final w? when w.image.isNotEmpty) out[key] = w;
+    }
+    return out;
+  }();
+
+  /// 라인 → 공식 로고 (채널별 lineCovers)
+  late final Map<String, String> _lineLogos = {
+    for (final k in widget.kits)
+      if (lineCovers[k.franchiseId]?[k.line] case final img? when img.isNotEmpty) k.line: img,
+  };
+
+  /// 작품 로고 칸 묶음 — 도감의 시대 차례(UC · C.E. …), 로고 없는 작품은 맨 끝 「그 밖」
+  List<LogoGroup> _workGroups(List<String> works) {
+    final order = [for (final w in GuideIndex.latest?.works ?? const <GuideWork>[]) w.id];
+    int rank(String v) => switch (_workLogos[v]) {
+      final w? => order.indexOf(w.id),
+      _ => 1 << 20,
+    };
+    final sorted = [...works]..sort((a, b) => rank(a).compareTo(rank(b)));
+    final groups = <String, List<String>>{};
+    for (final v in sorted) {
+      groups.putIfAbsent(_workLogos[v]?.section ?? '', () => []).add(v);
+    }
+    final rest = groups.remove('');
+    return [
+      for (final e in groups.entries) (tr(e.key), e.value),
+      if (rest != null) (groups.isEmpty ? '' : tr('그 밖'), rest),
+    ];
+  }
+
+  /// 라인 로고 칸 묶음 — 채널이 섞였으면 채널마다
+  List<LogoGroup> _lineGroups(List<String> lines) {
+    final byChannel = <String, List<String>>{};
+    for (final l in lines) {
+      final ch = widget.kits.firstWhere((k) => k.line == l).franchiseId;
+      byChannel.putIfAbsent(ch, () => []).add(l);
+    }
+    return [for (final e in byChannel.entries) (byChannel.length > 1 ? tr(channelOf(e.key).label) : '', e.value)];
+  }
 
   /// 기간 달 고르기의 가장 이른 해 — 이 목록에서 가장 오래된 발매일 (레고 전부면 1949)
   late final int _minYear = earliestYear(widget.kits.map((k) => k.date));
@@ -317,43 +377,7 @@ class _FilterSheetState extends State<FilterSheet> {
             onChanged: (f) => setState(() => _draft = f), // STATE: 아이콘 줄 → 맞는 상품 수 · 보일 칸
           ),
         ),
-        const SizedBox(height: 8),
-        CheckGrid(
-          key: const ValueKey('filter-types'),
-          values: _live((k) => k.type, (f) => f.types, (f) => f.typesOut),
-          selected: _draft.types,
-          excluded: _draft.typesOut,
-          label: dataLabel,
-          countOf: (v) => _only(v, (f) => f.types, (f) => f.typesOut),
-          onToggle: (v) {
-            _toggle(_draft.types, _draft.typesOut, v);
-            _draft.dropHidden(); // 굿즈를 풀면 숨는 굿즈 종류도 푼다
-          },
-          onExclude: (v) {
-            _toggle(_draft.typesOut, _draft.types, v);
-            _draft.dropHidden(); // 굿즈를 빼면 굿즈 종류 줄이 숨으니 같이 푼다
-          },
-        ),
-        // 굿즈를 고르면 세부 종류 (티켓 · 의류 · 블루레이 …)
-        if (_draft.types.contains(goodsType) && kits.any((k) => k.goodsKind.isNotEmpty)) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 10, 0, 2),
-            child: Text(
-              tr('굿즈 종류'),
-              style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-            ),
-          ),
-          CheckGrid(
-            values: _live((k) => k.goodsKind, (f) => f.goodsKinds, (f) => f.goodsKindsOut),
-            selected: _draft.goodsKinds,
-            excluded: _draft.goodsKindsOut,
-            label: dataLabel,
-            countOf: (v) => _only(v, (f) => f.goodsKinds, (f) => f.goodsKindsOut),
-            onToggle: (v) => _toggle(_draft.goodsKinds, _draft.goodsKindsOut, v),
-            onExclude: (v) => _toggle(_draft.goodsKindsOut, _draft.goodsKinds, v),
-          ),
-        ],
-        const Divider(height: 20),
+        const SizedBox(height: 4),
         // 작품이 라인보다 먼저 — 무엇을 보려는지(작품)를 고르고 나서 라인을 좁힌다 (2026-11-22).
         // 값이 하나뿐인 줄은 고를 것이 없어 숨긴다 (포켓몬 · 베이 · AC 작품, 레고 라인 — 2026-11-19 감사)
         // 이펙트뿐이면 이 줄은 이펙트 갈래 (이펙트 종류)
@@ -365,7 +389,18 @@ class _FilterSheetState extends State<FilterSheet> {
             open: _open == '작품',
             onTap: () => setState(() => _open = _open == '작품' ? '' : '작품'),
           ),
-          if (_open == '작품')
+          if (_open == '작품' && _workLogos.isNotEmpty)
+            LogoPickGrid(
+              groups: _workGroups(works),
+              imageOf: (v) => _workLogos[v]?.image ?? '',
+              label: _workName,
+              selected: _draft.works,
+              excluded: _draft.worksOut,
+              countOf: (v) => _only(v, (f) => f.works, (f) => f.worksOut),
+              onToggle: (v) => _toggle(_draft.works, _draft.worksOut, v),
+              onExclude: (v) => _toggle(_draft.worksOut, _draft.works, v),
+            )
+          else if (_open == '작품')
             CheckGrid(
               columns: 1,
               values: works,
@@ -385,7 +420,18 @@ class _FilterSheetState extends State<FilterSheet> {
             open: _open == '라인',
             onTap: () => setState(() => _open = _open == '라인' ? '' : '라인'),
           ),
-          if (_open == '라인')
+          if (_open == '라인' && _lineLogos.isNotEmpty)
+            LogoPickGrid(
+              groups: _lineGroups(lines),
+              imageOf: (v) => _lineLogos[v] ?? '',
+              label: dataLabel,
+              selected: _draft.lines,
+              excluded: _draft.linesOut,
+              countOf: (v) => _only(v, (f) => f.lines, (f) => f.linesOut),
+              onToggle: (v) => _toggle(_draft.lines, _draft.linesOut, v),
+              onExclude: (v) => _toggle(_draft.linesOut, _draft.lines, v),
+            )
+          else if (_open == '라인')
             CheckGrid(
               values: lines,
               selected: _draft.lines,
@@ -395,6 +441,52 @@ class _FilterSheetState extends State<FilterSheet> {
               onToggle: (v) => _toggle(_draft.lines, _draft.linesOut, v),
               onExclude: (v) => _toggle(_draft.linesOut, _draft.lines, v),
             ),
+        ],
+        ...[
+          ExpandRow(
+            key: const ValueKey('filter-types-row'),
+            title: tr('상품 종류'),
+            summary: _summary(_draft.types, _draft.typesOut),
+            open: _typesOpen,
+            onTap: () => setState(() => _typesOpen = !_typesOpen), // STATE: 상품 종류 줄 펼침
+          ),
+          if (_typesOpen) ...[
+            CheckGrid(
+              key: const ValueKey('filter-types'),
+              values: _live((k) => k.type, (f) => f.types, (f) => f.typesOut),
+              selected: _draft.types,
+              excluded: _draft.typesOut,
+              label: dataLabel,
+              countOf: (v) => _only(v, (f) => f.types, (f) => f.typesOut),
+              onToggle: (v) {
+                _toggle(_draft.types, _draft.typesOut, v);
+                _draft.dropHidden(); // 굿즈를 풀면 숨는 굿즈 종류도 푼다
+              },
+              onExclude: (v) {
+                _toggle(_draft.typesOut, _draft.types, v);
+                _draft.dropHidden(); // 굿즈를 빼면 굿즈 종류 줄이 숨으니 같이 푼다
+              },
+            ),
+            // 굿즈를 고르면 세부 종류 (티켓 · 의류 · 블루레이 …)
+            if (_draft.types.contains(goodsType) && kits.any((k) => k.goodsKind.isNotEmpty)) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 10, 0, 2),
+                child: Text(
+                  tr('굿즈 종류'),
+                  style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                ),
+              ),
+              CheckGrid(
+                values: _live((k) => k.goodsKind, (f) => f.goodsKinds, (f) => f.goodsKindsOut),
+                selected: _draft.goodsKinds,
+                excluded: _draft.goodsKindsOut,
+                label: dataLabel,
+                countOf: (v) => _only(v, (f) => f.goodsKinds, (f) => f.goodsKindsOut),
+                onToggle: (v) => _toggle(_draft.goodsKinds, _draft.goodsKindsOut, v),
+                onExclude: (v) => _toggle(_draft.goodsKindsOut, _draft.goodsKinds, v),
+              ),
+            ],
+          ],
         ],
         ExpandRow(
           title: tr('기간'),
