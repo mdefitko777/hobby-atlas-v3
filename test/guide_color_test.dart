@@ -157,7 +157,12 @@ void main() {
     testWidgets('작품 도감 기체 칸: 아무것도 없는 칸도 흑백이 아니다', (t) async {
       me.setStatus('hg-strike', CollectStatus.wanted);
       await _pump(t, _gundam());
-      await t.tap(find.descendant(of: find.byKey(guideDirKey), matching: find.text('SEED')));
+      await t.tap(
+        find.descendant(
+          of: find.byKey(guideDirKey),
+          matching: find.byWidgetPredicate((w) => w is SideDirItem && w.label == 'SEED'),
+        ),
+      );
       await _settle(t);
       expect(find.byType(GuideCell), findsWidgets);
       _expectFullColour(t, find.byType(Scaffold).last);
@@ -218,7 +223,12 @@ void main() {
         expect(find.byType(AccentBar), findsNothing);
         expect(find.byType(LevelBar), findsNothing);
         // 칸 크기 = 검색 탭 종류 · 세대 칸 (SideGrid) — 폰 390 · 작은 폰 320 모두 묶음 목록을 펴면 3칸 (기체가 넉넉한 SEED 로)
-        await t.tap(find.descendant(of: find.byKey(guideDirKey), matching: find.text('SEED')));
+        await t.tap(
+          find.descendant(
+            of: find.byKey(guideDirKey),
+            matching: find.byWidgetPredicate((w) => w is SideDirItem && w.label == 'SEED'),
+          ),
+        );
         await _settle(t);
         final ys = [for (final e in find.byType(GuideCell).evaluate()) t.getTopLeft(find.byWidget(e.widget)).dy];
         final top = ys.reduce((a, b) => a < b ? a : b);
