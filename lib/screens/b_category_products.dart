@@ -20,6 +20,8 @@ import '../detail_pane.dart';
 import '../logic/category_browse.dart';
 import '../logic/data_labels.dart';
 import '../logic/kit_rules.dart' show kitMatches;
+import '../logic/waves.dart';
+import '../data/catalog.dart';
 import '../marks.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -36,6 +38,7 @@ void openCategoryProducts(
   Loaders loaders = const Loaders(),
   KitFilter? filter,
   bool groupByUnit = false,
+  String heroImage = '',
 }) => openPage(
   context,
   CategoryProductsScreen(
@@ -45,6 +48,7 @@ void openCategoryProducts(
     loaders: loaders,
     filter: filter,
     groupByUnit: groupByUnit,
+    heroImage: heroImage,
   ),
 );
 
@@ -58,7 +62,11 @@ class CategoryProductsScreen extends StatefulWidget {
     this.loaders = const Loaders(),
     this.filter,
     this.groupByUnit = false,
+    this.heroImage = '',
   });
+
+  /// 탄 화면: 맨 위 공식 라인업 그림 (상품과 함께 스크롤)
+  final String heroImage;
 
   /// 보이는 분류 이름 그대로 (앞 화면이 dataLabel · 고른 언어로 만든 것 — 다시 번역하지 않는다)
   final String title;
@@ -86,6 +94,17 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
   /// B-23b 고른 세부 시리즈 ('' = 전체)
   String _choice = '';
   late final _choices = sublineChoices(widget.kits);
+
+  /// B-23f 탄으로 보기 (MS 앙상블 · 가샤폰 전사 f · 레고 미니피규어) — 찾기 글자가 있으면 상품 한 개씩
+  late final _waveMode = hasWaves(widget.kits, (Kit k) => k.wave);
+  late final _waveTabs = [
+    for (final t in WaveTab.values)
+      if (widget.kits.any((k) => _tabOf(k) == t)) t,
+  ];
+  late WaveTab _waveTab = _waveTabs.isEmpty ? WaveTab.regular : _waveTabs.first;
+
+  /// 탄이 없는 상품은 한정 칸에
+  static WaveTab _tabOf(Kit k) => k.wave.isEmpty ? WaveTab.limited : waveTab(k.wave);
 
   /// B-23d 기체별로 묶기
   bool _grouped = false;
@@ -145,8 +164,13 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
               ),
             ],
           ),
-          if (_choices.isNotEmpty || widget.groupByUnit) _choiceRow(),
-          Expanded(child: _grouped ? _groupedBody(kits) : _listBody(kits)),
+          if (_waveMode && _query.isEmpty) ...[
+            if (_waveTabs.length > 1) _waveRow(),
+            Expanded(child: _waveBody()),
+          ] else ...[
+            if (_choices.isNotEmpty || widget.groupByUnit) _choiceRow(),
+            Expanded(child: _grouped ? _groupedBody(kits) : _listBody(kits)),
+          ],
         ],
       ),
     );
@@ -193,15 +217,57 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     ),
   );
 
-  /// B-23c 검색 결과와 같은 격자/목록 (필터 · 정렬 · 찾기)
-  Widget _listBody(List<Kit> kits) => SectionListView(
+  /// B-23c 검색 결과와 같은 격자/목록 (필터 · 정렬 · 찾기) — 탄 화면이면 위에 라인업 그림
+  Widget _listBody(List<Kit> kits, {Widget? header}) => SectionListView(
     tools: _tools,
     titleRow: false,
     title: widget.title,
     kits: kits,
     query: _query,
+    header: header ?? (widget.heroImage.isEmpty ? null : WaveHero(image: widget.heroImage)),
     loaders: widget.loaders,
   );
+
+  /// B-23f 탄 · EX · 한정 줄
+  Widget _waveRow() => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+    child: Row(
+      children: [
+        for (final t in _waveTabs)
+          UnderlineTab(
+            key: ValueKey('wave-tab-${t.name}'),
+            label: switch (t) {
+              WaveTab.regular => tr('탄'),
+              WaveTab.ex => 'EX',
+              WaveTab.limited => tr('한정'),
+            },
+            fontSize: Gp.t14,
+            selected: _waveTab == t,
+            onTap: () => setState(() => _waveTab = t), // STATE: 탄 줄 → 칸
+          ),
+      ],
+    ),
+  );
+
+  /// B-23f 고른 줄의 탄 칸 (+ 한 개씩 나온 상품은 그 아래 보통 격자)
+  Widget _waveBody() {
+    final mine = [
+      for (final k in widget.kits)
+        if (_tabOf(k) == _waveTab) k,
+    ];
+    final groups = groupWaves(mine, (Kit k) => k.wave, dateOf: (Kit k) => k.date);
+    final waves = {
+      for (final e in groups.entries)
+        if (waveGroups(e.key, e.value.length)) e.key: e.value,
+    };
+    final singles = [
+      for (final k in mine)
+        if (!waves.containsKey(k.wave)) k,
+    ];
+    final grid = WaveGrid(waves: waves, loaders: widget.loaders);
+    if (singles.isEmpty) return SingleChildScrollView(child: grid);
+    return _listBody(singles, header: waves.isEmpty ? null : grid);
+  }
 
   /// B-23d 기체별 (필터 · 찾기는 위 줄 그대로)
   Widget _groupedBody(List<Kit> kits) => FutureBuilder<GuideIndex>(
@@ -235,3 +301,157 @@ CoachTour categoryProductsTour({bool groupByUnit = false}) => CoachTour('categor
   CoachStep(Icons.favorite_border, tr('좋아요'), tr('사진 왼쪽 아래 하트를 눌러 갖고 싶은 상품을 모아 보세요.'), color: Gp.accent),
   CoachStep(Icons.bookmark_border, tr('구매함'), tr('사진 왼쪽 위 리본을 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
 ]);
+
+// ── 탄 (MS 앙상블 · 가샤폰 전사 f · 레고 미니피규어) ──────────────────────────
+
+/// 탄 이름 (고른 언어) — 정규 탄 「29탄」, 레고 「시리즈 30」, 그 밖은 공식 이름
+String waveLabel(String key) {
+  final n = waveName(key);
+  if (n.number.isEmpty) {
+    return switch (n.text) {
+      '하쓰네 미쿠 color Ver.' => tr('하쓰네 미쿠 color Ver.'),
+      '건담 메카' => tr('건담 메카'),
+      _ => dataLabel(n.text),
+    };
+  }
+  return key.startsWith('lego:') ? trf('시리즈 {n}', {'n': n.number}) : trf('{n}탄', {'n': n.number});
+}
+
+/// 탄 하나 열기 — 그 탄의 상품 전부 (카탈로그에서 다시 모은다 — 검색 결과에 일부만 있어도 탄 전체)
+void openWave(BuildContext context, String key, {List<Kit> kits = const [], Loaders loaders = const Loaders()}) {
+  final all = [
+    for (final k in Catalog.instance.kits)
+      if (k.wave == key) k,
+  ];
+  openCategoryProducts(
+    context,
+    title: waveLabel(key),
+    kits: all.isEmpty ? kits : all,
+    heroImage: waveImage(key).isEmpty ? _waveCover(all.isEmpty ? kits : all) : waveImage(key),
+    loaders: loaders,
+  );
+}
+
+/// 라인업 그림이 없는 탄의 대표 사진 — 레고는 「전체 세트」 · 「랜덤 박스」, 아니면 가장 새 상품
+String _waveCover(List<Kit> kits) {
+  final withImage = [
+    for (final k in kits)
+      if (k.image.isNotEmpty) k,
+  ]..sort((a, b) => a.id.compareTo(b.id)); // 탄 안 번호 순서 (mse-29-1-…) — 첫 상품이 그 탄의 주인공
+  final box = RegExp(r'Complete|Random Box|Sealed Box', caseSensitive: false);
+  for (final k in withImage) {
+    if (box.hasMatch(k.nameJa.isEmpty ? k.name : k.nameJa)) return k.image;
+  }
+  return withImage.firstOrNull?.image ?? '';
+}
+
+/// B-23f 탄 칸 하나 — 공식 라인업 그림(없으면 대표 사진) 칸 가득 + 아래 탄 이름
+class WaveTile extends StatelessWidget {
+  const WaveTile({super.key, required this.waveKey, required this.kits, this.loaders = const Loaders()});
+  final String waveKey;
+  final List<Kit> kits;
+  final Loaders loaders;
+
+  @override
+  Widget build(BuildContext context) => CategoryTile(
+    key: ValueKey('wave-$waveKey'),
+    image: waveImage(waveKey),
+    photo: _waveCover(kits),
+    style: const CoverStyle(logo: false),
+    name: waveLabel(waveKey),
+    nameLines: 1,
+    onTap: () => openWave(context, waveKey, kits: kits, loaders: loaders),
+  );
+}
+
+/// B-23f 탄 칸 격자 (폰 2칸 — 라인업 그림이 커야 보인다, 넓으면 더)
+class WaveGrid extends StatelessWidget {
+  const WaveGrid({super.key, required this.waves, this.loaders = const Loaders()});
+  final Map<String, List<Kit>> waves;
+  final Loaders loaders;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      const pad = 12.0, gap = 10.0;
+      final cols = ((box.maxWidth - pad * 2) / 190).floor().clamp(2, 6);
+      final cellW = (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
+      return GridView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(pad, 8, pad, 12),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          mainAxisSpacing: gap + 4,
+          crossAxisSpacing: gap,
+          mainAxisExtent: cellW + categoryNameExtent(context, cellW),
+        ),
+        children: [for (final e in waves.entries) WaveTile(waveKey: e.key, kits: e.value, loaders: loaders)],
+      );
+    },
+  );
+}
+
+/// 탄 화면 맨 위 공식 라인업 그림 (정사각 — 넓은 화면에서는 너무 커지지 않게)
+class WaveHero extends StatelessWidget {
+  const WaveHero({super.key, required this.image});
+  final String image;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: AspectRatio(aspectRatio: 1, child: AppImage(image, fit: BoxFit.contain)),
+    ),
+  );
+}
+
+/// B-6b 검색 결과 위 「탄」 한 줄 — 결과 상품이 든 탄 (가로로 넘긴다)
+class WaveStrip extends StatelessWidget {
+  const WaveStrip({super.key, required this.kits, this.loaders = const Loaders()});
+  final List<Kit> kits;
+  final Loaders loaders;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = <String, int>{};
+    for (final k in Catalog.instance.kits) {
+      if (k.wave.isNotEmpty) counts[k.wave] = (counts[k.wave] ?? 0) + 1;
+    }
+    final waves = {
+      for (final e in groupWaves(kits, (Kit k) => k.wave, dateOf: (Kit k) => k.date).entries)
+        if (waveGroups(e.key, counts[e.key] ?? e.value.length)) e.key: e.value,
+    };
+    if (waves.isEmpty) return const SizedBox.shrink();
+    const cellW = 104.0;
+    return Column(
+      key: const ValueKey('wave-strip'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 12, Gp.gutter, 6),
+          child: Text(
+            tr('탄'),
+            style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
+          ),
+        ),
+        SizedBox(
+          height: cellW + categoryNameExtent(context, cellW),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+            itemCount: waves.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, i) {
+              final e = waves.entries.elementAt(i);
+              return SizedBox(
+                width: cellW,
+                child: WaveTile(waveKey: e.key, kits: e.value, loaders: loaders),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

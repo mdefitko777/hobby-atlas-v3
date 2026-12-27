@@ -5,6 +5,7 @@ import 'dart:convert';
 import '../format.dart' show halfWidth;
 import '../json_util.dart';
 import '../logic/url_lookup.dart' show isListingUrl;
+import '../logic/waves.dart' show waveKeyOf;
 import 'gundam_atlas.dart' show atlasBoxartFile, atlasChaptersFile, atlasKitMsFile, atlasMsFile;
 
 /// Gunpula 저장소의 Pages 주소. 데이터는 data/, 이미지는 app/assets/
@@ -737,6 +738,7 @@ List<Map<String, Object?>> mapKitsJob(Map<String, String> msg) {
       'seriesKey': jStr(series['key']),
       'line': line,
       'subline': cleanSubline(subline, code, line, name: jStr(names['ja'])),
+      'wave': waveKeyOf(code, subline),
       'type': type,
       'scale': jStr(r['scale']) == 'non-scale' ? '' : jStr(r['scale']),
       'universe': jStr(r['universe']),

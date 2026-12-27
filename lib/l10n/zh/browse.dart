@@ -18,6 +18,11 @@ const Map<String, String> zhBrowse = {
   '본편 세대': '正篇世代',
   '여러 세대': '跨世代',
   '테마': '主题',
+
+  // 탄 칸 (lib/screens/b_category_products.dart waveLabel — 레고 미니피규어 시리즈. 「{n}탄」 · 「탄」 은 mezastar)
+  '시리즈 {n}': '系列 {n}',
+  '하쓰네 미쿠 color Ver.': '初音未来 color Ver.',
+  '건담 메카': '高达机械',
   '이펙트 종류': '特效类别',
   'Fate 시리즈': 'Fate 系列',
   'FGO 1부 · 1.5부': 'FGO 第 1 部 · 第 1.5 部',

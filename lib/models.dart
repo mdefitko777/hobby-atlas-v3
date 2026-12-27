@@ -71,6 +71,7 @@ class Kit {
     this.sourceUrls = const [],
     this.imageRef = false,
     this.subline = '',
+    this.wave = '',
     this.manualId = 0,
     this.nameZh = '',
     this.seriesZh = '',
@@ -167,6 +168,9 @@ class Kit {
   /// 라인 안의 세부 시리즈 (HGUC · HGCE · HGBF · ROBOT魂 ver. A.N.I.M.E. …). 라인과 같거나 모르면 빈 글자
   final String subline;
 
+  /// 탄 키 (MS 앙상블 · 가샤폰 전사 f · 레고 미니피규어 시리즈 — lib/logic/waves.dart). '' = 없음
+  final String wave;
+
   /// 공식 조립 설명서 (manual.bandai-hobby.net 의 번호, 0 = 없음 — Gunpula import_bandai_manuals.mjs 가 이름으로 이은 것)
   final int manualId;
 
@@ -220,6 +224,7 @@ class Kit {
       sourceUrls: _strs(j['sourceUrls']),
       imageRef: _b(j, 'imageRef'),
       subline: jStr(j['subline']),
+      wave: jStr(j['wave']),
       manualId: _iOrNull(j, 'manualId') ?? 0,
       region: jStr(j['region']),
       twinId: jStr(j['twin']),

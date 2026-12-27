@@ -48,6 +48,7 @@ import 'c_channel_screen.dart';
 import 'd_kit_detail_screen.dart';
 import 'guide/guide_search.dart';
 import 'j_announcement_screen.dart' show openAnnouncement;
+import 'b_category_products.dart' show WaveStrip;
 import 'o_see_all_screen.dart';
 import 'r_mezastar_screen.dart' show TagSearchSection;
 
@@ -595,6 +596,8 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
         tags,
         guide,
         anns,
+        // B-6b 결과 상품이 든 탄 (MS 앙상블 · 가샤폰 전사 f · 레고 미니피규어) — 상품은 아래에 한 개씩 그대로
+        if (_query.isNotEmpty) WaveStrip(kits: results, loaders: widget.loaders),
         if (gundam)
           Align(
             // B-13 검색창 줄이 아니라 결과 위 (아이콘 줄은 세 칸 그대로)

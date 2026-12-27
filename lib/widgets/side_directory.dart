@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../theme.dart';
 import 'feedback.dart' show navClearance;
 import 'tiles.dart' show KeepWordsText, categoryGridGap, categoryNameExtent, keepWords;
+import 'images.dart' show AppImage;
 
 /// 왼쪽 묶음 목록 너비 — 묶음 이름이 두 줄 안에 든다 (한 줄 한글 7자 안팎)
 const sideDirWidth = 108.0;
@@ -193,8 +194,11 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
 
 /// 묶음 목록 한 줄 — 고르면 파란 글자 + 왼쪽 선. 처음 그릴 때 고른 줄이면 목록을 그 줄까지 내린다
 class SideDirItem extends StatefulWidget {
-  const SideDirItem({super.key, required this.label, required this.selected, required this.onTap});
+  const SideDirItem({super.key, required this.label, required this.selected, required this.onTap, this.image = ''});
   final String label;
+
+  /// 공식 로고 (건담 도감의 작품) — 있으면 이름 대신 로고, 열리지 않으면 이름
+  final String image;
   final bool selected;
   final VoidCallback onTap;
 
@@ -214,6 +218,18 @@ class _SideDirItemState extends State<SideDirItem> {
     });
   }
 
+  // 낱말 안에서 줄이 바뀌지 않게 ('베이블레이 / 드 X')
+  Widget _name(bool selected) => KeepWordsText(
+    widget.label,
+    maxLines: 2,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontSize: Gp.t14,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+      color: selected ? Gp.accent : Gp.ink,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final selected = widget.selected;
@@ -225,19 +241,24 @@ class _SideDirItemState extends State<SideDirItem> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
           decoration: BoxDecoration(
+            // 로고는 글자색으로 고른 것을 보일 수 없어 옅은 바탕도
+            color: selected && widget.image.isNotEmpty ? Gp.accent.withValues(alpha: 0.08) : null,
             border: Border(left: BorderSide(color: selected ? Gp.accent : Colors.transparent, width: 3)),
           ),
-          // 낱말 안에서 줄이 바뀌지 않게 ('베이블레이 / 드 X')
-          child: KeepWordsText(
-            widget.label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: Gp.t14,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-              color: selected ? Gp.accent : Gp.ink,
-            ),
-          ),
+          child: widget.image.isEmpty
+              ? _name(selected)
+              : Semantics(
+                  label: widget.label,
+                  excludeSemantics: true,
+                  child: SizedBox(
+                    height: 40,
+                    child: AppImage(
+                      widget.image,
+                      fit: BoxFit.contain,
+                      fallback: Align(alignment: Alignment.centerLeft, child: _name(selected)),
+                    ),
+                  ),
+                ),
         ),
       ),
     );

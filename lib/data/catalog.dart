@@ -65,7 +65,8 @@ class Catalog extends ChangeNotifier {
   /// 18: 파는 나라(한국 · 일본) · 같은 바코드 짝(twin) · 짝의 가격
   /// 19: 닌텐도 등급 · 한국 가게(BNKR · 아카데미) 브랜드, 두 나라 출처 상품(both)도 같은 바코드의 한국 상품과 한 카드로
   /// 20: 가게 말머리([예약 판매]) 빼기 · 한글이 든 zh 이름은 건너뛰기 · 도감 이름 순서 (2026-11-20 용어 정리)
-  static const mapVersion = 20;
+  /// 21: 탄 (MS 앙상블 · 가샤폰 전사 f · 레고 미니피규어 — Kit.wave)
+  static const mapVersion = 21;
 
   CatalogPhase phase = CatalogPhase.empty;
   String error = '';

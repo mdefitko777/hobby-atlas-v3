@@ -89,6 +89,7 @@ class _GundamGuideState extends State<GundamGuide> {
                   // G-3 P06 작품 이름 ("기동전사 건담" 머리 없이 — 검색 탭 세대와 같은 이름)
                   key: ValueKey('guide-work-${w.id}'),
                   label: dataLabel(shortWorkName(w.name)),
+                  image: w.image, // 공식 작품 로고 (없으면 이름)
                   selected: w.id == cur.id,
                   onTap: () => setState(() {
                     _pick = w.id; // STATE: 작품 → 오른쪽 기체 칸
