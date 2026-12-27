@@ -77,6 +77,17 @@ class ListTools extends ChangeNotifier {
     grid = g;
     notifyListeners();
   }
+
+  /// 도구 줄의 정렬 (오른쪽에서 둘째 칸, 2026-12-28 대개편 §2) — null = 아직 안 고름 (목록이 정한 기본)
+  KitSort? sort;
+
+  /// 지금 목록이 관련순을 고를 수 있나 (검색어가 있을 때) — 목록이 그릴 때 적는다
+  bool rankable = false;
+
+  void setSort(KitSort s) {
+    sort = s;
+    notifyListeners();
+  }
 }
 
 /// 도구 줄 오른쪽 두 칸: 격자/목록(한 칸) · 필터. [pool] = 필터 시트가 개수를 세는 상품 (null 이면 필터 없음 = 옅게).
@@ -99,6 +110,26 @@ class ListToolIcons extends StatelessWidget {
           icon: tools.grid ? Icons.view_list_outlined : Icons.grid_view_outlined,
           tip: tr(tools.grid ? '목록' : '격자'),
           onTap: () => tools.setGrid(!tools.grid), // STATE: 보기 방식
+        ),
+        ToolIcon(
+          // 정렬 = 오른쪽에서 둘째 칸 (옛 목록 위 「↑↓ 최신순」 줄)
+          key: const ValueKey('sort-button'),
+          icon: Icons.swap_vert,
+          tip: tr('정렬'),
+          color: tools.sort != null && tools.sort != KitSort.newest ? Gp.accent : null,
+          onTap: () async {
+            final s = await showPickSheet(
+              context,
+              title: tr('정렬'),
+              values: [
+                for (final s in KitSort.values)
+                  if (s != KitSort.relevance || tools.rankable) s,
+              ],
+              current: tools.sort ?? (tools.rankable ? KitSort.relevance : KitSort.newest),
+              label: (s) => s.label,
+            );
+            if (s != null) tools.setSort(s); // STATE: 정렬 → 순서
+          },
         ),
         CarryNote(
           carry: tools.carry,
@@ -181,7 +212,8 @@ class _SectionListViewState extends State<SectionListView> {
   /// 정렬을 직접 골랐나 — 안 골랐으면 화면이 준 값을 따른다 (검색어를 치면 관련순, 지우면 최신순)
   bool _sortPicked = false;
   KitSort get _sortNow {
-    final s = _sortPicked ? _sort : widget.sort;
+    final picked = widget.tools?.sort;
+    final s = picked ?? (_sortPicked ? _sort : widget.sort);
     return s == KitSort.relevance && _rankText.isEmpty ? KitSort.newest : s;
   }
 
@@ -395,6 +427,7 @@ class _SectionListViewState extends State<SectionListView> {
         detail: widget.history ? tr('상품 상세를 열면 여기에 남아요') : '',
       );
     }
+    widget.tools?.rankable = _rankText.isNotEmpty;
     final visible = _visibleKits();
     final labels = _filter.labels;
     final bar = Padding(
@@ -426,41 +459,43 @@ class _SectionListViewState extends State<SectionListView> {
                     ],
                   ),
           ),
-          InkWell(
-            borderRadius: BorderRadius.circular(Gp.radius),
-            onTap: () async {
-              final s = await showPickSheet(
-                context,
-                title: tr('정렬'),
-                values: [
-                  for (final s in KitSort.values)
-                    if (s != KitSort.relevance || _rankText.isNotEmpty) s,
-                ],
-                current: _sortNow,
-                label: (s) => s.label,
-              );
-              if (s != null) {
-                setState(() {
-                  _sort = s; // STATE: 정렬 → 순서
-                  _sortPicked = true;
-                });
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.swap_vert, size: Gp.iM, color: Gp.muted),
-                  const SizedBox(width: 2),
-                  Text(
-                    _sortNow.label,
-                    style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
-                  ),
-                ],
+          // 도구 줄(ListTools)이 있으면 정렬은 그 줄의 아이콘 — 여기는 도구 줄이 없는 목록만
+          if (widget.tools == null)
+            InkWell(
+              borderRadius: BorderRadius.circular(Gp.radius),
+              onTap: () async {
+                final s = await showPickSheet(
+                  context,
+                  title: tr('정렬'),
+                  values: [
+                    for (final s in KitSort.values)
+                      if (s != KitSort.relevance || _rankText.isNotEmpty) s,
+                  ],
+                  current: _sortNow,
+                  label: (s) => s.label,
+                );
+                if (s != null) {
+                  setState(() {
+                    _sort = s; // STATE: 정렬 → 순서
+                    _sortPicked = true;
+                  });
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.swap_vert, size: Gp.iM, color: Gp.muted),
+                    const SizedBox(width: 2),
+                    Text(
+                      _sortNow.label,
+                      style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

@@ -92,6 +92,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('§2 정렬은 도구 줄 오른쪽 둘째 칸 — 고르면 아이콘이 파랗고 목록 위 「최신순」 줄은 없다', (tester) async {
+    await _pump(tester, _screen());
+    expect(find.text('최신순'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sort-button')));
+    await _settle(tester);
+    await tester.tap(find.text('발매일순').last);
+    await _settle(tester);
+    expect(tester.widget<ToolIcon>(find.byKey(const ValueKey('sort-button'))).color, Gp.accent);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('도감 탭: 고르는 단계 없이 바로 첫 채널 도감 · 큰 탭으로 다른 채널', (tester) async {
     await _pump(
       tester,
