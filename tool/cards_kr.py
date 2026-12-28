@@ -4,7 +4,7 @@
 #   1) 카드: 이름 · 번호/총수 · 등급 · 확장팩 이름 · 그림 · 도감 번호 · 카드 종류 · HP
 #   2) 제품 /card/<번호>: 이름 · 발매일 · 첫 그림 (확장팩 표지)
 # 결과: <작업 폴더>/kr_state.json (이어 받기) → --build 로 pokemon-cards-kr.json
-# 쓰기: python tool/cards_kr.py <작업 폴더> [--years 2023-2026] [--products 700-1010] [--build <내보낼 파일>]
+# 쓰기: python tool/cards_kr.py <작업 폴더> [--years 2023-2026] [--products 700-1010] [--build <내보낼 파일> --csv <PokeAPI csv 폴더>]
 import html, json, os, re, sys, time, urllib.parse, urllib.request
 
 WORK = sys.argv[1]
@@ -82,7 +82,7 @@ def card(cid):
 
 
 if '--build' not in args:
-    # 1) 카드 — 연도마다 탄 001 부터, 번호는 3장 연속 없을 때까지, 탄은 3개 연속 없을 때까지
+    # 1) 카드 — 연도마다 탄 001 부터, 번호는 3장 연속 없을 때까지, 탄은 8개 연속 없을 때까지
     y0, y1 = [int(x) for x in opt('--years', '2023-2026').split('-')]
     for y in range(y1, y0 - 1, -1):  # 새 연도부터
         gone = 0
@@ -98,7 +98,7 @@ if '--build' not in args:
             print('set', y, st, got, flush=True)
             save()
             gone = 0 if got else gone + 1
-            if gone >= 3: break
+            if gone >= 8: break  # 탄 번호가 비는 해가 있다 (2023 의 5번)
     # 2) 제품 (표지 · 발매일)
     p0, p1 = [int(x) for x in opt('--products', '700-1010').split('-')]
     for n in range(p0, p1 + 1):
@@ -119,18 +119,38 @@ if '--build' not in args:
 else:
     # 내보내기: 탄(확장팩)마다 묶고, 표지는 같은 이름의 제품 그림
     out = opt('--build')
-    by_name = {p['name']: p for p in state['products'].values() if p['name']}
+    # 카드 화면에 「No.」 가 없는 포켓몬 카드는 이름 속 포켓몬 이름으로 도감 번호 (긴 이름부터: 메가리자몽 · 민화의 뚜벅쵸 …)
+    ko = []
+    if opt('--csv'):
+        import csv
+        for r in csv.DictReader(open(os.path.join(opt('--csv'), 'pokemon_species_names.csv'), encoding='utf-8')):
+            if r['local_language_id'] == '3' and int(r['pokemon_species_id']) <= 1025:
+                ko.append((r['name'], int(r['pokemon_species_id'])))
+        ko.sort(key=lambda x: -len(x[0]))
+
+    def dex_of(d):
+        if d.get('dex'): return d['dex']
+        kind = d.get('kind', '')
+        if '포켓몬' not in kind or '도구' in kind: return 0
+        name = d.get('name', '')
+        words = name.split()
+        return next((i for n, i in ko if (n in name if len(n) >= 2 else n in words)), 0)  # 뮤 · 삐 는 한 낱말일 때만
+
+    # 제품 이름 ↔ 카드의 확장팩 이름: 「포켓몬 카드 게임」 · 띄어쓰기 · 가운뎃점 모양은 빼고 맞춘다
+    norm = lambda t: re.sub(r'[\s·・]', '', t).replace('포켓몬카드게임', '')
+    by_name = {norm(p['name']): p for p in state['products'].values() if p['name']}
     sets = {}
     for cid, d in sorted(state['cards'].items()):
         key = cid[2:9]  # 연도 + 탄
-        s = sets.setdefault(key, {'id': f'kr-{key}', 'name': d.get('set', ''), 'cards': []})
+        d = {**d, 'set': d.get('set', '').replace('・', '·'), 'name': d.get('name', '').replace('・', '·')}  # 일본식 가운뎃점
+        s = sets.setdefault(key, {'id': f'kr-{key}', 'name': d['set'], 'cards': []})
         if not s['name'] and d.get('set'): s['name'] = d['set']
         s['cards'].append({'id': cid, 'no': d.get('num', ''), 'name': d.get('name', ''), 'rarity': d.get('rarity', ''),
-                           'img': BASE + d['img'] if d['img'].startswith('/') else d['img'], 'dex': d.get('dex', 0),
+                           'img': BASE + d['img'] if d['img'].startswith('/') else d['img'], 'dex': dex_of(d),
                            'kind': d.get('kind', ''), 'hp': d.get('hp', 0), 'illust': d.get('illust', '')})
     result = []
     for key, s in sorted(sets.items(), reverse=True):
-        p = by_name.get(s['name'], {})
+        p = by_name.get(norm(s['name']), {})
         s['date'] = p.get('date', '')
         s['cover'] = BASE + p['img'] if p.get('img') else ''
         result.append(s)
