@@ -97,22 +97,25 @@ void openCategoryProducts(
               SizedBox(width: 28, height: 28, child: AppImage(w!.image, fit: BoxFit.contain)),
               const SizedBox(width: 8),
             ],
-            Flexible(
-              child: Text(
-                label,
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: label,
+                      style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink),
+                    ),
+                    if ((w?.subtitle ?? '').isNotEmpty)
+                      TextSpan(
+                        text: '  ${w!.subtitle}',
+                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                      ),
+                  ],
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink),
               ),
             ),
-            if ((w?.subtitle ?? '').isNotEmpty) ...[
-              const SizedBox(width: 6),
-              Text(
-                w!.subtitle,
-                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-              ),
-            ],
-            const Spacer(),
             Icon(Icons.chevron_right, size: Gp.iS, color: Gp.muted),
           ],
         ),

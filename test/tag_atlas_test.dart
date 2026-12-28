@@ -57,6 +57,14 @@ String _friendaHtml(String section, List<(String no, String file)> items) =>
     '${items.map((i) => '<li class="grid__item is-vertical"><a href="#" data-img="img/${i.$2}.webp"><img src="img/${i.$2}_thumb.webp" alt=""></a><p>${i.$1}</p><p>이름</p></li>').join()}'
     '</ul></section></body></html>';
 
+/// 지역 KR ▾ 를 열고 고르기
+Future<void> _region_(WidgetTester tester, String id) async {
+  await tester.tap(find.byKey(const ValueKey('tag-region')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey('tag-region-$id')));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _pump(WidgetTester tester, Widget home, UserStore store, {Size size = const Size(390, 844)}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -370,16 +378,18 @@ void main() {
       FriendaImages.fetch = (_) async => null; // 기본: 인터넷 없음 → 공식 아트워크
     });
 
-    testWidgets('도감 탭 안 (embedded): 위 줄 없이 같은 칸 · 지역 탭 · 찾기 (2026-12-28 대개편 §4)', (tester) async {
+    testWidgets('도감 탭 안 (embedded): 위 줄 없이 같은 칸 · 지역 KR ▾ · 찾기는 맨 위 🔍 (2026-12-28 대개편 §4)', (tester) async {
       await _pump(
         tester,
-        const Scaffold(body: TagAtlasScreen(game: TagGame.mezastar, region: 'KR', embedded: true)),
+        const Scaffold(
+          body: TagAtlasScreen(game: TagGame.mezastar, region: 'KR', embedded: true),
+        ),
         UserStore.memory(),
       );
       expect(find.byType(AppBar), findsNothing);
       expect(find.byType(TagCell), findsNWidgets(4));
-      expect(find.byKey(const ValueKey('tag-region-KR')), findsOneWidget);
-      expect(find.byKey(const ValueKey('tag-search-toggle')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tag-region-now-KR')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tag-search-toggle')), findsNothing, reason: '도감 탭 안에선 맨 위 🔍 하나');
       expect(tester.takeException(), isNull);
     });
 
@@ -392,7 +402,7 @@ void main() {
       expect(find.byType(MarkOverlay), findsNWidgets(4)); // 상품 도감 칸과 같은 빠른 버튼
 
       expect(find.byType(TextField), findsNothing, reason: '검색창은 🔍 뒤에 (홈과 같은 줄)');
-      expect(find.byKey(const ValueKey('tag-region-KR')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tag-region-now-KR')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('tag-search-toggle')));
       await _settle(tester);
       await tester.enterText(find.byType(TextField), '뮤츠');
@@ -438,7 +448,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tag-search-toggle'))); // ✕ = 닫고 지우기 → 지역 탭이 돌아온다
       await _settle(tester);
       expect(find.byType(TextField), findsNothing);
-      await tester.tap(find.text('TW'));
+      await _region_(tester, 'TW');
       await _settle(tester);
       expect(find.text('루기아'), findsOneWidget);
       expect(find.text('MEZASTAR TW'), findsOneWidget); // 앱 바 = 게임 · 지역만
@@ -491,18 +501,18 @@ void main() {
         expect(preview, findsNothing);
         expect(save, findsNothing);
 
-        await tester.tap(find.text('HK'));
+        await _region_(tester, 'HK');
         await _settle(tester);
         expect(previewImages(), findsNWidgets(2)); // 앞 · 뒤 나란히
         expect(save, findsOneWidget);
 
-        await tester.tap(find.text('TW'));
+        await _region_(tester, 'TW');
         await _settle(tester);
         expect(preview, findsNothing);
         expect(pdf, findsOneWidget);
         expect(save, findsOneWidget);
 
-        await tester.tap(find.text('JP'));
+        await _region_(tester, 'JP');
         await _settle(tester);
         expect(preview, findsNothing);
         expect(pdf, findsNothing);
@@ -550,6 +560,8 @@ void main() {
         expect(tester.widget<IconButton>(save).onPressed, isNull);
 
         final other = parseMezastar(_files[_region('TW').file], _region('TW')).set('mz-intl:stardust-1')!.name;
+        await tester.ensureVisible(find.text(other).first);
+        await tester.pump();
         await tester.tap(find.text(other).first);
         await _settle(tester);
         expect(tester.widget<IconButton>(save).onPressed, isNotNull); // 탄마다 따로

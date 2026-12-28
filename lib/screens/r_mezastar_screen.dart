@@ -863,6 +863,62 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     return _query.isNotEmpty ? null : b.defaultSet;
   }
 
+  /// R-3 지역 KR ▾ (메자스타 4지역) — 작은 탭 줄 맨 왼쪽
+  Widget _regionMenu() => PopupMenuButton<TagRegion>(
+    key: const ValueKey('tag-region'),
+    tooltip: tr('지역'),
+    onSelected: _pickRegion,
+    itemBuilder: (_) => [
+      for (final r in widget.game.regions)
+        PopupMenuItem(
+          key: ValueKey('tag-region-${r.id}'),
+          value: r,
+          child: Text('${r.id}  ${tr(r.label)}', style: TextStyle(color: r.id == _region.id ? Gp.accent : Gp.ink)),
+        ),
+    ],
+    child: Container(
+      key: ValueKey('tag-region-now-${_region.id}'),
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.fromLTRB(8, 4, 2, 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: Gp.line),
+        borderRadius: BorderRadius.circular(Gp.rSmall),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _region.id,
+            style: const TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700),
+          ),
+          Icon(Icons.arrow_drop_down, size: Gp.iS, color: Gp.muted),
+        ],
+      ),
+    ),
+  );
+
+  /// 탄 순서 — 본편은 새것부터, 그다음 특별 탄
+  List<TagSet> _setOrder(TagBook book) => [
+    ...book.sets.where((s) => !s.extra).toList().reversed,
+    ...book.sets.where((s) => s.extra),
+  ];
+
+  /// 탄 하나의 둥근 단추 둘: 🔒 지금 못 구함 (R-15b) · ⬇ 태그 리스트 저장 (R-4a)
+  Widget _setActions(TagBook book, TagSet s) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _RoundAction(
+        child: _SetGoneButton(book: book, set: s),
+      ),
+      if (s.hasList) ...[
+        const SizedBox(width: 6),
+        _RoundAction(
+          child: _TagListSaveButton(key: ValueKey('tag-list-save-${s.id}'), set: s),
+        ),
+      ],
+    ],
+  );
+
   Widget _content(UserStore store) => FutureBuilder<TagBook>(
     future: _future,
     builder: (context, snap) {
@@ -969,43 +1025,31 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                     hint: tr('이름 · 번호 검색'),
                     onChanged: (v) => setState(() => _query = v.trim()), // STATE: 찾기 → 칸 거르기
                   )
-                : widget.game.regions.length > 1
-                ? SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const ClampingScrollPhysics(),
-                    child: Row(
-                      children: [
-                        for (final (i, r) in widget.game.regions.indexed)
-                          Tooltip(
-                            message: tr(r.label),
-                            child: UnderlineTab(
-                              key: ValueKey('tag-region-${r.id}'),
-                              label: r.id,
-                              selected: r.id == _region.id,
-                              fontSize: 13,
-                              underline: false,
-                              padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 8, 8, 8, 8),
-                              onTap: () => _pickRegion(r),
-                            ),
-                          ),
-                      ],
-                    ),
-                  )
-                : const SizedBox.shrink(),
+                : SubTabRow(
+                    // R-4 탄 = 작은 탭 (전체 · 새 탄부터), 맨 왼쪽 지역 KR ▾ (2026-12-28 대개편 §4 — 탄 네모 줄 대신)
+                    lead: widget.game.regions.length > 1 ? _regionMenu() : null,
+                    labels: [('', tr('전체')), for (final t in _setOrder(book)) (t.id, t.name)],
+                    selected: setId ?? '',
+                    onSelect: (id) => setState(() {
+                      _setChosen = true; // STATE: 탄 → 그 탄의 칸
+                      _set = id.isEmpty ? null : id;
+                    }),
+                  ),
             tools: [
-              ToolIcon(
-                key: const ValueKey('tag-search-toggle'),
-                icon: _searching ? Icons.close : Icons.search,
-                tip: _searching ? tr('검색 종료') : tr('검색'),
-                onTap: () => setState(() {
-                  // STATE: 🔍 펼치기 · ✕ 닫고 검색어 지우기
-                  _searching = !_searching;
-                  if (!_searching) {
-                    _ctrl.clear();
-                    _query = '';
-                  }
-                }),
-              ),
+              if (!widget.embedded || _searching)
+                ToolIcon(
+                  key: const ValueKey('tag-search-toggle'),
+                  icon: _searching ? Icons.close : Icons.search,
+                  tip: _searching ? tr('검색 종료') : tr('검색'),
+                  onTap: () => setState(() {
+                    // STATE: 🔍 펼치기 · ✕ 닫고 검색어 지우기
+                    _searching = !_searching;
+                    if (!_searching) {
+                      _ctrl.clear();
+                      _query = '';
+                    }
+                  }),
+                ),
               // R-15 못 구하는 태그가 하나라도 있을 때만 — 숨길 것이 없으면 단추도 없다
               if (store.tagGone.any((id) => id.startsWith('frienda:') == (book.game == TagGame.frienda)))
                 ToolIcon(
@@ -1038,39 +1082,11 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
             // R-13 배틀 추천 · 배틀 기록 · 통계 · QR (한국 도감 기준)
             child: MzToolRow(padding: EdgeInsets.fromLTRB(16, 2, 16, 4)),
           ),
-        SliverToBoxAdapter(
-          child: _SetStrip(
-            // R-4
-            book: book,
-            current: setId,
-            onPick: (id) => setState(() {
-              _setChosen = true; // STATE: 탄 → 그 탄의 칸
-              _set = id;
-            }),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: SectionHeader(
-            s?.name ?? tr('전체'),
-            subtitle: joinDot([
-              if (s != null && s.date.isNotEmpty) dateDot(s.date),
-              if (s != null && s.local != s.name && _readable(s.local)) s.local,
-            ]),
-            padding: const EdgeInsets.fromLTRB(16, 14, 4, 8),
-            // 탄마다 따로 — 다른 탄으로 옮겨도 앞 탄을 받는 중인 잠금 · 토스트가 따라오지 않게
-            trailing: s == null
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _SetGoneButton(book: book, set: s), // R-15b
-                      if (s.hasList) _TagListSaveButton(key: ValueKey('tag-list-save-${s.id}'), set: s), // R-4a
-                    ],
-                  ),
-          ),
-        ),
+        // R-4b 태그 리스트 카드 — 오른쪽 위 둥근 ⬇ 저장 · 🔒 지금 못 구함 (탄 이름 · 날짜 줄은 없앴다, 2026-12-28)
         if (s != null && s.listImages.isNotEmpty)
-          SliverToBoxAdapter(child: _TagListPreview(set: s)) // R-4b
+          SliverToBoxAdapter(
+            child: _TagListPreview(set: s, actions: _setActions(book, s)),
+          )
         else if (s != null && s.listPdf.isNotEmpty)
           SliverToBoxAdapter(
             child: ListTile(
@@ -1079,8 +1095,21 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
               dense: true,
               leading: Icon(Icons.description_outlined, size: Gp.iM, color: Gp.muted),
               title: Text(tr('태그 리스트'), style: const TextStyle(fontSize: Gp.t14)),
-              trailing: Icon(Icons.chevron_right, color: Gp.muted),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _setActions(book, s),
+                  Icon(Icons.chevron_right, color: Gp.muted),
+                ],
+              ),
               onTap: () => _openOutside(context, s.listPdf),
+            ),
+          )
+        else if (s != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 4),
+              child: Align(alignment: Alignment.centerRight, child: _setActions(book, s)),
             ),
           ),
         if (cards.isEmpty)
@@ -1157,62 +1186,26 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
   }
 }
 
-/// R-4 탄 고르기 — [전체] + 새 탄부터, 프로모 · 원더 같은 묶음은 끝
-class _SetStrip extends StatelessWidget {
-  const _SetStrip({required this.book, required this.current, required this.onPick});
-  final TagBook book;
-  final String? current;
-  final ValueChanged<String?> onPick;
+/// 태그 리스트 카드 위 흰 원 단추 (⬇ · 🔒)
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({required this.child});
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final sets = [...book.sets.where((s) => !s.extra).toList().reversed, ...book.sets.where((s) => s.extra)];
-    Widget tile(String? id, String name) {
-      final on = id == current;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Material(
-          color: on ? Gp.accent.withValues(alpha: 0.08) : Gp.panel,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Gp.radius),
-            side: BorderSide(color: on ? Gp.accent : Gp.line, width: on ? 1.6 : 1),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(Gp.radius),
-            onTap: () => onPick(id),
-            child: SizedBox(
-              width: 116,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: Gp.t12,
-                      fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                      color: on ? Gp.accent : Gp.ink,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: 48,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
-        children: [tile(null, tr('전체')), for (final s in sets) tile(s.id, s.name)],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: Gp.bg,
+      shape: BoxShape.circle,
+      border: Border.all(color: Gp.line, width: 0.5),
+      boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1))],
+    ),
+    child: Material(
+      type: MaterialType.transparency,
+      child: Center(child: child),
+    ),
+  );
 }
 
 /// R-5 태그 칸 — 상품 도감 칸과 같은 TierCell (늘 컬러): 좋아요 = ♡ · 구매함 = 리본 + 옅은 민트 테두리.
@@ -1558,8 +1551,11 @@ Widget _decodeCap(double maxPx, Widget child) => LayoutBuilder(
 
 /// R-4b 고른 탄의 태그 리스트 — 그림 맨 위만 보이고 아래로 흐려져 더 있다는 것을 보인다. 홍콩은 앞 · 뒤 나란히. 누르면 R-4c
 class _TagListPreview extends StatelessWidget {
-  const _TagListPreview({required this.set});
+  const _TagListPreview({required this.set, this.actions});
   final TagSet set;
+
+  /// 오른쪽 위에 뜨는 둥근 단추들 (⬇ · 🔒)
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -1607,13 +1603,18 @@ class _TagListPreview extends StatelessWidget {
     );
     return Padding(
       key: const ValueKey('tag-list-preview'),
-      padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 12),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, Gp.gutter, 12),
+      child: Stack(
         children: [
-          for (final (i, src) in set.listImages.indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(child: tile(src)),
-          ],
+          Row(
+            children: [
+              for (final (i, src) in set.listImages.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: tile(src)),
+              ],
+            ],
+          ),
+          if (actions case final a?) Positioned(top: 8, right: 8, child: a),
         ],
       ),
     );
