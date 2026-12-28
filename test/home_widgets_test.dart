@@ -101,12 +101,13 @@ void main() {
     expect(find.byType(WidgetEditScreen), findsNothing); // 앱 안에서 열었으면 닫힌다
   });
 
-  testWidgets('새 기능 화면: 세 가지 · 위젯 단추', (tester) async {
+  testWidgets('새 기능 화면: 포켓몬 도감 · 카드 · 한국 출시 알림 · 가로 세로', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: WhatsNewScreen()));
-    expect(find.text('홈 화면에서 바로 열어요'), findsOneWidget);
-    expect(find.text('베이블레이드 X 도 조합 · 배틀 기록 · 통계'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('블레이드를 찍으면 조합이 이어져요'), 200);
-    expect(find.text('블레이드를 찍으면 조합이 이어져요'), findsOneWidget);
+    expect(find.text('포켓몬 1025마리를 도감에서 봐요'), findsOneWidget);
+    for (final t in ['한국 · 일본 · 대만 · 미국 포켓몬 카드', '기다리던 메자스타 태그가 한국에 나오면 알려 줘요', '도감 목록을 가로 · 세로로 바꿔요']) {
+      await tester.scrollUntilVisible(find.text(t), 200);
+      expect(find.text(t), findsOneWidget);
+    }
   });
 
   // 2026-12-26 주인: 위젯 QR 창에 트레이너 ID 와 서포트 티켓을 같이 (티켓은 이름 옆 ▾ 로 고른다)

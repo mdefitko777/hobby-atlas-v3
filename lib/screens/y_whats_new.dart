@@ -1,4 +1,4 @@
-// 화면 Y2: 새 기능 — 서랍 › 새 기능. 이번에 생긴 것과 쓰는 법을 아이콘 + 짧은 한 줄씩 (2026-12-23 주인).
+// 화면 Y2: 새 기능 — 서랍 › 새 기능. 이번에 생긴 것과 쓰는 법을 아이콘 + 짧은 한 줄씩 (2026-12-23 주인, 2026-12-28 포켓몬 판).
 // 읽지 않았으면 서랍 줄 · 왼쪽 위 아바타에 파란 점 ([WhatsNew.unseen]). 열면 지운다.
 // 새 판을 낼 때: [whatsNewId] 를 바꾸고 [_features] 를 새로 쓴다 (지난 것은 지운다 — 이 화면은 "이번에 생긴 것"만).
 //
@@ -17,11 +17,11 @@ import '../detail_pane.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'k_settings_screen.dart' show SettingsScreen;
+import 'k_notify_settings.dart' show openNotifySettings;
 import 'y_widget_screen.dart';
 
 /// 이번 새 기능 판 — 바꾸면 모두에게 다시 파란 점이 뜬다
-const whatsNewId = '2026-12-23';
+const whatsNewId = '2026-12-28';
 
 /// 읽었는지 (기기 파일 하나 — 밤 모드 · 언어와 같은 방식)
 abstract final class WhatsNew {
@@ -83,48 +83,43 @@ List<_Feature> _features(BuildContext context) {
   const cam = Color(0xFF1C86D9);
   return [
     _Feature(
-      icon: const Icon(Icons.widgets_outlined),
-      color: cam,
-      title: tr('홈 화면에서 바로 열어요'),
-      steps: [
-        (const Icon(Icons.touch_app_outlined), tr('홈 화면 빈 곳을 길게 눌러요')),
-        (const Icon(Icons.widgets_outlined), tr('「위젯」 › Hobby Atlas 에서 메자스타 · 베이블레이드 X · 카메라 중 하나를 골라요')),
-        (const Icon(Icons.checklist), tr('보일 기능을 골라요 — 다른 묶음 기능도 같이 넣을 수 있어요')),
-        (const Icon(Icons.open_in_full), tr('모서리를 끌면 크기가 바뀌어요 (1×1 · 2×1 · 4×1 · 2×2)')),
-        (const Icon(Icons.ads_click), tr('1×1 은 누르면 고른 기능들이 바로 떠요')),
-      ],
-      action: (tr('위젯'), () => openWidgets(context)),
-    ),
-    _Feature(
-      icon: BeyGlyph(),
-      color: bb,
-      title: tr('베이블레이드 X 도 조합 · 배틀 기록 · 통계'),
-      steps: [
-        (const Icon(Icons.swipe_left_outlined), tr('화면 끝 손잡이를 당겨요')),
-        (BeyGlyph(size: 20, color: bb), tr('조합 · 저장 · 덱 · 배틀 기록 · 통계 · 카메라가 한 줄에 있어요')),
-        (const Icon(Icons.edit_note_outlined), tr('배틀 기록: 이김 · 짐 줄에서 끝난 방식을 한 번 누르면 적혀요')),
-        (const Icon(Icons.insights_outlined), tr('통계: 조합마다 이긴 비율과 평균 점수를 봐요')),
-      ],
-    ),
-    _Feature(
-      icon: const Icon(Icons.photo_camera_outlined),
+      icon: const Icon(Icons.catching_pokemon),
       color: mz,
-      title: tr('블레이드를 찍으면 조합이 이어져요'),
+      title: tr('포켓몬 1025마리를 도감에서 봐요'),
       steps: [
-        (const Icon(Icons.photo_camera_outlined), tr('베이블레이드 X 줄 › 카메라로 블레이드를 찍어요')),
-        (const Icon(Icons.grid_view), tr('비슷한 블레이드 중에서 맞는 것을 골라요')),
-        (const Icon(Icons.arrow_forward), tr('래칫 · 비트 고르는 칸이 차례로 열려요')),
+        (const Icon(Icons.menu_book_outlined), tr('아래 「도감」 › 「포켓몬 도감」을 눌러요.')),
+        (const Icon(Icons.sports_esports_outlined), tr('게임 로고를 누르면 그 게임의 설명과 사는 곳이 나와요.')),
+        (const Icon(Icons.flip), tr('뒷모습 단추를 누르면 뒤에서 본 그림이 나와요.')),
+        (const Icon(Icons.volume_up_outlined), tr('스피커 단추를 누르면 울음소리가 나와요.')),
+        (const Icon(Icons.handyman_outlined), tr('배틀 › 도구에서 개체값과 포획률을 계산해요.')),
       ],
     ),
     _Feature(
-      icon: const Icon(Icons.view_sidebar_outlined),
-      color: Gp.accent,
-      title: tr('펼친 화면에서 탭을 왼쪽 · 오른쪽에'),
+      icon: const Icon(Icons.style_outlined),
+      color: cam,
+      title: tr('한국 · 일본 · 대만 · 미국 포켓몬 카드'),
       steps: [
-        (const Icon(Icons.settings_outlined), tr('서랍 › 설정 › 탭 자리')),
-        (const Icon(Icons.pan_tool_outlined), tr('쓰는 손 쪽을 골라요 — 왼쪽 · 아래 · 오른쪽')),
+        (const Icon(Icons.flag_outlined), tr('아래 「도감」 › 「포켓몬 카드」에서 위쪽 국기를 눌러 나라를 골라요.')),
+        (const Icon(Icons.bookmark_add_outlined), tr('카드 왼쪽 위 리본을 누르면 가진 카드로 적혀요.')),
+        (const Icon(Icons.favorite_border), tr('♡ 를 누르면 좋아요에 모여요.')),
       ],
-      action: (tr('설정'), () => openPage(context, const SettingsScreen())),
+    ),
+    _Feature(
+      icon: const Icon(Icons.notifications_active_outlined),
+      color: Gp.accent,
+      title: tr('기다리던 메자스타 태그가 한국에 나오면 알려 줘요'),
+      steps: [
+        (const Icon(Icons.catching_pokemon), tr('포켓몬 도감 › 수집에서 대만 · 홍콩에만 있는 태그를 봐요.')),
+        (const Icon(Icons.notifications_none), tr('종 단추를 누르면 그 포켓몬을 기다려요.')),
+        (const Icon(Icons.phone_android), tr('한국에 나오면 앱을 열 때 알림이 와요.')),
+      ],
+      action: (tr('알림'), () => openNotifySettings(context)),
+    ),
+    _Feature(
+      icon: const Icon(Icons.view_agenda_outlined),
+      color: bb,
+      title: tr('도감 목록을 가로 · 세로로 바꿔요'),
+      steps: [(const Icon(Icons.touch_app_outlined), tr('도감 맨 앞 칸을 두 번 누르면 가로 줄과 세로 줄이 바뀌어요.'))],
     ),
   ];
 }
