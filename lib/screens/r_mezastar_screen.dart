@@ -56,6 +56,7 @@ import '../sync/account.dart' show AccountScope;
 import '../sync/books_service.dart' show bookKindMezastar;
 import '../theme.dart';
 import '../widgets.dart';
+import 'guide/guide_parts.dart' show guideRowOf, flipGuideRow, guideDirOpen, setGuideDirOpen;
 import 'c_channel_screen.dart' show allChannelId;
 import 'r_heart_parts.dart' show HeartBulkBar, applyHearts, heartBook;
 import 'r_heart_style_screen.dart' show openHeartStyle;
@@ -919,14 +920,42 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     ],
   );
 
+  /// 불러오는 중 · 오류일 때도 도감 탭 줄(합친 한 줄)은 남긴다 — 다른 도감으로 갈 길이 없어지지 않게
+  Widget _withSlots(Widget child) {
+    final slots = widget.embedded ? SideRowSlots.of(context) : null;
+    if (slots?.leading == null) return child;
+    return Column(
+      children: [
+        SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              const SizedBox(width: 6),
+              slots!.leading!,
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: slots.tail),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
   Widget _content(UserStore store) => FutureBuilder<TagBook>(
     future: _future,
     builder: (context, snap) {
-      if (snap.connectionState != ConnectionState.done) return const LoadingView(); // R-9
+      if (snap.connectionState != ConnectionState.done) return _withSlots(const LoadingView()); // R-9
       if (snap.hasError) {
-        return ErrorView(
-          message: '${snap.error}',
-          onRetry: () => setState(() => _future = TagAtlas.book(widget.game, _region)),
+        return _withSlots(
+          ErrorView(
+            message: '${snap.error}',
+            onRetry: () => setState(() => _future = TagAtlas.book(widget.game, _region)),
+          ),
         );
       }
       // R-5c 프렌다 그림이 도착하면 칸을 다시 그린다
@@ -1012,175 +1041,234 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     ];
     final s = setId == null ? null : book.set(setId);
     final bottom = MediaQuery.paddingOf(context).bottom + 32;
+    final tools = <Widget>[
+      if (!widget.embedded || _searching)
+        ToolIcon(
+          key: const ValueKey('tag-search-toggle'),
+          icon: _searching ? Icons.close : Icons.search,
+          tip: _searching ? tr('검색 종료') : tr('검색'),
+          onTap: () => setState(() {
+            // STATE: 🔍 펼치기 · ✕ 닫고 검색어 지우기
+            _searching = !_searching;
+            if (!_searching) {
+              _ctrl.clear();
+              _query = '';
+            }
+          }),
+        ),
+      // R-15 못 구하는 태그가 하나라도 있을 때만 — 숨길 것이 없으면 단추도 없다
+      if (store.tagGone.any((id) => id.startsWith('frienda:') == (book.game == TagGame.frienda)))
+        ToolIcon(
+          key: const ValueKey('tag-gone-hide'),
+          icon: store.tagGoneHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          color: store.tagGoneHidden ? Gp.accent : null,
+          tip: store.tagGoneHidden ? tr('지금 못 구하는 태그 표시') : tr('지금 못 구하는 태그 숨김'),
+          onTap: () => store.setTagGoneHidden(!store.tagGoneHidden), // STATE: 못 구하는 태그 숨기기
+        ),
+      ViewIconToggle(
+        mine: _list,
+        onChanged: (v) => setState(() => _list = v), // STATE: 보기 방식
+        allIcon: Icons.grid_view_outlined,
+        mineIcon: Icons.view_list_outlined,
+        allTip: tr('격자'),
+        mineTip: tr('목록'),
+      ),
+      FilterButton(
+        count: _filter.count,
+        onTap: () async {
+          final f = await showTagFilter(context, cards: inSet, status: store.tagStatus, initial: _filter);
+          if (f != null) setState(() => _filter = f); // STATE: 필터 → 칸 거르기
+        },
+      ),
+    ];
+    final slots = widget.embedded ? SideRowSlots.of(context) : null;
+    final searchBar = GpSearchBar(
+      controller: _ctrl,
+      autofocus: _query.isEmpty,
+      hint: tr('이름 · 번호 검색'),
+      onChanged: (v) => setState(() => _query = v.trim()), // STATE: 찾기 → 칸 거르기
+    );
+    final setTabs = SubTabRow(
+      // R-4 탄 = 작은 탭 (전체 · 새 탄부터), 맨 왼쪽 지역 KR ▾ (2026-12-28 대개편 §4 — 탄 네모 줄 대신)
+      lead: widget.game.regions.length > 1 ? _regionMenu() : null,
+      labels: [('', tr('전체')), for (final t in _setOrder(book)) (t.id, t.name)],
+      selected: setId ?? '',
+      onSelect: (id) => setState(() {
+        _setChosen = true; // STATE: 탄 → 그 탄의 칸
+        _set = id.isEmpty ? null : id;
+      }),
+      tail: slots?.tail ?? const [],
+    );
+    final rest = <Widget>[
+      if (widget.game == TagGame.mezastar)
+        const SliverToBoxAdapter(
+          // R-13 배틀 추천 · 배틀 기록 · 통계 · QR (한국 도감 기준)
+          child: MzToolRow(padding: EdgeInsets.fromLTRB(16, 2, 16, 4)),
+        ),
+      // R-4b 태그 리스트 카드 — 오른쪽 위 둥근 ⬇ 저장 · 🔒 지금 못 구함 (탄 이름 · 날짜 줄은 없앴다, 2026-12-28)
+      if (s != null && s.listImages.isNotEmpty)
+        SliverToBoxAdapter(
+          child: _TagListPreview(set: s, actions: _setActions(book, s)),
+        )
+      else if (s != null && s.listPdf.isNotEmpty)
+        SliverToBoxAdapter(
+          child: ListTile(
+            // R-4d 대만은 PDF 만 내서 그림 대신 줄 하나 (앱 밖 PDF 보기로)
+            key: const ValueKey('tag-list-pdf'),
+            dense: true,
+            leading: Icon(Icons.description_outlined, size: Gp.iM, color: Gp.muted),
+            title: Text(tr('태그 리스트'), style: const TextStyle(fontSize: Gp.t14)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _setActions(book, s),
+                Icon(Icons.chevron_right, color: Gp.muted),
+              ],
+            ),
+            onTap: () => _openOutside(context, s.listPdf),
+          ),
+        )
+      else if (s != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 4),
+            child: Align(alignment: Alignment.centerRight, child: _setActions(book, s)),
+          ),
+        ),
+      if (cards.isEmpty)
+        SliverToBoxAdapter(
+          child: EmptyView(
+            // R-9 P09
+            icon: Icons.search_off,
+            message: tr('이 조건의 태그가 없어요'),
+            action: setId != null && _query.isNotEmpty
+                ? OutlinedButton(
+                    onPressed: () => setState(() {
+                      _setChosen = true;
+                      _set = null;
+                    }),
+                    child: Text(tr('전체 탄 검색')),
+                  )
+                : null,
+          ),
+        )
+      else if (_list)
+        SliverPadding(
+          padding: EdgeInsets.only(bottom: bottom),
+          sliver: SliverList.builder(
+            itemCount: cards.length,
+            itemBuilder: (context, i) {
+              final c = cards[i];
+              return TagRow(
+                // R-8b 상품 줄과 같은 ♡ · 리본
+                card: c,
+                title: c.name,
+                subtitle: joinDot([c.number, tr(c.badge)]), // 지역 이름(local)은 찾기에만
+                size: 56,
+                onTap: () => showTagSheet(context, c, book: book), // R-6
+              );
+            },
+          ),
+        )
+      else
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+          sliver: SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 118,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.66,
+            ),
+            itemCount: cards.length,
+            itemBuilder: (context, i) {
+              final c = cards[i];
+              final picked = _picked;
+              return TagCell(
+                // R-5 P01
+                key: ValueKey('tag-cell-${c.id}'),
+                card: c,
+                status: store.tagStatus(c.id),
+                selected: picked?.contains(c.id),
+                onTap: picked != null
+                    ? () => setState(() => picked.contains(c.id) ? picked.remove(c.id) : picked.add(c.id))
+                    : () => showTagSheet(context, c, book: book), // R-5b → R-6
+                onLike: () => toggleTagLike(context, c), // R-5d
+                onOwn: () => toggleTagOwn(context, c),
+                // R-5e 길게 누르면 여러 장 고르기 (메자스타 — 하트는 메자스타만)
+                onLongPress: book.game == TagGame.mezastar && picked == null
+                    ? () =>
+                          setState(() => _picked = {c.id}) // STATE: 고르기 시작
+                    : null,
+              );
+            },
+          ),
+        ),
+    ];
+    // R-4c 가로 = 위 탄 작은 탭 줄 (도감 탭 안이면 맨 앞에 지금 태그 탭 고정), 세로 = 왼쪽 탄 목록 — 맨 앞 탭 · 고른 탄 두 번 누르기
+    final key = 'tag:${widget.game.name}';
+    if (!guideRowOf(context, key, listen: true) && !_searching) {
+      return SideDirectory(
+        directoryKey: const ValueKey('tag-set-dir'),
+        handleKey: const ValueKey('tag-set-dir-handle'),
+        initialOpen: guideDirOpen(context),
+        onOpenChanged: (open) => setGuideDirOpen(context, open),
+        onFlip: () => flipGuideRow(context, key),
+        rows: [
+          if (widget.game.regions.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
+              child: Align(alignment: Alignment.centerLeft, child: _regionMenu()),
+            ),
+          SideDirItem(
+            key: const ValueKey('sub-tab-'),
+            label: tr('전체'),
+            selected: setId == null,
+            onTap: () => setState(() {
+              _setChosen = true; // STATE: 탄 → 그 탄의 칸
+              _set = null;
+            }),
+          ),
+          for (final t in _setOrder(book))
+            SideDirItem(
+              key: ValueKey('sub-tab-${t.id}'),
+              label: t.name,
+              selected: t.id == setId,
+              onTap: () => setState(() {
+                _setChosen = true; // STATE: 탄 → 그 탄의 칸
+                _set = t.id;
+              }),
+            ),
+        ],
+        pane: (context, pane) => CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: pane.head('', actions: tools)),
+            ...rest,
+          ],
+        ),
+      );
+    }
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
           child: ToolRow(
-            // R-2 · R-3 홈과 같은 줄: [지역 탭 (작은 글자 · 밑줄 없음)] … [🔍][격자 · 목록][필터] — 필터는 늘 오른쪽 끝.
-            // 🔍 를 누르면 탭 자리가 검색창 (2026-12-11 주인: 홈과 통일, 검색은 🔍 뒤로)
+            // R-2 · R-3 홈과 같은 줄: [탄 탭] … [🔍][격자 · 목록][필터] — 필터는 늘 오른쪽 끝. 🔍 를 누르면 탭 자리가 검색창
             leading: _searching
-                ? GpSearchBar(
-                    controller: _ctrl,
-                    autofocus: _query.isEmpty,
-                    hint: tr('이름 · 번호 검색'),
-                    onChanged: (v) => setState(() => _query = v.trim()), // STATE: 찾기 → 칸 거르기
-                  )
-                : SubTabRow(
-                    // R-4 탄 = 작은 탭 (전체 · 새 탄부터), 맨 왼쪽 지역 KR ▾ (2026-12-28 대개편 §4 — 탄 네모 줄 대신)
-                    lead: widget.game.regions.length > 1 ? _regionMenu() : null,
-                    labels: [('', tr('전체')), for (final t in _setOrder(book)) (t.id, t.name)],
-                    selected: setId ?? '',
-                    onSelect: (id) => setState(() {
-                      _setChosen = true; // STATE: 탄 → 그 탄의 칸
-                      _set = id.isEmpty ? null : id;
-                    }),
+                ? searchBar
+                : slots?.leading == null
+                ? setTabs
+                : Row(
+                    children: [
+                      slots!.leading!,
+                      Container(width: 1, height: 22, color: Gp.line),
+                      const SizedBox(width: 6),
+                      Expanded(child: setTabs),
+                    ],
                   ),
-            tools: [
-              if (!widget.embedded || _searching)
-                ToolIcon(
-                  key: const ValueKey('tag-search-toggle'),
-                  icon: _searching ? Icons.close : Icons.search,
-                  tip: _searching ? tr('검색 종료') : tr('검색'),
-                  onTap: () => setState(() {
-                    // STATE: 🔍 펼치기 · ✕ 닫고 검색어 지우기
-                    _searching = !_searching;
-                    if (!_searching) {
-                      _ctrl.clear();
-                      _query = '';
-                    }
-                  }),
-                ),
-              // R-15 못 구하는 태그가 하나라도 있을 때만 — 숨길 것이 없으면 단추도 없다
-              if (store.tagGone.any((id) => id.startsWith('frienda:') == (book.game == TagGame.frienda)))
-                ToolIcon(
-                  key: const ValueKey('tag-gone-hide'),
-                  icon: store.tagGoneHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                  color: store.tagGoneHidden ? Gp.accent : null,
-                  tip: store.tagGoneHidden ? tr('지금 못 구하는 태그 표시') : tr('지금 못 구하는 태그 숨김'),
-                  onTap: () => store.setTagGoneHidden(!store.tagGoneHidden), // STATE: 못 구하는 태그 숨기기
-                ),
-              ViewIconToggle(
-                mine: _list,
-                onChanged: (v) => setState(() => _list = v), // STATE: 보기 방식
-                allIcon: Icons.grid_view_outlined,
-                mineIcon: Icons.view_list_outlined,
-                allTip: tr('격자'),
-                mineTip: tr('목록'),
-              ),
-              FilterButton(
-                count: _filter.count,
-                onTap: () async {
-                  final f = await showTagFilter(context, cards: inSet, status: store.tagStatus, initial: _filter);
-                  if (f != null) setState(() => _filter = f); // STATE: 필터 → 칸 거르기
-                },
-              ),
-            ],
+            tools: tools,
           ),
         ),
-        if (widget.game == TagGame.mezastar)
-          const SliverToBoxAdapter(
-            // R-13 배틀 추천 · 배틀 기록 · 통계 · QR (한국 도감 기준)
-            child: MzToolRow(padding: EdgeInsets.fromLTRB(16, 2, 16, 4)),
-          ),
-        // R-4b 태그 리스트 카드 — 오른쪽 위 둥근 ⬇ 저장 · 🔒 지금 못 구함 (탄 이름 · 날짜 줄은 없앴다, 2026-12-28)
-        if (s != null && s.listImages.isNotEmpty)
-          SliverToBoxAdapter(
-            child: _TagListPreview(set: s, actions: _setActions(book, s)),
-          )
-        else if (s != null && s.listPdf.isNotEmpty)
-          SliverToBoxAdapter(
-            child: ListTile(
-              // R-4d 대만은 PDF 만 내서 그림 대신 줄 하나 (앱 밖 PDF 보기로)
-              key: const ValueKey('tag-list-pdf'),
-              dense: true,
-              leading: Icon(Icons.description_outlined, size: Gp.iM, color: Gp.muted),
-              title: Text(tr('태그 리스트'), style: const TextStyle(fontSize: Gp.t14)),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _setActions(book, s),
-                  Icon(Icons.chevron_right, color: Gp.muted),
-                ],
-              ),
-              onTap: () => _openOutside(context, s.listPdf),
-            ),
-          )
-        else if (s != null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 4),
-              child: Align(alignment: Alignment.centerRight, child: _setActions(book, s)),
-            ),
-          ),
-        if (cards.isEmpty)
-          SliverToBoxAdapter(
-            child: EmptyView(
-              // R-9 P09
-              icon: Icons.search_off,
-              message: tr('이 조건의 태그가 없어요'),
-              action: setId != null && _query.isNotEmpty
-                  ? OutlinedButton(
-                      onPressed: () => setState(() {
-                        _setChosen = true;
-                        _set = null;
-                      }),
-                      child: Text(tr('전체 탄 검색')),
-                    )
-                  : null,
-            ),
-          )
-        else if (_list)
-          SliverPadding(
-            padding: EdgeInsets.only(bottom: bottom),
-            sliver: SliverList.builder(
-              itemCount: cards.length,
-              itemBuilder: (context, i) {
-                final c = cards[i];
-                return TagRow(
-                  // R-8b 상품 줄과 같은 ♡ · 리본
-                  card: c,
-                  title: c.name,
-                  subtitle: joinDot([c.number, tr(c.badge)]), // 지역 이름(local)은 찾기에만
-                  size: 56,
-                  onTap: () => showTagSheet(context, c, book: book), // R-6
-                );
-              },
-            ),
-          )
-        else
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 118,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.66,
-              ),
-              itemCount: cards.length,
-              itemBuilder: (context, i) {
-                final c = cards[i];
-                final picked = _picked;
-                return TagCell(
-                  // R-5 P01
-                  key: ValueKey('tag-cell-${c.id}'),
-                  card: c,
-                  status: store.tagStatus(c.id),
-                  selected: picked?.contains(c.id),
-                  onTap: picked != null
-                      ? () => setState(() => picked.contains(c.id) ? picked.remove(c.id) : picked.add(c.id))
-                      : () => showTagSheet(context, c, book: book), // R-5b → R-6
-                  onLike: () => toggleTagLike(context, c), // R-5d
-                  onOwn: () => toggleTagOwn(context, c),
-                  // R-5e 길게 누르면 여러 장 고르기 (메자스타 — 하트는 메자스타만)
-                  onLongPress: book.game == TagGame.mezastar && picked == null
-                      ? () =>
-                            setState(() => _picked = {c.id}) // STATE: 고르기 시작
-                      : null,
-                );
-              },
-            ),
-          ),
+        ...rest,
       ],
     );
   }

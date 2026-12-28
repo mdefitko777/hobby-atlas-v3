@@ -22,6 +22,7 @@ import '../widgets.dart';
 import 'c_channel_screen.dart';
 import 'b_search_screen.dart' show SearchScope;
 import 'g_guide_view.dart';
+import 'guide/guide_parts.dart' show guideRowOf, flipGuideRow;
 import 'r_mezastar_screen.dart' show TagAtlasScreen, tagGameCover;
 
 class GuideTabScreen extends StatefulWidget {
@@ -112,21 +113,26 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
               test: (k) => k.franchiseId == ch,
             ),
     );
-    final store = Marks.of(context).store; // 가로 ↔ 세로가 바뀌면 다시 그린다
-    // G0-6 묶음 목록이 있는 도감(베이 · 태그 빼고)은 채널 탭 아이콘 = 지금 모양, 두 번 누르면 가로 ↔ 세로 (2026-12-28 주인)
-    bool flips(String id) => id != 'beyblade';
-    final rowMode = store.guideDirRow;
-    final merged = rowMode && tag == null && ch != null && flips(ch);
+    Marks.of(context); // 가로 ↔ 세로가 바뀌면 다시 그린다
+    // G0-6 도감마다 가로 줄 ↔ 세로 목록 — 탭 아이콘 = 지금 모양, 맨 앞 탭을 두 번 누르면 바뀐다 (2026-12-28 주인)
+    final curKey = tag != null ? 'tag:${tag.name}' : ch;
+    final merged = curKey != null && guideRowOf(context, curKey);
     final tabs = [
       for (final id in channel == allChannelId ? myChannels : [channel]) ...[
         MainTab(
           id: id,
           label: tr(channelOf(id).label),
-          icon: dirLayoutIcon(horizontal: !flips(id) || rowMode),
+          icon: dirLayoutIcon(horizontal: guideRowOf(context, id)),
         ),
         if (id == 'pokemon')
           for (final g in TagGame.values)
-            MainTab(id: 'tag:${g.name}', label: g.label, image: tagGameCover(g), icon: Icons.style_outlined),
+            MainTab(
+              id: 'tag:${g.name}',
+              label: g.label,
+              image: tagGameCover(g),
+              icon: Icons.style_outlined,
+              layout: dirLayoutIcon(horizontal: guideRowOf(context, 'tag:${g.name}')),
+            ),
       ],
     ];
     final selectedTab = tag != null ? 'tag:${tag.name}' : ch ?? '';
@@ -140,9 +146,7 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
         _picked = id;
       }
     });
-    void flip(String id) {
-      if (!id.startsWith('tag:') && flips(id)) store.setGuideDirRow(!store.guideDirRow); // STATE: 세로 ↔ 가로 (기기 저장)
-    }
+    void flip(String id) => flipGuideRow(context, id);
 
     final filterButton = ListenableBuilder(
       listenable: _filter,
@@ -183,8 +187,14 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
     );
     body = SideRowSlots(
       // G0-6 가로일 때는 큰 탭 줄을 따로 두지 않는다: 맨 앞 = 지금 채널 탭(고정), 뒤 = 작품 로고 … (포켓몬은 태그 탭), 끝 = 필터
-      leading: merged ? item(tabs.firstWhere((t) => t.id == ch)) : null,
-      tail: merged ? [for (final t in tabs.where((t) => t.id.startsWith('tag:'))) item(t)] : const [],
+      leading: merged ? item(tabs.firstWhere((t) => t.id == selectedTab)) : null,
+      // 나머지 큰 탭(다른 채널 · 포켓몬의 MEZASTAR · Frienda)은 줄 끝에 이어서 — 한 줄로 합쳐도 못 가는 곳이 없게
+      tail: merged
+          ? [
+              for (final t in tabs)
+                if (t.id != selectedTab) item(t),
+            ]
+          : const [],
       trailing: merged ? filterButton : null,
       child: body,
     );

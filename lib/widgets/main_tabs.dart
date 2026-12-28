@@ -7,11 +7,14 @@ import 'images.dart';
 
 /// 큰 탭 하나 — [image] 가 있으면 로고 그림만, 없으면 [icon] + [label]
 class MainTab {
-  const MainTab({required this.id, required this.label, this.image = '', this.icon});
+  const MainTab({required this.id, required this.label, this.image = '', this.icon, this.layout});
   final String id;
   final String label;
   final String image;
   final IconData? icon;
+
+  /// 로고 탭도 고르면 앞에 지금 모양 아이콘 (가로 줄 ↔ 세로 목록 — 두 번 누르기로 바뀜, 2026-12-28)
+  final IconData? layout;
 }
 
 /// 셋째 줄: 옆으로 밀어 보는 큰 탭 줄. 로고는 고른 것 = 원색, 아닌 것 = 옅게 (상자 · 테두리 없이)
@@ -105,9 +108,15 @@ class MainTabItem extends StatelessWidget {
     final on = selected;
     final logo = t.image.isNotEmpty;
     final body = logo
-        ? Opacity(
-            opacity: on ? 1 : 0.38,
-            child: SizedBox(width: 64, height: 26, child: AppImage(t.image, fit: BoxFit.contain)),
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (on && t.layout != null) ...[Icon(t.layout, size: Gp.iS, color: Gp.ink), const SizedBox(width: 4)],
+              Opacity(
+                opacity: on ? 1 : 0.38,
+                child: SizedBox(width: 64, height: 26, child: AppImage(t.image, fit: BoxFit.contain)),
+              ),
+            ],
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
@@ -162,7 +171,17 @@ IconData dirLayoutIcon({required bool horizontal}) =>
 
 /// 넷째 줄 왼쪽: 작은 탭 (밑줄 없이 굵기 · 색으로만). [ToolRow.leading] 에 넣는다
 class SubTabRow extends StatelessWidget {
-  const SubTabRow({super.key, required this.labels, required this.selected, required this.onSelect, this.lead});
+  const SubTabRow({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onSelect,
+    this.lead,
+    this.tail = const [],
+  });
+
+  /// 탭들 뒤에 이어서 (도감 가로 한 줄: 같은 묶음의 다른 큰 탭)
+  final List<Widget> tail;
 
   /// (값, 보이는 글자)
   final List<(String, String)> labels;
@@ -200,6 +219,7 @@ class SubTabRow extends StatelessWidget {
               ),
             ),
           ),
+        ...tail,
       ],
     ),
   );

@@ -1,5 +1,5 @@
 // G-6 베이블레이드 X 도감 — 위 한 줄 블레이더 그림(전체 · 쿵 · 류크롬 …) + 아래 베이 칸 · 부품 시트 · 🔧 조합 만들기(T).
-// 2026-12-28 대개편 §4 A (소안 베이_도감A_종류B.png) — 세로 묶음 목록은 없앴다
+// 2026-12-28 대개편 §4 A (소안 베이_도감A_종류B.png). 맨 앞 탭 · 고른 칸 두 번 누르기 = 옛 세로 묶음 목록 (도감마다 기억)
 import 'package:flutter/material.dart';
 
 import '../../api.dart';
@@ -93,85 +93,67 @@ class _BbxGuideState extends State<BbxGuide> {
             if (topsOf(w).isNotEmpty) w,
         ];
         final cur = shown.where((w) => w.id == _pick).firstOrNull;
-        // 2026-12-28 대개편 §4 A: 세로 묶음 목록 대신 위 한 줄 블레이더 그림 (전체 · 쿵 · 류크롬 …)
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (shown.isNotEmpty)
-              SizedBox(
-                height: 92,
-                child: ListView(
-                  key: const ValueKey('guide-blader-row'),
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 4),
-                  children: [
-                    _BladerChip(
-                      key: const ValueKey('guide-bey-all'),
-                      label: tr('전체'),
-                      image: '',
-                      selected: cur == null,
-                      onTap: () => setState(() => _pick = _allTops), // STATE: 베이 전부
-                    ),
-                    for (final w in shown)
-                      _BladerChip(
-                        key: ValueKey('guide-blader-${w.id}'),
-                        label: w.label,
-                        image: w.image,
-                        selected: w.id == cur?.id,
-                        onTap: () => setState(() => _pick = w.id), // STATE: 블레이더 → 그 캐릭터 베이
-                      ),
-                  ],
-                ),
+        // 2026-12-28 대개편 §4 A: 처음은 위 가로 줄 블레이더 그림 (전체 · 쿵 · 류크롬 …). 맨 앞 탭 · 고른 칸 두 번 누르기 = 세로 목록
+        return SideDirectory(
+          directoryKey: guideDirKey,
+          handleKey: guideDirHandleKey,
+          initialOpen: guideDirOpen(context),
+          onOpenChanged: (open) => setGuideDirOpen(context, open),
+          horizontal: guideRowOf(context, 'beyblade'),
+          onFlip: () => setState(() => flipGuideRow(context, 'beyblade')),
+          rowHeight: 76,
+          rows: [
+            SideDirItem(
+              key: const ValueKey('guide-bey-all'),
+              label: tr('전체'),
+              photo: true,
+              selected: cur == null,
+              onTap: () => setState(() => _pick = _allTops), // STATE: 베이 전부
+            ),
+            if (shown.isNotEmpty) SideDirHead(label: tr('블레이더')),
+            for (final w in shown)
+              SideDirItem(
+                key: ValueKey('guide-blader-${w.id}'),
+                label: w.label,
+                image: w.image,
+                photo: true,
+                selected: w.id == cur?.id,
+                onTap: () => setState(() => _pick = w.id), // STATE: 블레이더 → 그 캐릭터 베이
               ),
-            Expanded(child: _cells(cur, cur == null ? tops : topsOf(cur), done, liked)),
           ],
+          pane: (context, pane) => _cells(pane, cur, cur == null ? tops : topsOf(cur), done, liked),
         );
       },
     );
   }
 
-  /// 고른 블레이더의 베이 칸 — 머리(이름 · 🔧) + 격자. 다 모으면 리본 + 민트 테두리 · 좋아요 ♡
-  Widget _cells(World? blader, List<BbxTop> tops, bool Function(BbxTop) done, bool Function(BbxTop) liked) => Column(
+  /// 고른 블레이더의 베이 칸 — 머리(손잡이 · 이름 · 소속 · 🔧) + 격자. 다 모으면 리본 + 민트 테두리 · 좋아요 ♡
+  Widget _cells(
+    SidePane pane,
+    World? blader,
+    List<BbxTop> tops,
+    bool Function(BbxTop) done,
+    bool Function(BbxTop) liked,
+  ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Gp.gutter, 4, 8, 0),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: blader?.label ?? tr('베이'),
-                      style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w600),
-                    ),
-                    if ((blader?.subtitle ?? '').isNotEmpty)
-                      TextSpan(
-                        text: '  ${blader!.subtitle}',
-                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                      ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            ToolIcon(
-              // G-6a → T 조합 만들기
-              icon: Icons.build_outlined,
-              tip: tr('새 조합'),
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute<void>(builder: (_) => BbxBuilderScreen(loaders: widget.loaders))),
-            ),
-          ],
-        ),
+      pane.head(
+        joinDot([blader?.label ?? tr('베이'), if ((blader?.subtitle ?? '').isNotEmpty) blader!.subtitle]),
+        actions: [
+          ToolIcon(
+            // G-6a → T 조합 만들기
+            icon: Icons.build_outlined,
+            tip: tr('새 조합'),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => BbxBuilderScreen(loaders: widget.loaders))),
+          ),
+        ],
       ),
       Expanded(
         child: LayoutBuilder(
           builder: (context, box) {
-            final g = SideGrid.of(context, box.maxWidth, open: true);
+            final g = SideGrid.of(context, box.maxWidth, open: pane.open || pane.horizontal);
             return CustomScrollView(
               key: ValueKey('tops-${blader?.id ?? _allTops}'),
               slivers: [
@@ -199,64 +181,11 @@ class _BbxGuideState extends State<BbxGuide> {
   );
 }
 
-/// 위 줄 블레이더 칸 — 둥근 네모 그림 + 이름 (고르면 파란 테두리 · 파란 글자). 그림이 없으면 격자 아이콘 (전체)
-class _BladerChip extends StatelessWidget {
-  const _BladerChip({super.key, required this.label, required this.image, required this.selected, required this.onTap});
-  final String label;
-  final String image;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(Gp.radius),
-        child: SizedBox(
-          width: 60,
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: Gp.panel,
-                  borderRadius: BorderRadius.circular(Gp.radius),
-                  border: Border.all(color: selected ? Gp.accent : Gp.line, width: selected ? 2 : 1),
-                ),
-                clipBehavior: Clip.antiAlias,
-                padding: const EdgeInsets.all(4),
-                child: image.isEmpty
-                    ? Icon(Icons.apps, size: Gp.iM, color: Gp.muted)
-                    : AppImage(image, fit: BoxFit.contain),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: Gp.t12,
-                  color: selected ? Gp.accent : Gp.ink,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 /// G-2 베이 도감 안내 — 칸 표시 + 묶음 목록 · 조합 만들기
 CoachTour get bbxGuideTour => CoachTour('bbx-guide', tr('베이블레이드 X 도감'), [
   CoachStep.widget(tierHelpCell(CellTier.owned), tr('칸 표시'), tr('하트는 갖고 싶은 부품이고 리본은 가진 부품이에요.')),
   CoachStep(Icons.person_outline, tr('블레이더'), tr('위 줄 블레이더 그림을 누르면 그 블레이더의 베이만 보여요.')),
+  dirFlipStep,
   CoachStep(Icons.build_outlined, tr('새 조합'), tr('가진 부품으로 나만의 조합을 만들어 보세요.')),
 ]);
 

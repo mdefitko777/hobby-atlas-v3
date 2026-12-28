@@ -18,7 +18,7 @@ World _blader(String id, String label, List<String> kits) =>
     World(id: id, franchiseId: 'beyblade', label: label, subtitle: '드림즈', image: '', total: 0, owned: 0, kitIds: kits);
 
 void main() {
-  testWidgets('블레이더 줄: 전체 + 블레이더 · 누르면 그 블레이더의 베이만 · 세로 목록 없음', (tester) async {
+  testWidgets('블레이더 줄: 전체 + 블레이더 · 누르면 그 블레이더의 베이만 · 두 번 누르면 세로 목록', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -45,7 +45,9 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    expect(find.byKey(const ValueKey('guide-blader-row')), findsOneWidget);
+    // 처음은 가로 줄 (세로 목록 = 두 번 누르기)
+    expect(find.byKey(guideDirKey), findsOneWidget);
+    expect(find.byKey(guideDirHandleKey), findsNothing);
     expect(find.byKey(const ValueKey('guide-bey-all')), findsOneWidget);
     expect(find.byKey(const ValueKey('guide-blader-beyblade-bx')), findsNothing);
     expect(find.byKey(const ValueKey('top-BX-02')), findsOneWidget);
@@ -59,6 +61,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('guide-bey-all')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('top-BX-02')), findsOneWidget);
+
+    // 고른 칸(전체)을 두 번 누르면 옛 세로 목록 (손잡이가 생긴다)
+    await tester.tap(find.byKey(const ValueKey('guide-bey-all')));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.byKey(const ValueKey('guide-bey-all')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(guideDirHandleKey), findsOneWidget);
+    expect(find.byKey(const ValueKey('guide-blader-blader-kun')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

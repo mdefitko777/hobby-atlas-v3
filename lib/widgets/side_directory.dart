@@ -113,7 +113,11 @@ class SideDirectory extends StatefulWidget {
     this.handleKey = const ValueKey('dir-handle'),
     this.horizontal = false,
     this.onFlip,
+    this.rowHeight = 52,
   });
+
+  /// 가로 줄 높이 (베이 블레이더 그림 + 이름은 더 높게)
+  final double rowHeight;
 
   /// 목록을 위 가로 한 줄로 (칸 자리는 아래 전체 너비)
   final bool horizontal;
@@ -182,7 +186,7 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
             border: Border(bottom: BorderSide(color: Gp.line)),
           ),
           child: SizedBox(
-            height: 52,
+            height: widget.rowHeight,
             child: Row(
               children: [
                 if (slots?.leading case final l?) ...[
@@ -291,8 +295,19 @@ class _SideDirScope extends InheritedWidget {
 
 /// 묶음 목록 한 줄 — 고르면 파란 글자 + 왼쪽 선. 처음 그릴 때 고른 줄이면 목록을 그 줄까지 내린다
 class SideDirItem extends StatefulWidget {
-  const SideDirItem({super.key, required this.label, required this.selected, required this.onTap, this.image = ''});
+  const SideDirItem({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.image = '',
+    this.photo = false,
+  });
   final String label;
+
+  /// [image] 가 로고가 아니라 사진 (베이 블레이더 = 가장 새 상품) — 가로 줄: 둥근 네모 사진 + 아래 이름, 세로 목록: 이름만.
+  /// 그림이 없는 칸(전체)은 가로 줄에서 격자 아이콘
+  final bool photo;
 
   /// 공식 로고 (건담 도감의 작품) — 있으면 이름 대신 로고, 열리지 않으면 이름
   final String image;
@@ -324,6 +339,52 @@ class _SideDirItemState extends State<SideDirItem> {
       fontSize: Gp.t14,
       fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
       color: selected ? Gp.accent : Gp.ink,
+    ),
+  );
+
+  /// 가로 줄 사진 칸 — 둥근 네모 사진(고르면 파란 테두리) + 이름 (베이 도감 A, 2026-12-28)
+  Widget _photoItem(bool selected, VoidCallback? flip) => Semantics(
+    selected: selected,
+    button: true,
+    child: InkWell(
+      onTap: widget.onTap,
+      onDoubleTap: selected ? flip : null,
+      borderRadius: BorderRadius.circular(Gp.radius),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: SizedBox(
+          width: 56,
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(3),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: Gp.panel,
+                  borderRadius: BorderRadius.circular(Gp.radius),
+                  border: Border.all(color: selected ? Gp.accent : Gp.line, width: selected ? 2 : 1),
+                ),
+                child: widget.image.isEmpty
+                    ? Icon(Icons.apps, size: Gp.iM, color: Gp.muted)
+                    : AppImage(widget.image, fit: BoxFit.contain),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: Gp.t11,
+                  color: selected ? Gp.accent : Gp.ink,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 
@@ -387,7 +448,9 @@ class _SideDirItemState extends State<SideDirItem> {
   Widget build(BuildContext context) {
     final selected = widget.selected;
     final scope = _SideDirScope.of(context);
-    if (scope?.horizontal ?? false) return _rowItem(selected, scope?.onFlip);
+    if (scope?.horizontal ?? false) {
+      return widget.photo ? _photoItem(selected, scope?.onFlip) : _rowItem(selected, scope?.onFlip);
+    }
     return Semantics(
       selected: selected,
       button: true,
@@ -402,7 +465,7 @@ class _SideDirItemState extends State<SideDirItem> {
             color: selected && widget.image.isNotEmpty ? Gp.accent.withValues(alpha: 0.08) : null,
             border: Border(left: BorderSide(color: selected ? Gp.accent : Colors.transparent, width: 3)),
           ),
-          child: widget.image.isEmpty
+          child: widget.image.isEmpty || widget.photo
               ? _name(selected)
               : Semantics(
                   label: widget.label,

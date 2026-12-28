@@ -45,13 +45,18 @@ bool guideDirOpen(BuildContext context) => Marks.maybeRead(context)?.store.guide
 
 void setGuideDirOpen(BuildContext context, bool open) => Marks.maybeRead(context)?.store.setGuideDirOpen(open);
 
-/// 도감 묶음 목록을 가로 한 줄로 (고른 칸 두 번 누르기, 2026-12-28 주인)
-bool guideDirRow(BuildContext context) => Marks.maybeRead(context)?.store.guideDirRow ?? false;
+/// 도감의 처음 모양 — 베이 · 태그는 가로 줄(블레이더 그림 · 탄), 나머지는 세로 목록
+bool guideRowDefault(String key) => key == 'beyblade' || key.startsWith('tag:');
 
-void flipGuideDir(BuildContext context) {
-  final store = Marks.maybeRead(context)?.store;
-  store?.setGuideDirRow(!store.guideDirRow); // STATE: 세로 ↔ 가로 (기기 저장)
+/// 그 도감이 지금 가로 줄인지 ([key] = 채널 id · tag:mezastar · tag:frienda)
+bool guideRowOf(BuildContext context, String key, {bool listen = false}) {
+  final store = listen ? Marks.of(context).store : Marks.maybeRead(context)?.store;
+  return guideRowDefault(key) != (store?.guideFlipped.contains(key) ?? false);
 }
+
+/// 가로 ↔ 세로 (기기에 기억, 2026-12-28 주인)
+void flipGuideRow(BuildContext context, String key) =>
+    Marks.maybeRead(context)?.store.toggleGuideFlipped(key); // STATE: 세로 ↔ 가로
 
 /// 도감 묶음 목록 열쇠 (화면 테스트 — 검색 탭 browse-dir · dir-handle 과 따로)
 const guideDirKey = ValueKey('guide-dir');
