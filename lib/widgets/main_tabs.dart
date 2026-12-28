@@ -23,7 +23,11 @@ class MainTabRow extends StatelessWidget {
     required this.onSelect,
     this.trailing,
     this.keyPrefix = 'main-tab-',
+    this.onDoubleTap,
   });
+
+  /// 고른 탭을 두 번 누르면 (종류 「전체」 → 세로 묶음 목록, 2026-12-28 주인). 없으면 두 번 누르기 없음
+  final ValueChanged<String>? onDoubleTap;
 
   /// 탭마다 붙는 Key 앞부분 (테스트가 글자 대신 찾는다 — 컬렉션은 옛 탭 줄과 같은 'tab-')
   final String keyPrefix;
@@ -76,6 +80,7 @@ class MainTabRow extends StatelessWidget {
           key: ValueKey('$keyPrefix${t.id}'),
           behavior: HitTestBehavior.opaque,
           onTap: () => onSelect(t.id),
+          onDoubleTap: on && onDoubleTap != null ? () => onDoubleTap!(t.id) : null,
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10),
             child: Column(

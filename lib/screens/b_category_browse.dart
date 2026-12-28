@@ -81,7 +81,11 @@ class TypeBrowse extends StatelessWidget {
     this.myChannels = const [],
     this.onPickChannel,
     this.filter,
+    this.onFlip,
   });
+
+  /// 고른 묶음을 두 번 누르면 (종류 탭: 위 가로 로고 줄로 돌아가기, 2026-12-28 주인)
+  final VoidCallback? onFlip;
 
   final String channel;
   final Loaders loaders;
@@ -104,6 +108,7 @@ class TypeBrowse extends StatelessWidget {
     myChannels: myChannels,
     onPickChannel: onPickChannel,
     filter: filter,
+    onFlip: onFlip,
   );
 }
 
@@ -145,8 +150,10 @@ class _CategoryBrowse extends StatefulWidget {
     required this.myChannels,
     required this.onPickChannel,
     required this.filter,
+    this.onFlip,
   });
 
+  final VoidCallback? onFlip;
   final bool era;
   final String channel;
   final Loaders loaders;
@@ -353,6 +360,7 @@ class _CategoryBrowseState extends State<_CategoryBrowse> {
           // B-20c 펴 둔 상태는 기기에 기억 (종류 · 세대 같이, 도감은 따로)
           initialOpen: Marks.maybeRead(context)?.store.browseDirOpen ?? true,
           onOpenChanged: (open) => Marks.maybeRead(context)?.store.setBrowseDirOpen(open),
+          onFlip: widget.onFlip,
           rows: _directory(blocks, cur),
           pane: (context, pane) => _cells(pane, cur, f),
         );

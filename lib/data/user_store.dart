@@ -109,6 +109,12 @@ class UserStore extends ChangeNotifier
   /// 도감(G)의 왼쪽 묶음 목록을 펴 둠 — 검색 탭과 따로 (기기에만) · 처음 값은 펴짐
   bool guideDirOpen = true;
 
+  /// 도감 묶음 목록을 가로 한 줄로 (고른 칸 두 번 누르기로 바꿈, 기기에만) — 처음 값은 세로 (2026-12-28 주인)
+  bool guideDirRow = false;
+
+  /// 종류 탭을 세로 묶음 목록으로 (「전체」 두 번 누르기로 바꿈, 기기에만) — 처음 값은 가로 로고 줄
+  bool typeDirColumn = false;
+
   /// 캘린더 달력을 한 달로 펴 둠 (기기에만) — 처음 값은 오늘이 든 한 주
   bool calendarMonthOpen = false;
 
@@ -241,6 +247,8 @@ class UserStore extends ChangeNotifier
     channelSync = local['channel_sync'] != false;
     browseDirOpen = local['browse_dir_open'] != false;
     guideDirOpen = local['guide_dir_open'] != false;
+    guideDirRow = local['guide_dir_row'] == true;
+    typeDirColumn = local['type_dir_column'] == true;
     calendarMonthOpen = local['calendar_month_open'] == true;
     final edge = jMap(local['tag_edge']);
     tagEdgeOn = edge['on'] == true;
@@ -305,6 +313,8 @@ class UserStore extends ChangeNotifier
       // 처음 값(펴짐)이면 적지 않는다 — 저장 파일 모양(골든)을 그대로 두려고
       if (!browseDirOpen) 'browse_dir_open': false,
       if (!guideDirOpen) 'guide_dir_open': false,
+      if (guideDirRow) 'guide_dir_row': true,
+      if (typeDirColumn) 'type_dir_column': true,
       if (calendarMonthOpen) 'calendar_month_open': true,
       if (tagEdgeOn || tagEdgeAsked)
         'tag_edge': {'on': tagEdgeOn, 'asked': tagEdgeAsked, 'y': tagEdgeY, if (tagEdgeLeft) 'left': true},
@@ -561,6 +571,18 @@ class UserStore extends ChangeNotifier
   void setBrowseDirOpen(bool open) {
     if (open == browseDirOpen) return;
     browseDirOpen = open;
+    _changed();
+  }
+
+  void setGuideDirRow(bool row) {
+    if (row == guideDirRow) return;
+    guideDirRow = row;
+    _changed();
+  }
+
+  void setTypeDirColumn(bool column) {
+    if (column == typeDirColumn) return;
+    typeDirColumn = column;
     _changed();
   }
 

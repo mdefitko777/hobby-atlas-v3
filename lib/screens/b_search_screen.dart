@@ -396,6 +396,47 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
             if (snap.hasError) {
               return ErrorView(message: '${snap.error}', onRetry: () => setState(reloadScope));
             }
+            final store = Marks.of(context).store;
+            if (store.typeDirColumn) {
+              // B-25b 「전체」 두 번 누르기 → 옛 세로 묶음 목록 (왼쪽 묶음 · 오른쪽 분류 칸). 다시 두 번 누르면 가로 로고 줄
+              void back() => store.setTypeDirColumn(false); // STATE: 세로 → 가로 (기기 저장)
+              return Column(
+                children: [
+                  CollapsingHeader(
+                    step: 2,
+                    child: MainTabRow(
+                      tabs: [MainTab(id: '', label: tr('전체'), icon: Icons.view_sidebar_outlined)],
+                      selected: '',
+                      onSelect: (_) {},
+                      onDoubleTap: (_) => back(),
+                      trailing: ListenableBuilder(
+                        listenable: _tools,
+                        builder: (context, _) => FilterButton(
+                          count: _tools.filter.count,
+                          onTap: () async {
+                            final picked = await pickKitFilterCarry(context, pool: snap.data!, current: _tools.filter);
+                            if (picked != null) _tools.setCarry(picked); // STATE: 필터 → 분류 칸
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListenableBuilder(
+                      listenable: _tools,
+                      builder: (context, _) => TypeBrowse(
+                        channel: channel,
+                        loaders: widget.loaders,
+                        myChannels: widget.myChannels,
+                        onPickChannel: selectChannel,
+                        filter: _tools.filter,
+                        onFlip: back,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
             final cats = _catsOf(snap.data!);
             final cur = cats.where((c) => c.$1 == _cat).firstOrNull;
             final mainRow = MainTabRow(
@@ -409,6 +450,10 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                   ),
               ],
               selected: cur?.$1 ?? '',
+              // 「전체」 두 번 누르기 → 세로 묶음 목록 (2026-12-28 주인)
+              onDoubleTap: (id) {
+                if (id.isEmpty) store.setTypeDirColumn(true); // STATE: 가로 → 세로 (기기 저장)
+              },
               onSelect: (id) {
                 setState(() => _cat = id); // STATE: 큰 탭 → 그 분류 상품
                 final c = cats.where((c) => c.$1 == id).firstOrNull;

@@ -45,6 +45,14 @@ bool guideDirOpen(BuildContext context) => Marks.maybeRead(context)?.store.guide
 
 void setGuideDirOpen(BuildContext context, bool open) => Marks.maybeRead(context)?.store.setGuideDirOpen(open);
 
+/// 도감 묶음 목록을 가로 한 줄로 (고른 칸 두 번 누르기, 2026-12-28 주인)
+bool guideDirRow(BuildContext context) => Marks.maybeRead(context)?.store.guideDirRow ?? false;
+
+void flipGuideDir(BuildContext context) {
+  final store = Marks.maybeRead(context)?.store;
+  store?.setGuideDirRow(!store.guideDirRow); // STATE: 세로 ↔ 가로 (기기 저장)
+}
+
 /// 도감 묶음 목록 열쇠 (화면 테스트 — 검색 탭 browse-dir · dir-handle 과 따로)
 const guideDirKey = ValueKey('guide-dir');
 const guideDirHandleKey = ValueKey('guide-dir-handle');

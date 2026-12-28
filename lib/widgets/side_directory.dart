@@ -1,6 +1,8 @@
 // 왼쪽 묶음 목록 + 오른쪽 칸 격자 한 벌 — 검색 탭 종류 · 세대(B-20 · B-21)와 도감(G)이 같은 틀을 쓴다.
 //   목록 너비 108dp · 밀기 + ≡ 손잡이로 펴고 접기(240ms easeOutCubic) · 펴면 한 줄 3칸, 접으면 4칸(폰) · 칸은 정사각 그림 + 이름.
 //   펴 둔 상태는 쓰는 화면이 기기에 따로 기억한다 (검색 browse_dir_open · 도감 guide_dir_open).
+//   [SideDirectory.horizontal] = 같은 줄들을 위 가로 한 줄로 (로고 탭 줄과 같은 모양). 고른 칸을 두 번 누르면 [SideDirectory.onFlip]
+//   — 세로 ↔ 가로 (2026-12-28 주인: 종류 「전체」 · 도감 목록 두 번 누르기).
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -58,12 +60,16 @@ class SideGrid {
 
 /// 오른쪽 칸 자리에 넘기는 것 — 묶음 목록이 펴졌는지 · 손잡이가 든 머리 줄
 class SidePane {
-  const SidePane._(this.open, this._toggle, this._handleKey);
+  const SidePane._(this.open, this._toggle, this._handleKey, [this._horizontal = false]);
 
   /// 펴짐 (반 넘게) — 칸 수를 정한다
   final bool open;
   final VoidCallback _toggle;
   final Key _handleKey;
+
+  /// 목록이 위 가로 줄 — 손잡이는 접고 펴기 대신 세로 목록으로 돌아가기
+  bool get horizontal => _horizontal;
+  final bool _horizontal;
 
   /// 머리 줄: ≡ 손잡이 · 제목 · [actions] (? · 공유 …)
   Widget head(String title, {List<Widget> actions = const []}) => Padding(
@@ -72,10 +78,14 @@ class SidePane {
       children: [
         IconButton(
           key: _handleKey,
-          tooltip: open ? tr('묶음 축소') : tr('묶음 확장'),
+          tooltip: _horizontal ? tr('세로 목록') : (open ? tr('묶음 축소') : tr('묶음 확장')),
           visualDensity: VisualDensity.compact,
           onPressed: _toggle,
-          icon: Icon(open ? Icons.menu_open : Icons.menu, size: Gp.iM, color: Gp.muted),
+          icon: Icon(
+            _horizontal ? Icons.view_sidebar_outlined : (open ? Icons.menu_open : Icons.menu),
+            size: Gp.iM,
+            color: Gp.muted,
+          ),
         ),
         Expanded(
           child: Text(
@@ -101,7 +111,15 @@ class SideDirectory extends StatefulWidget {
     required this.onOpenChanged,
     this.directoryKey = const ValueKey('browse-dir'),
     this.handleKey = const ValueKey('dir-handle'),
+    this.horizontal = false,
+    this.onFlip,
   });
+
+  /// 목록을 위 가로 한 줄로 (칸 자리는 아래 전체 너비)
+  final bool horizontal;
+
+  /// 고른 칸 두 번 누르기 · 가로 줄일 때 손잡이 — 세로 ↔ 가로 (없으면 두 번 누르기 없음)
+  final VoidCallback? onFlip;
 
   final List<Widget> rows;
   final Widget Function(BuildContext context, SidePane pane) pane;
@@ -146,7 +164,38 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => _SideDirScope(
+    horizontal: widget.horizontal,
+    onFlip: widget.onFlip,
+    child: widget.horizontal ? _row(context) : _column(context),
+  );
+
+  /// 가로: 위 한 줄(로고 탭 줄과 같은 모양 · 옆으로 밀기) + 아래 칸 자리 전체 너비
+  Widget _row(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      DecoratedBox(
+        key: widget.directoryKey,
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: Gp.line)),
+        ),
+        child: SizedBox(
+          height: 60,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.rows),
+          ),
+        ),
+      ),
+      Expanded(
+        key: const ValueKey('side-pane'),
+        child: widget.pane(context, SidePane._(false, widget.onFlip ?? () {}, widget.handleKey, true)),
+      ),
+    ],
+  );
+
+  Widget _column(BuildContext context) => GestureDetector(
     // 칸 격자는 세로로만 움직여 가로 밀기와 겹치지 않는다
     behavior: HitTestBehavior.translucent,
     onHorizontalDragUpdate: (d) => _dir.value += (d.primaryDelta ?? 0) / sideDirWidth,
@@ -192,6 +241,18 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
   );
 }
 
+/// 목록이 가로인지 · 두 번 누르기 (줄마다 넘기지 않게)
+class _SideDirScope extends InheritedWidget {
+  const _SideDirScope({required this.horizontal, required this.onFlip, required super.child});
+  final bool horizontal;
+  final VoidCallback? onFlip;
+
+  static _SideDirScope? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_SideDirScope>();
+
+  @override
+  bool updateShouldNotify(_SideDirScope old) => horizontal != old.horizontal || onFlip != old.onFlip;
+}
+
 /// 묶음 목록 한 줄 — 고르면 파란 글자 + 왼쪽 선. 처음 그릴 때 고른 줄이면 목록을 그 줄까지 내린다
 class SideDirItem extends StatefulWidget {
   const SideDirItem({super.key, required this.label, required this.selected, required this.onTap, this.image = ''});
@@ -230,14 +291,74 @@ class _SideDirItemState extends State<SideDirItem> {
     ),
   );
 
+  /// 가로 줄 칸 — 로고 탭 줄(MainTabRow)과 같게: 고른 것 = 원색 + 아래 파란 선, 아닌 것 = 옅게
+  Widget _rowItem(bool selected, VoidCallback? flip) => Semantics(
+    selected: selected,
+    button: true,
+    child: InkWell(
+      onTap: widget.onTap,
+      onDoubleTap: selected ? flip : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Center(
+                child: widget.image.isEmpty
+                    ? Text(
+                        widget.label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: Gp.t14,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                          color: selected ? Gp.ink : Gp.muted,
+                        ),
+                      )
+                    : Opacity(
+                        opacity: selected ? 1 : 0.45,
+                        child: Semantics(
+                          label: widget.label,
+                          excludeSemantics: true,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 110, maxHeight: 34),
+                            child: AppImage(
+                              widget.image,
+                              fit: BoxFit.contain,
+                              fallback: Center(child: _name(selected)),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            Container(
+              width: 24,
+              height: 3,
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: selected ? Gp.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final selected = widget.selected;
+    final scope = _SideDirScope.of(context);
+    if (scope?.horizontal ?? false) return _rowItem(selected, scope?.onFlip);
     return Semantics(
       selected: selected,
       button: true,
       child: InkWell(
         onTap: widget.onTap,
+        // 고른 줄을 두 번 누르면 가로 줄로 (2026-12-28 주인)
+        onDoubleTap: selected ? scope?.onFlip : null,
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
           decoration: BoxDecoration(
@@ -272,7 +393,30 @@ class SideDirHead extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) {
+    if (_SideDirScope.of(context)?.horizontal ?? false) {
+      // 가로 줄에서는 묶음 사이 작은 회색 이름 (앞에 가는 세로 선)
+      return InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 6, right: 2),
+          child: Row(
+            children: [
+              Container(width: 1, height: 22, color: Gp.line),
+              const SizedBox(width: 8),
+              Text(
+                onTap == null ? label : '$label ›',
+                style: TextStyle(fontSize: Gp.t11, fontWeight: FontWeight.w800, color: Gp.muted),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return _column();
+  }
+
+  Widget _column() => InkWell(
     onTap: onTap,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(12, 14, 4, 4),

@@ -85,6 +85,9 @@ class _WorldGuideState extends State<WorldGuide> {
           handleKey: guideDirHandleKey,
           initialOpen: guideDirOpen(context),
           onOpenChanged: (open) => setGuideDirOpen(context, open),
+          // 고른 칸 두 번 누르기 = 세로 ↔ 가로 한 줄 (2026-12-28 주인)
+          horizontal: guideDirRow(context),
+          onFlip: () => setState(() => flipGuideDir(context)),
           rows: [
             for (final k in keys)
               SideDirItem(
