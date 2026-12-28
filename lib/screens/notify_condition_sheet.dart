@@ -10,7 +10,7 @@ import '../l10n/l10n.dart';
 import '../logic/category_browse.dart' show isBeyLineWorld, noWorkChannels;
 import '../logic/data_labels.dart' show dataLabel;
 import '../logic/short_names.dart' show shortWorkName;
-import '../models.dart' show Kit;
+import '../models.dart' show GuideWork, Kit;
 import '../notifications/notify_models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -38,6 +38,16 @@ class _ConditionSheetState extends State<_ConditionSheet> {
   List<String> _lines = const [];
   (String, String) _scope = ('', '');
   String _line = '';
+
+  /// 「더 많은 라인」 펼침 (앞 [_lineFold] 개 뒤는 접어 둔다)
+  bool _moreLines = false;
+  static const _lineFold = 8;
+
+  /// 건담 작품(seriesKey) → 도감 작품 로고 — 필터와 같은 셈 ([guideWorkLogos])
+  late final Map<String, GuideWork> _logos = guideWorkLogos(
+    Catalog.instance.kits.where((k) => k.franchiseId == 'gundam'),
+    keyOf: (k) => k.seriesKey,
+  );
 
   @override
   void initState() {
@@ -109,7 +119,11 @@ class _ConditionSheetState extends State<_ConditionSheet> {
     onSelected: (_) => onTap(),
   );
 
-  Widget _step(String title, List<Widget> chips) => Padding(
+  /// 작품 칸을 로고로 보일 수 있나 (건담 + 로고가 하나라도)
+  bool _scopeLogos(String ch) =>
+      ch == 'gundam' && _scopes.any((s) => _logos.containsKey(s.$1.substring('series:'.length)));
+
+  Widget _step(String title, List<Widget> chips, {Widget? below}) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,6 +134,7 @@ class _ConditionSheetState extends State<_ConditionSheet> {
         ),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: chips),
+        if (below != null) ...[const SizedBox(height: 8), below],
       ],
     ),
   );
@@ -153,16 +168,51 @@ class _ConditionSheetState extends State<_ConditionSheet> {
                     },
                     [
                       _chip(tr('전체'), _scope.$1.isEmpty, () => setState(() => _scope = ('', ''))),
-                      for (final s in _scopes)
-                        _chip(scopeShown(ch, s.$1, s.$2), _scope.$1 == s.$1, () => setState(() => _scope = s)),
+                      if (!_scopeLogos(ch))
+                        for (final s in _scopes)
+                          _chip(scopeShown(ch, s.$1, s.$2), _scope.$1 == s.$1, () => setState(() => _scope = s)),
                     ],
+                    // 작품 = 로고 칸 (고른 칸 파란 테 ✓ — 필터와 같은 모양, 공통화면3_a.png)
+                    below: !_scopeLogos(ch)
+                        ? null
+                        : LogoPickGrid(
+                            groups: [('', _scopes.map((s) => s.$1).toList())],
+                            imageOf: (scope) => _logos[scope.substring('series:'.length)]?.image ?? '',
+                            label: (scope) => scopeShown(ch, scope, _scopes.firstWhere((s) => s.$1 == scope).$2),
+                            selected: {_scope.$1},
+                            countOf: (_) => 1,
+                            onToggle: (scope) => setState(
+                              () => _scope = _scope.$1 == scope ? ('', '') : _scopes.firstWhere((s) => s.$1 == scope),
+                            ),
+                          ),
                   ),
-                if (ch != null && _lines.isNotEmpty)
-                  _step(tr('라인'), [
-                    _chip(tr('전체'), _line.isEmpty, () => setState(() => _line = '')),
-                    // 라인은 조건 값(옛 한국어 그대로 저장 · 비교) — 칸에는 표준 이름 (ROBOT혼 · 봉제인형 …)
-                    for (final l in _lines) _chip(dataLabel(l), _line == l, () => setState(() => _line = l)),
-                  ]),
+                if (ch != null && _lines.isNotEmpty) ...[
+                  // 라인 = 2열 체크 (하나만, 다시 누르면 전체) · 앞 8개 뒤는 「더 많은 라인」 (공통화면3_a.png)
+                  // 라인은 조건 값(옛 한국어 그대로 저장 · 비교) — 칸에는 표준 이름 (ROBOT혼 · 봉제인형 …)
+                  Text(
+                    tr('라인'),
+                    style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                  ),
+                  CheckGrid(
+                    key: const Key('condition-lines'),
+                    values: [
+                      for (final (i, l) in _lines.indexed)
+                        if (i < _lineFold || _moreLines || l == _line) l,
+                    ],
+                    selected: {_line},
+                    label: dataLabel,
+                    countOf: (_) => 1,
+                    onToggle: (l) => setState(() => _line = _line == l ? '' : l), // STATE: 라인 하나
+                  ),
+                  if (_lines.length > _lineFold)
+                    ExpandRow(
+                      key: const Key('condition-more-lines'),
+                      title: tr('더 많은 라인'),
+                      summary: trf('{n}개', {'n': _lines.length - _lineFold}),
+                      open: _moreLines,
+                      onTap: () => setState(() => _moreLines = !_moreLines), // STATE: 더 많은 라인
+                    ),
+                ],
               ],
             ),
           ),

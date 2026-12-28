@@ -26,6 +26,27 @@ import 'sheets.dart';
 export '../logic/filter_carryover.dart';
 export '../logic/kit_filter.dart';
 
+/// 작품 묶음 → 도감 작품(공식 로고 · 시대 묶음). 그 작품 상품들의 기체가 가장 많이 나온 도감 작품, 로고가 있을 때만.
+/// 도감 표가 아직 없으면(GuideIndex.latest == null) 빈 지도 → 화면은 이름 칸. [keyOf] 기본은 [kitWork] (필터),
+/// 알림 조건은 seriesKey
+Map<String, GuideWork> guideWorkLogos(Iterable<Kit> kits, {String Function(Kit) keyOf = kitWork}) {
+  final idx = GuideIndex.latest;
+  if (idx == null) return const <String, GuideWork>{};
+  final votes = <String, Map<String, int>>{};
+  for (final k in kits) {
+    final u = idx.unitOf(k.id);
+    if (u == null) continue;
+    final m = votes.putIfAbsent(keyOf(k), () => {});
+    m[u.workId] = (m[u.workId] ?? 0) + 1;
+  }
+  final out = <String, GuideWork>{};
+  for (final MapEntry(:key, :value) in votes.entries) {
+    final best = value.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+    if (idx.work(best) case final w? when w.image.isNotEmpty) out[key] = w;
+  }
+  return out;
+}
+
 /// 필터 시트 열기 — 고르면 새 조건, 닫으면 null
 Future<KitFilter?> showFilterSheet(BuildContext context, {required List<Kit> kits, required KitFilter initial}) =>
     showGpSheet<KitFilter>(
@@ -244,23 +265,7 @@ class _FilterSheetState extends State<FilterSheet> {
 
   /// 작품 → 도감 작품(공식 로고 · 시대 묶음). 그 작품 상품들의 기체가 가장 많이 나온 도감 작품, 로고가 있을 때만.
   /// 도감 표가 아직 없으면(GuideIndex.latest == null) 비어서 이름 체크 칸
-  late final Map<String, GuideWork> _workLogos = () {
-    final idx = GuideIndex.latest;
-    if (idx == null) return const <String, GuideWork>{};
-    final votes = <String, Map<String, int>>{};
-    for (final k in widget.kits) {
-      final u = idx.unitOf(k.id);
-      if (u == null) continue;
-      final m = votes.putIfAbsent(kitWork(k), () => {});
-      m[u.workId] = (m[u.workId] ?? 0) + 1;
-    }
-    final out = <String, GuideWork>{};
-    for (final MapEntry(:key, :value) in votes.entries) {
-      final best = value.entries.reduce((a, b) => b.value > a.value ? b : a).key;
-      if (idx.work(best) case final w? when w.image.isNotEmpty) out[key] = w;
-    }
-    return out;
-  }();
+  late final Map<String, GuideWork> _workLogos = guideWorkLogos(widget.kits);
 
   /// 라인 → 공식 로고 (채널별 lineCovers)
   late final Map<String, String> _lineLogos = {
