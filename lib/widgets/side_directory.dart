@@ -277,6 +277,34 @@ class SideRowSlots extends InheritedWidget {
 
   static SideRowSlots? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SideRowSlots>();
 
+  /// 불러오는 중 · 오류처럼 목록이 아직 없을 때도 합친 한 줄(맨 앞 탭 · 다른 큰 탭)은 남긴다 — 다른 도감으로 갈 길이 없어지지 않게
+  static Widget keepRow(BuildContext context, Widget child) {
+    final slots = of(context);
+    if (slots?.leading == null) return child;
+    return Column(
+      children: [
+        SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              const SizedBox(width: 6),
+              slots!.leading!,
+              Container(width: 1, height: 22, color: Gp.line),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: slots.tail),
+                ),
+              ),
+              ?slots.trailing,
+            ],
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
   @override
   bool updateShouldNotify(SideRowSlots old) => leading != old.leading || tail != old.tail || trailing != old.trailing;
 }

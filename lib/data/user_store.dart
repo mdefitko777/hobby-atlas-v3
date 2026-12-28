@@ -113,6 +113,12 @@ class UserStore extends ChangeNotifier
   /// 두 번 누르기로 넣고 뺀다 (2026-12-28 주인 — 도감마다 따로)
   final Set<String> guideFlipped = {};
 
+  /// 포켓몬 도감 ♡ (도감 번호) — 상세 위 하트
+  final Set<int> dexLiked = {};
+
+  /// 포켓몬 도감 글 말 (ko · zh · ja · en, 빈 값 = 화면 말) — 상세 위 번역 아이콘
+  String dexLang = '';
+
   /// 종류 탭을 세로 묶음 목록으로 (「전체」 두 번 누르기로 바꿈, 기기에만) — 처음 값은 가로 로고 줄
   bool typeDirColumn = false;
 
@@ -251,6 +257,10 @@ class UserStore extends ChangeNotifier
     guideFlipped
       ..clear()
       ..addAll(jList(local['guide_flipped']).whereType<String>());
+    dexLiked
+      ..clear()
+      ..addAll(jList(local['dex_liked']).whereType<num>().map((n) => n.toInt()));
+    dexLang = jStr(local['dex_lang']);
     typeDirColumn = local['type_dir_column'] == true;
     calendarMonthOpen = local['calendar_month_open'] == true;
     final edge = jMap(local['tag_edge']);
@@ -317,6 +327,8 @@ class UserStore extends ChangeNotifier
       if (!browseDirOpen) 'browse_dir_open': false,
       if (!guideDirOpen) 'guide_dir_open': false,
       if (guideFlipped.isNotEmpty) 'guide_flipped': guideFlipped.toList()..sort(),
+      if (dexLiked.isNotEmpty) 'dex_liked': dexLiked.toList()..sort(),
+      if (dexLang.isNotEmpty) 'dex_lang': dexLang,
       if (typeDirColumn) 'type_dir_column': true,
       if (calendarMonthOpen) 'calendar_month_open': true,
       if (tagEdgeOn || tagEdgeAsked)
@@ -574,6 +586,17 @@ class UserStore extends ChangeNotifier
   void setBrowseDirOpen(bool open) {
     if (open == browseDirOpen) return;
     browseDirOpen = open;
+    _changed();
+  }
+
+  void toggleDexLiked(int id) {
+    if (!dexLiked.remove(id)) dexLiked.add(id);
+    _changed();
+  }
+
+  void setDexLang(String code) {
+    if (code == dexLang) return;
+    dexLang = code;
     _changed();
   }
 

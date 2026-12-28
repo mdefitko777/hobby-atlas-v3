@@ -920,31 +920,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     ],
   );
 
-  /// 불러오는 중 · 오류일 때도 도감 탭 줄(합친 한 줄)은 남긴다 — 다른 도감으로 갈 길이 없어지지 않게
-  Widget _withSlots(Widget child) {
-    final slots = widget.embedded ? SideRowSlots.of(context) : null;
-    if (slots?.leading == null) return child;
-    return Column(
-      children: [
-        SizedBox(
-          height: 44,
-          child: Row(
-            children: [
-              const SizedBox(width: 6),
-              slots!.leading!,
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: slots.tail),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(child: child),
-      ],
-    );
-  }
+  Widget _withSlots(Widget child) => widget.embedded ? SideRowSlots.keepRow(context, child) : child;
 
   Widget _content(UserStore store) => FutureBuilder<TagBook>(
     future: _future,

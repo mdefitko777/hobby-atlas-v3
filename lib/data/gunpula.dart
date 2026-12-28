@@ -67,6 +67,9 @@ const auxFiles = [
   'atlas/mezastar-intl.json',
   'atlas/mezastar-jp.json',
   'atlas/pokemon-frienda.json',
+  // 포켓몬 도감 1~1025 (lib/data/pokedex.dart): 종 한 줄씩 · 이름 표 (네 말)
+  pokedexFile,
+  pokedexNamesFile,
   // 재판매(再販) 소식 — Gunpula 작업 중 (없으면 404 → 상세 · 캘린더의 재판매 칸만 숨김, lib/data/restocks.dart)
   'atlas/restocks.json',
   // 작은 그림 목록 (원본 주소 → 사진 저장소의 400 px WebP, lib/logic/image_size.dart ThumbIndex) — Pages 에만 있다.
@@ -85,7 +88,16 @@ const auxChannel = {
   'atlas/mezastar-intl.json': 'pokemon',
   'atlas/mezastar-jp.json': 'pokemon',
   'atlas/pokemon-frienda.json': 'pokemon',
+  pokedexFile: 'pokemon',
+  pokedexNamesFile: 'pokemon',
 };
+
+/// 포켓몬 도감 파일 (Gunpula data/atlas — app tool/pokedex_atlas.py 가 만든다)
+const pokedexFile = 'atlas/pokedex.json';
+const pokedexNamesFile = 'atlas/pokedex-names.json';
+
+/// 화면을 처음 열 때만 받아 기기에 두는 큰 파일 (매일 확인에서 빠진다): 도감 설명(말마다) · 기술 · 나오는 곳
+const lazyAuxFiles = ['atlas/pokedex-text-', 'atlas/pokedex-moves.json', 'atlas/pokedex-where.json'];
 
 /// [channels] 를 볼 때 받을 보조 파일 (auxFiles 순서 그대로)
 List<String> auxFilesFor(Iterable<String> channels) => [

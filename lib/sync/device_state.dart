@@ -75,7 +75,7 @@ class DeviceSection {
 
 /// 계정에 맞추는 local_state 키. 안 맞추는 것(기기에만): recent_viewed · photos(사진은 photo_restore 가 따로) ·
 /// profile_images · photo_privacy(서버 표가 따로) · friends_seen_at · friend_avatars(캐시) · 알림 상태(NotifyStore) ·
-/// tag_edge · mz_prices · book_synced(같이 쓰는 도감과 마지막으로 맞춘 것) · mz_battle(배틀 추천 화면 상태) · 메자스타 QR(lib/data/mezastar_qr.dart, 파일 따로)
+/// tag_edge · mz_prices · book_synced(같이 쓰는 도감과 마지막으로 맞춘 것) · mz_battle(배틀 추천 화면 상태) · dex_lang(도감 글 말) · 메자스타 QR(lib/data/mezastar_qr.dart, 파일 따로)
 const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.set('bbx_owned_parts'),
   DeviceSection.map('bbx_manual_map'),
@@ -85,6 +85,7 @@ const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.set('guide_manual_lit', intItems: true),
   DeviceSection.set('tag_owned'),
   DeviceSection.set('tag_liked'),
+  DeviceSection.set('dex_liked', intItems: true), // 포켓몬 도감 ♡ (lib/data/pokedex.dart). 도감 글 말(dex_lang)은 기기에만
   DeviceSection.map('tag_counts'),
   DeviceSection.map('tag_hearts'), // 태그 하트 (호감도) — 태그마다 늦은 쪽
   DeviceSection.map('tag_heart_rank'), // 하트 단계 안 순서 — 태그마다 늦은 쪽

@@ -22,6 +22,7 @@ import '../widgets.dart';
 import 'c_channel_screen.dart';
 import 'b_search_screen.dart' show SearchScope;
 import 'g_guide_view.dart';
+import 'guide/pokedex_guide.dart' show PokedexGuide;
 import 'guide/guide_parts.dart' show guideRowOf, flipGuideRow;
 import 'r_mezastar_screen.dart' show TagAtlasScreen, tagGameCover;
 
@@ -60,6 +61,9 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
 
   /// G0-5 포켓몬 옆 태그 도감 탭 (MEZASTAR · Frienda 로고) — 고르면 그 도감이 이 자리에 (null = 채널 도감)
   TagGame? _tag;
+
+  /// G-8 포켓몬 뒤 「포켓몬 도감」 탭 (1~1025)
+  bool _dex = false;
 
   @override
   List<String> get myChannels => widget.myChannels;
@@ -103,6 +107,7 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
   Widget build(BuildContext context) {
     final ch = _guideChannel;
     final tag = ch == 'pokemon' ? _tag : null; // 다른 채널로 가면 태그 탭은 없다
+    final dex = ch == 'pokemon' && tag == null && _dex;
     widget.onScope?.call(
       ch == null
           ? null
@@ -115,7 +120,7 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
     );
     Marks.of(context); // 가로 ↔ 세로가 바뀌면 다시 그린다
     // G0-6 도감마다 가로 줄 ↔ 세로 목록 — 탭 아이콘 = 지금 모양, 맨 앞 탭을 두 번 누르면 바뀐다 (2026-12-28 주인)
-    final curKey = tag != null ? 'tag:${tag.name}' : ch;
+    final curKey = tag != null ? 'tag:${tag.name}' : (dex ? 'pokedex' : ch);
     final merged = curKey != null && guideRowOf(context, curKey);
     final tabs = [
       for (final id in channel == allChannelId ? myChannels : [channel]) ...[
@@ -124,7 +129,12 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
           label: tr(channelOf(id).label),
           icon: dirLayoutIcon(horizontal: guideRowOf(context, id)),
         ),
-        if (id == 'pokemon')
+        if (id == 'pokemon') ...[
+          MainTab(
+            id: 'pokedex',
+            label: tr('포켓몬 도감'),
+            icon: dirLayoutIcon(horizontal: guideRowOf(context, 'pokedex')),
+          ),
           for (final g in TagGame.values)
             MainTab(
               id: 'tag:${g.name}',
@@ -133,13 +143,18 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
               icon: Icons.style_outlined,
               layout: dirLayoutIcon(horizontal: guideRowOf(context, 'tag:${g.name}')),
             ),
+        ],
       ],
     ];
-    final selectedTab = tag != null ? 'tag:${tag.name}' : ch ?? '';
+    final selectedTab = tag != null ? 'tag:${tag.name}' : (dex ? 'pokedex' : ch ?? '');
     void pick(String id) => setState(() {
       // STATE: 큰 탭 → 그 채널 도감 · 태그 도감
+      _dex = id == 'pokedex';
       if (id.startsWith('tag:')) {
         _tag = TagGame.values.byName(id.substring(4));
+        _picked = 'pokemon';
+      } else if (_dex) {
+        _tag = null;
         _picked = 'pokemon';
       } else {
         _tag = null;
@@ -162,6 +177,8 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
     );
     Widget body = tag != null
         ? TagAtlasScreen(key: ValueKey('guide-tag-${tag.name}'), game: tag, embedded: true) // G0-5
+        : dex
+        ? PokedexGuide(key: const ValueKey('guide-pokedex'), loaders: widget.loaders) // G-8
         : ch == null
         ? EmptyView(
             icon: Icons.auto_awesome_mosaic_outlined,
@@ -195,7 +212,7 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
                 if (t.id != selectedTab) item(t),
             ]
           : const [],
-      trailing: merged ? filterButton : null,
+      trailing: merged && !dex ? filterButton : null, // 포켓몬 도감은 칸 위 머리 줄에 자기 필터
       child: body,
     );
     return Column(
@@ -218,7 +235,7 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
               selected: selectedTab,
               onSelect: pick,
               onDoubleTap: flip,
-              trailing: tag != null ? null : filterButton, // 태그 도감은 제 줄에 필터가 있다
+              trailing: tag != null || dex ? null : filterButton, // 태그 · 포켓몬 도감은 제 줄에 필터가 있다
             ),
           ),
         Expanded(child: body),

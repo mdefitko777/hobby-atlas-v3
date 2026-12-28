@@ -340,6 +340,8 @@ class Catalog extends ChangeNotifier {
       // 웹 미리보기처럼 캐시가 없으면 바로 받는다 (고르지 않은 채널의 파일은 받지 않는다 — 그 화면은 빈 · 오류 상태)
       final t = await _get('data/$file');
       if (t != null) v = jsonDecode(t);
+      // 큰 화면용 파일(포켓몬 도감 설명 · 기술 · 나오는 곳)은 처음 열 때만 받고 기기에 둔다 — 매일 받지 않는다
+      if (t != null && v != null && lazyAuxFiles.any(file.startsWith)) await BlobStore.write(auxKey(file), t);
     }
     if (v != null) _aux[file] = v; // 못 받았으면 기억하지 않는다 (다음에 다시)
     return v;
