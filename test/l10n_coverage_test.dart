@@ -18,7 +18,7 @@ final _raw = RegExp(
 );
 
 /// 화면 글에 쓰지 않기로 한 말 (docs/terms.md · docs/writing/README.md — 직역 · 일본어 한자 · 개발 말 · 기계 조사)
-const _banned = ['제일복권', '이로치', '再販', 'IP를', '수록', '을(를)', '은(는)'];
+const _banned = ['제일복권', '再販', 'IP를', '수록', '을(를)', '은(는)'];
 
 Set<String> _slots(String s) => {for (final m in _slot.allMatches(s)) m[1]!};
 
@@ -49,7 +49,7 @@ void main() {
           for (final w in _banned)
             if (m[1]!.contains(w)) '$path: 「$w」 ${m[1]}',
     ];
-    expect(found, isEmpty, reason: 'docs/terms.md 의 표준 말로 (이치방쿠지 · 색이 다른 포켓몬 · 재판매 · 새 상품 · 조사 없는 모양)');
+    expect(found, isEmpty, reason: 'docs/terms.md 의 표준 말로 (이치방쿠지 · 재판매 · 새 상품 · 조사 없는 모양)');
   });
 
   test('tr 없이 화면에 넣은 한국어 글이 없다 (Text · 토스트 · 툴팁 · 입력 칸 안내)', () {

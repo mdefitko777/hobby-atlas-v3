@@ -13,6 +13,7 @@ import 'package:hobby_atlas/marks.dart';
 import 'package:hobby_atlas/screens/g_guide_tab.dart';
 import 'package:hobby_atlas/screens/guide/card_guide.dart';
 import 'package:hobby_atlas/theme.dart';
+import 'package:hobby_atlas/widgets.dart' show RegionFlag;
 
 import 'layout_test.dart' show fakeLoaders;
 
@@ -67,11 +68,14 @@ void main() {
   testWidgets('확장팩 → 카드 칸 → 구매함 · ♡ → 카드 한 장 · 다른 지역 판 · 도감', (t) async {
     final store = await _pump(t, CardGuide(loaders: fakeLoaders));
     expect(find.byKey(const ValueKey('card-region-now-KR')), findsOneWidget);
+    expect(find.byType(RegionFlag), findsNWidgets(CardRegion.values.length)); // 국기 탭
     expect(find.byKey(const ValueKey('card-kr:BS2025001001')), findsOneWidget);
 
-    // 구매함 · ♡ (칸 위 단추)
-    await t.tap(find.byKey(const ValueKey('card-own-kr:BS2025001001')));
-    await t.tap(find.byKey(const ValueKey('card-like-kr:BS2025001025')));
+    // 구매함 · ♡ (칸 위 단추 — 다른 도감 칸과 같은 MarkOverlay: 왼쪽 위 리본 · 왼쪽 아래 ♡)
+    Finder marks(String id) =>
+        find.descendant(of: find.byKey(ValueKey('card-marks-$id')), matching: find.byType(GestureDetector));
+    await t.tap(marks('kr:BS2025001001').first);
+    await t.tap(marks('kr:BS2025001025').last);
     await t.pump();
     expect(store.cardOwned, {'kr:BS2025001001'});
     expect(store.cardLiked, {'kr:BS2025001025'});

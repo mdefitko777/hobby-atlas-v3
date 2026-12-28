@@ -385,7 +385,7 @@ const rarityLabels = {
   'super_treasure': '슈퍼 트레저',
   'treasure': '트레저',
   'wonder': '원더',
-  'shiny': '색이 다른 포켓몬', // 포켓몬코리아 공식 말 ("이로치" 는 팬 말)
+  'shiny': '색이 다른 포켓몬', // 메자스타 등급 이름은 포켓몬코리아 공식 말 그대로 (도감 그림은 「이로치」 — docs/terms.md)
   'parallel': '패럴렐',
 };
 

@@ -677,3 +677,29 @@ void prefetchImages(BuildContext context, Iterable<String> paths, {required doub
       if (p.startsWith('http')) networkImageUrl(p, px),
   ]);
 }
+
+/// 나라 국기 (assets/flags — flagcdn.com, 국기는 공공 그림). [code] = KR · JP · TW · HK · CN · US. 없으면 글자
+class RegionFlag extends StatelessWidget {
+  const RegionFlag(this.code, {super.key, this.height = 16});
+  final String code;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    // 일본 · 한국 국기는 흰 바탕이라 가는 테두리
+    decoration: BoxDecoration(
+      border: Border.all(color: Gp.line, width: 0.8),
+      borderRadius: BorderRadius.circular(2),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Image.asset(
+      'assets/flags/${code.toLowerCase()}.png',
+      height: height,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => Text(
+        code,
+        style: TextStyle(fontSize: height * 0.7, fontWeight: FontWeight.w700),
+      ),
+    ),
+  );
+}

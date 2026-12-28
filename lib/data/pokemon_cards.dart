@@ -74,11 +74,15 @@ class CardSet {
     required this.cover,
     required this.cards,
     this.total = 0,
+    this.banner = '',
   });
   final String id;
   final String name;
   final String date;
   final String cover;
+
+  /// 탄 홍보 그림 (가로 큰 그림 — 한국판만, 없으면 '')
+  final String banner;
   final List<PokeCard> cards;
 
   /// 줄 표시용 짧은 이름 — 「」 안 (MEGA 확장팩 「어비스아이」 → 어비스아이)
@@ -118,6 +122,7 @@ class CardBook {
           name: jStr(m['name']),
           date: jStr(m['date']),
           cover: jStr(m['cover']),
+          banner: jStr(m['banner']),
           total: jInt(m['total']),
           cards: [
             for (final c in jList(m['cards']))

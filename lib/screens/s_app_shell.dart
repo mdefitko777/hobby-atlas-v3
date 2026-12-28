@@ -43,6 +43,7 @@ import '../level.dart';
 import '../marks.dart';
 import '../models.dart' show CollectStatus;
 import '../notifications/friend_alerts.dart' show friendsPayload;
+import 'guide/pokedex_guide.dart' show openPokemon;
 import '../notifications/local_notifier.dart';
 import '../notifications/notify_store.dart';
 import '../share/share_intake.dart';
@@ -349,6 +350,11 @@ class _AppShellState extends State<AppShell> {
       } on ApiException catch (e) {
         if (mounted) showToast(context, e.message);
       }
+    }
+    // dex:<번호> → 포켓몬 도감 (메자스타 태그가 한국에 나옴 — lib/notifications/tag_arrivals.dart)
+    if (payload.split(':') case ['dex', final n] when int.tryParse(n) != null) {
+      openPokemon(context, int.parse(n), loaders: widget.loaders);
+      return;
     }
     final kitId = payload.startsWith('kit:') ? payload.substring(4) : '';
     if (kitId.isNotEmpty) {

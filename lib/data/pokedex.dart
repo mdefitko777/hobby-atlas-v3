@@ -94,7 +94,21 @@ enum DexArtStyle {
 
   /// 도트 그림은 크게 늘리면 흐려지지 않게 (FilterQuality.none)
   bool get pixel => index <= DexArtStyle.unova.index;
+
+  /// 뒷모습 — 게임 안 내 쪽 도트. HOME · 공식 그림은 뒷모습이 없어 블랙 · 화이트(649까지) · 최신 도트로
+  String backUrl(int id, {bool shiny = false}) {
+    final sh = shiny ? '/shiny' : '';
+    return switch (this) {
+      DexArtStyle.kanto => '${DexArt._base}/versions/generation-i/red-blue/transparent/back/$id.png',
+      DexArtStyle.hoenn => '${DexArt._base}/versions/generation-iii/ruby-sapphire/back$sh/$id.png',
+      _ when id <= 649 => '${DexArt._base}/versions/generation-v/black-white/animated/back$sh/$id.gif',
+      _ => '${DexArt._base}/back$sh/$id.png',
+    };
+  }
 }
+
+/// 울음소리 (PokeAPI cries — 게임 안 소리, ogg)
+String dexCryUrl(int id) => 'https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/$id.ogg';
 
 /// 종 하나
 class DexMon {
@@ -120,6 +134,7 @@ class DexMon {
     this.growth = '',
     this.evo = const {},
     this.regional = const {},
+    this.tier = const {},
   });
 
   factory DexMon.fromJson(Map<String, Object?> j) => DexMon(
@@ -144,6 +159,7 @@ class DexMon {
     growth: jStr(j['growth']),
     evo: jMap(j['evo']),
     regional: {for (final e in jMap(j['dex']).entries) e.key: jInt(e.value)},
+    tier: {for (final e in jMap(j['tier']).entries) e.key: jStr(e.value)},
   );
 
   final int id;
@@ -180,6 +196,9 @@ class DexMon {
   /// 지역 도감 번호 (kanto · paldea …)
   final Map<String, int> regional;
 
+  /// Smogon 등급 — s 싱글 · d 더블 · n 내셔널 도감 (LC · NFE · ZU … OU · Uber)
+  final Map<String, String> tier;
+
   String name(DexLang lang) => dexPick(names, lang);
   String genusOf(DexLang lang) => dexPick(genus, lang);
   int get total => stats.fold(0, (a, b) => a + b);
@@ -201,6 +220,86 @@ double dexCatchChance(int rate) {
   if (a >= 255) return 1;
   final b = 1048560 / math.sqrt(math.sqrt(16711680 / a)); // 흔들림 한 번 통과 값 (3 · 4세대)
   return math.pow(b / 65536, 4).toDouble();
+}
+
+/// 포획률 계산 (도구 › 포획률) — [ball] 볼 배율, [hp] 남은 HP 0~1, [status] 상태 배율. 5세대 이후 식 (흔들림 4096 기준 대신 3 · 4세대 근사)
+double dexCatchChanceWith(int rate, {double ball = 1, double hp = 1, double status = 1}) {
+  if (rate <= 0) return 0;
+  if (ball >= 255) return 1; // 마스터볼
+  final a = (3 - 2 * hp.clamp(0.01, 1)) * rate * ball * status / 3;
+  if (a >= 255) return 1;
+  final b = 1048560 / math.sqrt(math.sqrt(16711680 / a));
+  return math.pow(b / 65536, 4).toDouble();
+}
+
+/// 볼 (도구 › 포획률) — 아이템 그림 이름 · 한국어 이름 · 배율 · 조건
+const dexBalls = [
+  ('poke-ball', '몬스터볼', 1.0, ''),
+  ('great-ball', '슈퍼볼', 1.5, ''),
+  ('ultra-ball', '하이퍼볼', 2.0, ''),
+  ('quick-ball', '퀵볼', 5.0, '첫 턴'),
+  ('dusk-ball', '다크볼', 3.0, '밤 · 동굴'),
+  ('net-ball', '넷트볼', 3.5, '물 · 벌레'),
+  ('timer-ball', '타이머볼', 4.0, '10턴 뒤'),
+  ('master-ball', '마스터볼', 255.0, ''),
+];
+
+/// 아이템 그림 (PokeAPI sprites)
+String dexItemIcon(String name) => 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/$name.png';
+
+/// 성장 빠르기별 레벨 [lv] 까지 필요한 경험치 (도구 › 경험 사탕)
+int dexExpAt(String growth, int lv) {
+  final n = lv.clamp(1, 100);
+  final n3 = n * n * n;
+  return switch (growth) {
+    'fast' => (4 * n3) ~/ 5,
+    'slow' => (5 * n3) ~/ 4,
+    'medium-slow' => math.max(0, (6 * n3) ~/ 5 - 15 * n * n + 100 * n - 140),
+    'slow-then-very-fast' => switch (n) {
+      < 50 => n3 * (100 - n) ~/ 50,
+      < 68 => n3 * (150 - n) ~/ 100,
+      < 98 => n3 * ((1911 - 10 * n) ~/ 3) ~/ 500,
+      _ => n3 * (160 - n) ~/ 100,
+    },
+    'fast-then-very-slow' => switch (n) {
+      < 15 => n3 * ((n + 1) ~/ 3 + 24) ~/ 50,
+      < 36 => n3 * (n + 14) ~/ 50,
+      _ => n3 * (n ~/ 2 + 32) ~/ 50,
+    },
+    _ => n3, // medium
+  };
+}
+
+/// 개체값 계산 (도구 › 개체값) — 실제 능력치 [stat] 이 나오는 개체값 범위 (없으면 null)
+(int, int)? dexIvRange(int index, int base, int stat, {required int level, int ev = 0, double nature = 1}) {
+  final ok = [
+    for (var iv = 0; iv <= 31; iv++)
+      if (dexStat(index, base, level: level, iv: iv, ev: ev, nature: nature) == stat) iv,
+  ];
+  return ok.isEmpty ? null : (ok.first, ok.last);
+}
+
+/// 포켓몬 GO 능력치 (본가 종족값에서 GO 식으로) — 공격 · 방어 · HP · 최대 CP (Lv 50, 개체값 15)
+(int, int, int, int) dexGoStats(List<int> s) {
+  if (s.length < 6) return (0, 0, 0, 0);
+  final speed = 1 + (s[5] - 75) / 500;
+  final hi = math.max(s[1], s[3]), lo = math.min(s[1], s[3]);
+  final hi2 = math.max(s[2], s[4]), lo2 = math.min(s[2], s[4]);
+  var atk = ((2 * ((7 * hi + lo) / 8)).round() * speed).round();
+  var def = ((2 * ((5 * hi2 + 3 * lo2) / 8)).round() * speed).round();
+  var hp = (s[0] * 1.75 + 50).floor();
+  int cp(int a, int d, int h) {
+    const m = 0.84029999; // Lv 50
+    return math.max(10, ((a + 15) * math.sqrt(d + 15) * math.sqrt(h + 15) * m * m / 10).floor());
+  }
+
+  if (cp(atk, def, hp) > 4000) {
+    // 너무 센 포켓몬은 9% 깎는다 (GO 규칙)
+    atk = (atk * 0.91).round();
+    def = (def * 0.91).round();
+    hp = (hp * 0.91).round();
+  }
+  return (atk, def, hp, cp(atk, def, hp));
 }
 
 /// 능력치 계산 (개체값 · 노력치 · 성격 보정)
@@ -312,3 +411,100 @@ class Pokedex {
 
 /// 보조 파일 읽기 (기본: Catalog.aux)
 typedef AtlasLoader = Future<Object?> Function(String file);
+
+/// 게임 로고 (assets/games, 2026-12-27 소안 도감_로고줄.png) — PokeAPI 게임 번호 → 파일 이름.
+/// 한국어판이 있는 게임은 포켓몬코리아 상자 · 홍보 그림에서 따낸 한국어 로고, 없는 게임은 영어 공식 로고.
+/// 추가 콘텐츠(갑옷의 외딴섬 · 碧の仮面 …)는 본편 로고로 묶는다. 콜로세움 · XD · 그린(일본) · 챔피언스는 로고가 없어 이름 글자.
+const dexVersionLogos = {
+  1: 'red',
+  2: 'blue',
+  3: 'yellow',
+  4: 'gold',
+  5: 'silver',
+  6: 'crystal',
+  7: 'ruby',
+  8: 'sapphire',
+  9: 'emerald',
+  10: 'firered',
+  11: 'leafgreen',
+  12: 'diamond',
+  13: 'pearl',
+  14: 'platinum',
+  15: 'heartgold',
+  16: 'soulsilver',
+  17: 'black',
+  18: 'white',
+  21: 'black2',
+  22: 'white2',
+  23: 'x',
+  24: 'y',
+  25: 'omegaruby',
+  26: 'alphasapphire',
+  27: 'sun',
+  28: 'moon',
+  29: 'ultrasun',
+  30: 'ultramoon',
+  31: 'letsgopikachu',
+  32: 'letsgoeevee',
+  33: 'sword',
+  34: 'shield',
+  35: 'sword',
+  36: 'sword',
+  37: 'brilliantdiamond',
+  38: 'shiningpearl',
+  39: 'legendsarceus',
+  40: 'scarlet',
+  41: 'violet',
+  42: 'scarlet',
+  43: 'scarlet',
+  44: 'red',
+  46: 'blue',
+  47: 'legendsza',
+  48: 'legendsza',
+  50: 'shield',
+  51: 'shield',
+  52: 'violet',
+  53: 'violet',
+};
+
+/// 게임 발매 순서 (PokeAPI 게임 번호는 발매 순이 아니다 — 일본판 레드 · 그린(44 · 45)이 뒤에 붙어 있다)
+const dexVersionOrder = [
+  44, 45, 46, 1, 2, 3, 4, 5, 6, 7, 8, 19, 9, 10, 11, 20, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, //
+  28, 29, 30, 31, 32, 33, 34, 35, 50, 36, 51, 37, 38, 39, 40, 41, 42, 52, 43, 53, 47, 48, 49,
+];
+
+/// 새 게임이 앞 (b 가 a 보다 새 것이면 양수)
+int dexNewerFirst(int a, int b) {
+  int at(int v) => switch (dexVersionOrder.indexOf(v)) {
+    -1 => v,
+    final i => i,
+  };
+  return at(b).compareTo(at(a));
+}
+
+/// 게임 로고 그림 (없으면 null)
+String? dexVersionLogo(int version) => switch (dexVersionLogos[version]) {
+  final String f => 'assets/games/$f.png',
+  _ => null,
+};
+
+/// 로고가 같은 게임끼리 한 칸 (본편 + 추가 콘텐츠) — 묶음 열쇠
+String dexVersionGroupKey(int version) => dexVersionLogos[version] ?? 'v$version';
+
+/// 3D 지역 지도에서 열 수 있는 게임 → 지도 게임 이름 (지금은 관동만)
+const dexMapVersions = {
+  1: 'red',
+  2: 'red',
+  44: 'red',
+  46: 'red',
+  3: 'yellow',
+  4: 'gold',
+  5: 'gold',
+  6: 'gold',
+  10: 'firered',
+  11: 'firered',
+  15: 'heartgold',
+  16: 'heartgold',
+  31: 'lets-go-pikachu',
+  32: 'lets-go-pikachu',
+};

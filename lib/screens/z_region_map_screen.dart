@@ -21,12 +21,18 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'j_announcement_screen.dart' show articleViewSupported;
 
-void openRegionMap(BuildContext context, {String region = 'kanto'}) =>
-    openPage(context, RegionMapScreen(region: region), id: 'region-map-$region');
+/// [version] 지도 게임(red · yellow · gold · firered · heartgold · lets-go-pikachu), [mon] 도감 번호 → 그 포켓몬이 나오는 곳 표시
+void openRegionMap(BuildContext context, {String region = 'kanto', String? version, int? mon}) => openPage(
+  context,
+  RegionMapScreen(region: region, version: version, mon: mon),
+  id: 'region-map-$region-${version ?? ''}-${mon ?? ''}',
+);
 
 class RegionMapScreen extends StatefulWidget {
-  const RegionMapScreen({super.key, required this.region});
+  const RegionMapScreen({super.key, required this.region, this.version, this.mon});
   final String region;
+  final String? version;
+  final int? mon;
 
   @override
   State<RegionMapScreen> createState() => _RegionMapScreenState();
@@ -67,7 +73,11 @@ class _RegionMapScreenState extends State<RegionMapScreen> {
         );
       // 포켓몬을 누르면 울음소리 — 누를 때마다 손가락 없이 소리가 나야 해서
       if (web.platform case final AndroidWebViewController android) android.setMediaPlaybackRequiresUserGesture(false);
-      await web.loadRequest(uri);
+      await web.loadRequest(
+        uri.replace(
+          queryParameters: {...uri.queryParameters, 'v': ?widget.version, if (widget.mon case final m?) 'mon': '$m'},
+        ),
+      );
       setState(() => _web = web); // STATE: 다 받음 → Z-2
     } on Object {
       if (mounted) setState(() => _failed = true); // STATE: 실패 → Z-3

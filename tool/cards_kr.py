@@ -138,7 +138,10 @@ else:
 
     # 제품 이름 ↔ 카드의 확장팩 이름: 「포켓몬 카드 게임」 · 띄어쓰기 · 가운뎃점 모양은 빼고 맞춘다
     norm = lambda t: re.sub(r'[\s·・]', '', t).replace('포켓몬카드게임', '')
-    by_name = {norm(p['name']): p for p in state['products'].values() if p['name']}
+    # 이름은 카드 목록 링크(name)에서, 없으면 상품 페이지 제목(title — tool/cards_kr_titles.py 가 채움)에서
+    by_name = {norm(p['name']): p for p in state['products'].values() if p.get('name')}
+    for p in state['products'].values():  # 제목은 이름으로 못 찾은 것만
+        if p.get('title') and p['title'] != '-': by_name.setdefault(norm(p['title']), p)
     sets = {}
     for cid, d in sorted(state['cards'].items()):
         key = cid[2:9]  # 연도 + 탄
@@ -153,6 +156,9 @@ else:
         p = by_name.get(norm(s['name']), {})
         s['date'] = p.get('date', '')
         s['cover'] = BASE + p['img'] if p.get('img') else ''
+        # 탄 홍보 그림 (가로 큰 그림 — 상품 페이지의 *_bg_* 파일). 없으면 ''
+        bg = next((i for i in p.get('imgs', []) if '_bg_' in i.lower()), '')
+        s['banner'] = BASE + html.unescape(bg) if bg else ''
         result.append(s)
     json.dump({'region': 'KR', 'source': BASE, 'sets': result}, open(out, 'w', encoding='utf-8'), ensure_ascii=False,
               separators=(',', ':'))

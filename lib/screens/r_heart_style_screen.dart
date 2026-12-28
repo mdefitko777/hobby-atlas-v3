@@ -6,7 +6,7 @@
 // │ 번호  │ Flutter 위젯명            │ 비즈니스 명칭(한글)                     │ 원칙(P번호) │
 // │ HS-1  │ _Preview                  │ 미리 보기: 내 프로필 사진 + 지금 모양 ×3        │ P01         │
 // │ HS-2  │ _StyleTile (SliverGrid)   │ 모양 칸: 모양 ×3 + 이름 (누르면 바로 바뀜)      │ P01         │
-// │ HS-3  │ _ArtPicker                │ 포켓몬 그림 종류: 도트 · 색이 다른 포켓몬 · HOME · 공식 그림 · 움직이는 도트 · 그림자 │ P02 │
+// │ HS-3  │ _ArtPicker                │ 포켓몬 그림 종류: 도트 · 이로치 · HOME · 공식 그림 · 움직이는 도트 · 그림자 │ P02 │
 // │ HS-4  │ _FillPicker               │ 그림자 색: 기본 · 색 · 그라데이션               │ P02         │
 // │ HS-5  │ GpSearchBar               │ 포켓몬 이름 · 번호 검색                        │ P05         │
 // │ HS-6  │ _FollowTile               │ 전체 모양 — 태그 하나만 고른 것을 되돌림        │ P05         │
@@ -375,7 +375,7 @@ class _ArtPicker extends StatelessWidget {
 
   static (IconData, String) _of(PokeArt a) => switch (a) {
     PokeArt.dot => (Icons.grid_on_outlined, tr('도트')),
-    PokeArt.shiny => (Icons.auto_awesome_outlined, tr('색이 다른 포켓몬')),
+    PokeArt.shiny => (Icons.auto_awesome_outlined, tr('이로치')),
     PokeArt.home => (Icons.view_in_ar_outlined, 'HOME'),
     PokeArt.art => (Icons.brush_outlined, tr('공식 그림')),
     PokeArt.anim => (Icons.animation_outlined, tr('움직이는 도트')),

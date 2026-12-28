@@ -3,11 +3,12 @@
 // ┌──────┬────────────────────┬─────────────────────────────────────────────────────────────┐
 // │ ID   │ 조각                 │ 하는 일                                                       │
 // ├──────┼────────────────────┼─────────────────────────────────────────────────────────────┤
-// │ G-9  │ CardGuide           │ 지역(KR ▾) · 확장팩(가로 = 표지 줄, 세로 = 이름 목록) · 카드 칸 (리본 = 구매함 · ♡) │
-// │ G-9a │ showPokeCardSheet   │ 카드 한 장: 큰 그림 · 번호 · 등급 · 확장팩 · 다른 지역 판 · 그 포켓몬 도감       │
+// │ G-9  │ CardGuide           │ 지역(국기 탭) · 확장팩(가로 = 표지 줄, 세로 = 이름 목록) · 카드 칸 (리본 = 구매함 · ♡) │
+// │ G-9a │ showPokeCardSheet   │ 카드 한 장: 큰 그림 · 확장팩 그림 · 번호 · 등급 · 다른 지역 판(국기) · 그 포켓몬     │
 // └──────┴────────────────────┴─────────────────────────────────────────────────────────────┘
 // 데이터: lib/data/pokemon_cards.dart (KR = 포켓몬코리아, JP · TW · US = TCGdex)
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../api.dart';
 import '../../data/pokemon_cards.dart';
@@ -16,7 +17,8 @@ import '../../marks.dart';
 import '../../theme.dart';
 import '../../widgets.dart';
 import 'guide_parts.dart';
-import 'pokedex_guide.dart' show openPokemon;
+import 'pokedex_guide.dart' show dexLangOf, openPokemon;
+import '../../data/pokedex.dart' show DexArt, Pokedex;
 
 class CardGuide extends StatefulWidget {
   const CardGuide({super.key, required this.loaders});
@@ -48,63 +50,62 @@ class _CardGuideState extends State<CardGuide> {
     _set = null;
   });
 
-  Widget _regionMenu() => PopupMenuButton<CardRegion>(
+  /// 지역 탭 — 국기 (소안 도감_통일_2: 고른 국기 밑줄)
+  Widget _regionTabs() => Container(
     key: const ValueKey('card-region'),
-    tooltip: tr('지역'),
-    onSelected: _pickRegion,
-    itemBuilder: (_) => [
-      for (final r in CardRegion.values)
-        PopupMenuItem(
-          key: ValueKey('card-region-${r.code}'),
-          value: r,
-          child: Text('${r.code}  ${tr(r.label)}', style: TextStyle(color: r == _region ? Gp.accent : Gp.ink)),
-        ),
-    ],
-    child: Container(
-      key: ValueKey('card-region-now-${_region.code}'),
-      margin: const EdgeInsets.fromLTRB(6, 6, 6, 6),
-      padding: const EdgeInsets.fromLTRB(8, 4, 2, 4),
-      decoration: BoxDecoration(
-        border: Border.all(color: Gp.line),
-        borderRadius: BorderRadius.circular(Gp.rSmall),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            _region.code,
-            style: const TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700),
+    height: 44,
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: Gp.line)),
+    ),
+    child: Row(
+      children: [
+        for (final r in CardRegion.values)
+          Expanded(
+            child: Tooltip(
+              message: tr(r.label),
+              child: InkWell(
+                key: ValueKey('card-region-${r.code}'),
+                onTap: () => _pickRegion(r),
+                child: Container(
+                  key: r == _region ? ValueKey('card-region-now-${r.code}') : null,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: r == _region ? Gp.ink : Colors.transparent, width: 2)),
+                  ),
+                  child: Opacity(opacity: r == _region ? 1 : 0.5, child: RegionFlag(r.code, height: 20)),
+                ),
+              ),
+            ),
           ),
-          Icon(Icons.arrow_drop_down, size: Gp.iS, color: Gp.muted),
-        ],
-      ),
+      ],
     ),
   );
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<CardBook?>(
-    future: _future,
-    builder: (context, snap) {
-      if (snap.connectionState != ConnectionState.done) return SideRowSlots.keepRow(context, const LoadingView());
-      final book = snap.data;
-      if (book == null || book.sets.isEmpty) {
-        return SideRowSlots.keepRow(
-          context,
-          Column(
-            children: [
-              Align(alignment: Alignment.centerLeft, child: _regionMenu()),
-              Expanded(
-                child: ErrorView(
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _regionTabs(),
+      Expanded(
+        child: FutureBuilder<CardBook?>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) return SideRowSlots.keepRow(context, const LoadingView());
+            final book = snap.data;
+            if (book == null || book.sets.isEmpty) {
+              return SideRowSlots.keepRow(
+                context,
+                ErrorView(
                   message: tr('이 지역 카드를 받지 못했어요'),
                   onRetry: () => setState(() => _future = PokemonCards.book(_region)), // STATE: 다시 받기
                 ),
-              ),
-            ],
-          ),
-        );
-      }
-      return _body(book);
-    },
+              );
+            }
+            return _body(book);
+          },
+        ),
+      ),
+    ],
   );
 
   Widget _body(CardBook book) {
@@ -127,7 +128,6 @@ class _CardGuideState extends State<CardGuide> {
       onFlip: () => setState(() => flipGuideRow(context, 'cards')),
       rowHeight: 92,
       rows: [
-        _regionMenu(),
         for (final s in book.sets)
           SideDirItem(
             key: ValueKey('card-set-${s.id}'),
@@ -199,20 +199,44 @@ class _CardGuideState extends State<CardGuide> {
                 : LayoutBuilder(
                     builder: (context, box) {
                       final cols = (box.maxWidth / 112).floor().clamp(2, 6);
-                      return GridView.builder(
+                      return CustomScrollView(
                         key: ValueKey('card-grid-${set.id}'),
-                        padding: EdgeInsets.fromLTRB(8, 4, 8, navClearance(context)),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: cols,
-                          childAspectRatio: 63 / 88,
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 8,
-                        ),
-                        itemCount: cards.length,
-                        itemBuilder: (context, i) => PokeCardTile(
-                          card: cards[i],
-                          onTap: () => showPokeCardSheet(context, cards[i], loaders: widget.loaders),
-                        ),
+                        slivers: [
+                          // 탄 홍보 그림 (소안 도감_통일_2 「확장팩 하나」 위 큰 그림)
+                          if (set.banner.isNotEmpty && q.isEmpty)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(Gp.radius),
+                                  child: AspectRatio(
+                                    aspectRatio: 16 / 9,
+                                    child: AppImage(
+                                      set.banner,
+                                      key: ValueKey('card-banner-${set.id}'),
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(8, 4, 8, navClearance(context)),
+                            sliver: SliverGrid.builder(
+                              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: cols,
+                                childAspectRatio: 63 / 88,
+                                mainAxisSpacing: 8,
+                                crossAxisSpacing: 8,
+                              ),
+                              itemCount: cards.length,
+                              itemBuilder: (context, i) => PokeCardTile(
+                                card: cards[i],
+                                onTap: () => showPokeCardSheet(context, cards[i], loaders: widget.loaders),
+                              ),
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),
@@ -223,7 +247,7 @@ class _CardGuideState extends State<CardGuide> {
   }
 }
 
-/// 카드 칸 — 카드 그림 + 왼쪽 위 리본(구매함) · 왼쪽 아래 ♡
+/// 카드 칸 — 카드 그림 + 다른 도감 칸과 같은 표시 (왼쪽 위 리본 = 구매함 + → 책갈피 · 왼쪽 아래 ♡, MarkOverlay)
 class PokeCardTile extends StatelessWidget {
   const PokeCardTile({super.key, required this.card, required this.onTap});
   final PokeCard card;
@@ -242,41 +266,19 @@ class PokeCardTile extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: Container(
+            child: ColoredBox(
               color: Gp.panel,
-              foregroundDecoration: owned
-                  ? BoxDecoration(
-                      border: Border.all(color: Gp.own, width: 2),
-                      borderRadius: BorderRadius.circular(6),
-                    )
-                  : null,
               child: AppImage(card.image, fit: BoxFit.cover),
             ),
           ),
-          Positioned(
-            left: 2,
-            top: 0,
-            child: GestureDetector(
-              key: ValueKey('card-own-${card.id}'),
-              onTap: () => store.toggleCardOwned(card.id), // STATE: 구매함
-              child: Icon(
-                owned ? Icons.bookmark : Icons.bookmark_border,
-                size: 22,
-                color: owned ? Gp.own : Colors.white,
-              ),
-            ),
-          ),
-          Positioned(
-            left: 4,
-            bottom: 4,
-            child: GestureDetector(
-              key: ValueKey('card-like-${card.id}'),
-              onTap: () => store.toggleCardLiked(card.id), // STATE: ♡
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), shape: BoxShape.circle),
-                child: LikedIcon(filled: liked, size: 14, color: liked ? Gp.accent : Gp.muted),
-              ),
+          KeyedSubtree(
+            key: ValueKey('card-marks-${card.id}'),
+            child: MarkOverlay(
+              liked: liked,
+              owned: owned,
+              size: 22,
+              onLike: () => store.toggleCardLiked(card.id), // STATE: ♡
+              onOwn: () => store.toggleCardOwned(card.id), // STATE: 구매함
             ),
           ),
         ],
@@ -348,6 +350,20 @@ class _CardSheetState extends State<_CardSheet> {
                   onPressed: () => store.toggleCardLiked(c.id), // STATE: ♡
                   icon: LikedIcon(filled: liked, size: Gp.iM),
                 ),
+                IconButton(
+                  key: const ValueKey('card-sheet-share'),
+                  tooltip: tr('공유'),
+                  icon: const Icon(Icons.ios_share),
+                  onPressed: () async {
+                    try {
+                      await SharePlus.instance.share(
+                        ShareParams(text: '${c.name} ${c.no}\n${c.large}', subject: c.name),
+                      );
+                    } on Object {
+                      if (context.mounted) showToast(context, tr('공유하지 못했어요'));
+                    }
+                  },
+                ),
               ],
             ),
             Center(
@@ -384,16 +400,18 @@ class _CardSheetState extends State<_CardSheet> {
                         key: const ValueKey('card-no'),
                         style: const TextStyle(fontSize: Gp.t24, fontWeight: FontWeight.w800),
                       ),
-                      Text(
-                        [c.rarity, c.name, if (set != null) set.name].where((x) => x.isNotEmpty).join(' · '),
-                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                      ),
+                      if (c.rarity.isNotEmpty)
+                        Text(
+                          c.rarity,
+                          key: const ValueKey('card-rarity'),
+                          style: TextStyle(fontSize: Gp.t14, color: Gp.muted),
+                        ),
                     ],
                   ),
                 ),
               ],
             ),
-            if (others.length > 1) ...[
+            if (others.isNotEmpty) ...[
               const SizedBox(height: 14),
               Row(
                 children: [
@@ -421,15 +439,8 @@ class _CardSheetState extends State<_CardSheet> {
                                   child: others[r] == null ? null : AppImage(others[r]!.image, fit: BoxFit.cover),
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                r.code,
-                                style: TextStyle(
-                                  fontSize: Gp.t11,
-                                  color: others[r] == null ? Gp.faint : Gp.ink,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                              const SizedBox(height: 4),
+                              Opacity(opacity: others[r] == null ? 0.35 : 1, child: RegionFlag(r.code, height: 14)),
                             ],
                           ),
                         ),
@@ -450,33 +461,21 @@ class _CardSheetState extends State<_CardSheet> {
                   ),
                   child: Row(
                     children: [
-                      SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: AppImage(
-                          'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${c.dex}.png',
-                          fit: BoxFit.contain,
-                        ),
-                      ),
+                      SizedBox(width: 40, height: 40, child: AppImage(DexArt.icon(c.dex), fit: BoxFit.contain)),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(tr('포켓몬 도감'), style: const TextStyle(fontSize: Gp.t14)),
-                      ),
-                      Text(
-                        'No.${c.dex.toString().padLeft(4, '0')}',
-                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                        child: FutureBuilder<Pokedex>(
+                          future: Pokedex.load(),
+                          builder: (context, snap) => Text(
+                            snap.data?[c.dex]?.name(dexLangOf(context)) ?? 'No.${c.dex.toString().padLeft(4, '0')}',
+                            style: const TextStyle(fontSize: Gp.t14),
+                          ),
+                        ),
                       ),
                       Icon(Icons.chevron_right, size: Gp.iS, color: Gp.faint),
                     ],
                   ),
                 ),
-              ),
-            ],
-            if (c.illust.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                trf('일러스트 {name}', {'name': c.illust}),
-                style: TextStyle(fontSize: Gp.t11, color: Gp.faint),
               ),
             ],
           ],

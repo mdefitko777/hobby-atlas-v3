@@ -73,6 +73,12 @@ class LocalNotifier {
       description: tr('내 채널 공식 라이브: 새로 올라온 라이브 · 시작 30분쯤 전'),
       importance: Importance.high,
     ),
+    'tags': AndroidNotificationChannel(
+      'tag_arrivals',
+      tr('메자스타 한국 출시'),
+      description: tr('좋아요한 포켓몬의 메자스타 태그가 한국에 나오면 알려요.'),
+      importance: Importance.high,
+    ),
     'friends': AndroidNotificationChannel(
       'friend_requests',
       tr('친구'),

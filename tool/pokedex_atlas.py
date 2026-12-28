@@ -8,6 +8,7 @@
 #   pokedex-moves.json  기술 표(타입 · 분류 · 위력 · 명중 · PP) + 종마다 배우는 기술 (가장 새 게임 하나)
 #   pokedex-where.json  종마다 나오는 곳 (게임 → [장소, 방법, 최저 Lv, 최고 Lv])
 # 쓰기: python tool/pokedex_atlas.py <csv 폴더> <내보낼 폴더>
+# 다음에 python tool/place_names.py <PKHeX 장소 글 폴더> <내보낸 폴더>/pokedex-names.json — 장소 이름 한 · 중 · 일 (PokeAPI 에 없는 것)
 import csv, json, os, sys
 from collections import defaultdict
 

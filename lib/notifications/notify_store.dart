@@ -23,6 +23,7 @@ import 'live_reminders.dart' show liveRule;
 import 'preorder_reminders.dart' show preorderFollowTouched, preorderRule, preorderWantedTouched;
 import 'local_notifier.dart';
 import 'notify_models.dart';
+import 'tag_arrivals.dart' show checkTagArrivals;
 
 class NotifyStore extends ChangeNotifier {
   NotifyStore._() : persist = true;
@@ -85,6 +86,7 @@ class NotifyStore extends ChangeNotifier {
       Catalog.instance.ensureLoaded().then((_) {}, onError: (Object _) {}).whenComplete(() async {
         await checkNow();
         _onCatalog();
+        await _checkTags();
       }),
     );
   }
@@ -150,6 +152,19 @@ class NotifyStore extends ChangeNotifier {
     // 안 받는다 · 뒤 작업이 새 manifest 를 봤으면 바로) — 「새 상품」 알림을 누르면 그 상품이 이 기기 목록에 있게
     unawaited(Catalog.instance.checkForNewData(maxAge: checkInterval));
     await checkNow();
+    await _checkTags();
+  }
+
+  /// ♡ 한 포켓몬의 메자스타 태그가 한국에 나왔나 (lib/notifications/tag_arrivals.dart) — 앱이 켜져 있을 때만
+  Future<void> _checkTags() async {
+    final me = _me;
+    if (me == null || !config.enabled || me.dexLiked.isEmpty) return;
+    try {
+      final alerts = await checkTagArrivals({...me.dexLiked});
+      if (alerts.isNotEmpty) await LocalNotifier.post(alerts);
+    } on Object {
+      // 태그 파일을 못 받음 — 다음에 돌아올 때 다시
+    }
   }
 
   // ── 알림함 ──

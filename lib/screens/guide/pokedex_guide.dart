@@ -8,13 +8,15 @@
 // │ G-8b │ PokemonDetailScreen                │ 위 큰 그림 · 이름 · 타입 + 정보 · 배틀 · 서식지 · 수집 │
 // │ G-8c │ _InfoTab                           │ 도감 설명(게임마다) · 진화 · 키 · 몸무게 · 특성 · 알 그룹 · 프로필 │
 // │ G-8d │ _BattleTab                         │ 종족값 육각형 · 상성 · 계산 · 성격 · 기술 · 공격 범위 │
-// │ G-8e │ _WhereTab                          │ 게임마다 나오는 곳 · Lv · 포획률 · 색이 다른 포켓몬 · 다른 게임 │
+// │ G-8e │ _WhereTab                          │ 게임마다 나오는 곳 · Lv · 포획률 · 이로치 · 다른 게임 │
 // │ G-8f │ _CollectTab                        │ 이 포켓몬의 MEZASTAR · Frienda 태그 · 상품          │
 // └──────┴───────────────────────────────────┴───────────────────────────────────────────┘
 // 도감 글(이름 · 설명 · 타입 …)은 네 말에서 고른다 (위 번역 아이콘, UserStore.dexLang). 화면 글은 앱 말 그대로.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart' show AndroidWebViewController;
 
 import '../../api.dart';
 import '../../data/pokedex.dart';
@@ -27,7 +29,9 @@ import '../../models.dart';
 import '../../theme.dart';
 import '../../widgets.dart';
 import '../d_kit_detail_screen.dart' show openKitDetail;
+import '../j_announcement_screen.dart' show articleViewSupported;
 import '../r_mezastar_screen.dart' show showTagSheet, tagGameCover;
+import '../z_region_map_screen.dart' show openRegionMap;
 import 'card_guide.dart' show PokeCardTile, showPokeCardSheet;
 import 'guide_parts.dart';
 
@@ -434,6 +438,7 @@ class _PokemonDetailScreenState extends State<PokemonDetailScreen> {
   late final Future<Pokedex> _future = Pokedex.load();
   int _tab = 0;
   bool _shiny = false;
+  bool _back = false;
   DexArtStyle _style = DexArtStyle.official;
 
   static const _tabs = ['정보', '배틀', '서식지', '수집'];
@@ -530,9 +535,11 @@ class _PokemonDetailScreenState extends State<PokemonDetailScreen> {
           ),
           padding: const EdgeInsets.all(12),
           child: _DexArtImage(
-            key: ValueKey('dex-art-${style.name}-$_shiny'),
-            url: style.url(m.id, shiny: _shiny && style != DexArtStyle.kanto),
-            pixel: style.pixel,
+            key: ValueKey('dex-art-${style.name}-$_shiny-$_back'),
+            url: _back
+                ? style.backUrl(m.id, shiny: _shiny && style != DexArtStyle.kanto)
+                : style.url(m.id, shiny: _shiny && style != DexArtStyle.kanto),
+            pixel: style.pixel || _back,
           ),
         ),
         Padding(
@@ -543,9 +550,17 @@ class _PokemonDetailScreenState extends State<PokemonDetailScreen> {
                 key: const ValueKey('dex-shiny'),
                 icon: _shiny ? Icons.auto_awesome : Icons.auto_awesome_outlined,
                 color: _shiny ? Gp.accent : null,
-                tip: tr('색이 다른 포켓몬'),
-                onTap: () => setState(() => _shiny = !_shiny), // STATE: 색이 다른 포켓몬 그림
+                tip: tr('이로치'),
+                onTap: () => setState(() => _shiny = !_shiny), // STATE: 이로치 그림
               ),
+              ToolIcon(
+                key: const ValueKey('dex-back'),
+                icon: Icons.flip,
+                color: _back ? Gp.accent : null,
+                tip: tr('뒷모습'),
+                onTap: () => setState(() => _back = !_back), // STATE: 앞 ↔ 뒷모습
+              ),
+              _CryButton(id: m.id),
               const Spacer(),
               for (final s in styles)
                 Padding(
@@ -644,6 +659,40 @@ class _PokemonDetailScreenState extends State<PokemonDetailScreen> {
   );
 }
 
+/// 울음소리 단추 — 소리 패키지 없이 보이지 않는 1×1 웹뷰의 <audio> 로 (지역 지도와 같은 방법, 네이티브 코드 추가 없음)
+class _CryButton extends StatefulWidget {
+  const _CryButton({required this.id});
+  final int id;
+
+  @override
+  State<_CryButton> createState() => _CryButtonState();
+}
+
+class _CryButtonState extends State<_CryButton> {
+  WebViewController? _web;
+
+  Future<void> _play() async {
+    if (_web case final web?) {
+      await web.runJavaScript('var a=document.querySelector("audio");a.currentTime=0;a.play();');
+      return;
+    }
+    if (!articleViewSupported) return; // 테스트 · 웹뷰 없는 곳
+    final web = WebViewController()..setJavaScriptMode(JavaScriptMode.unrestricted);
+    if (web.platform case final AndroidWebViewController android) android.setMediaPlaybackRequiresUserGesture(false);
+    await web.loadHtmlString('<html><body><audio autoplay src="${dexCryUrl(widget.id)}"></audio></body></html>');
+    if (mounted) setState(() => _web = web); // STATE: 소리 웹뷰를 붙인다 (한 번)
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      ToolIcon(key: const ValueKey('dex-cry'), icon: Icons.volume_up_outlined, tip: tr('울음소리'), onTap: _play),
+      if (_web case final web?) Positioned(left: 0, top: 0, width: 1, height: 1, child: WebViewWidget(controller: web)),
+    ],
+  );
+}
+
 /// 상세 네 탭 줄 (밑줄)
 class _TabStrip extends StatelessWidget {
   const _TabStrip({required this.labels, required this.selected, required this.onSelect});
@@ -719,6 +768,77 @@ class _DexRow extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// 게임 로고 한 줄 (소안 도감_로고줄.png A) — 새 게임이 왼쪽. 고른 칸 = 원래 색 + 초록 테두리, 나머지 = 흐리게.
+/// [versions] 는 로고 묶음마다 대표 게임 번호 하나 (dexVersionGroupKey 로 미리 묶음).
+class _VersionLogoRow extends StatelessWidget {
+  const _VersionLogoRow({
+    required this.versions,
+    required this.selected,
+    required this.onPick,
+    required this.dex,
+    required this.lang,
+    required this.keyPrefix,
+  });
+  final List<int> versions;
+  final int? selected;
+  final ValueChanged<int> onPick;
+  final Pokedex dex;
+  final DexLang lang;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 40,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: versions.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 6),
+      itemBuilder: (context, i) {
+        final v = versions[i];
+        final on = v == selected;
+        final logo = dexVersionLogo(v);
+        final name = dex.nameOf('version', v, lang);
+        return Tooltip(
+          message: name,
+          child: GestureDetector(
+            key: ValueKey('$keyPrefix-$v'),
+            onTap: () => onPick(v),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              decoration: BoxDecoration(
+                color: Gp.bg,
+                borderRadius: BorderRadius.circular(Gp.rSmall),
+                border: Border.all(color: on ? Gp.accent : Colors.transparent, width: 2),
+              ),
+              child: Opacity(
+                opacity: on ? 1 : 0.45,
+                child: logo == null
+                    ? Center(
+                        child: Text(
+                          name,
+                          style: TextStyle(fontSize: Gp.t11, fontWeight: on ? FontWeight.w700 : FontWeight.w400),
+                        ),
+                      )
+                    : Image.asset(logo, height: 28, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// 게임 번호들을 로고 묶음으로 — 묶음마다 가장 새 게임 하나, 새 것부터
+List<int> _logoGroups(Iterable<int> versions) {
+  final best = <String, int>{};
+  for (final v in versions) {
+    final k = dexVersionGroupKey(v);
+    if (best[k] == null || dexNewerFirst(best[k]!, v) > 0) best[k] = v; // v 가 더 새 것
+  }
+  return best.values.toList()..sort(dexNewerFirst);
 }
 
 /// 시트 머리 (제목)
@@ -853,6 +973,16 @@ class _InfoTabState extends State<_InfoTab> {
             value: '${m.abilities.length + m.hidden.length}',
             onTap: () => showGpSheet<void>(context, builder: (_) => _abilities()),
           ),
+          _DexRow(
+            key: const ValueKey('dex-story-more'),
+            icon: Icons.menu_book_outlined,
+            label: tr('이야기'),
+            onTap: () => showGpSheet<void>(
+              context,
+              heightFactor: 0.85,
+              builder: (_) => _StorySheet(dex: dex, mon: m, lang: lang),
+            ),
+          ),
         ],
       ),
     );
@@ -865,7 +995,13 @@ class _InfoTabState extends State<_InfoTab> {
         for (final r in jListOf(snap.data?['${widget.mon.id}']))
           if (r case [final num v, final String t]) (v.toInt(), t),
       ];
-      final pick = rows.where((r) => r.$1 == _version).firstOrNull ?? rows.lastOrNull;
+      // 같은 로고(본편 + 추가 콘텐츠)는 가장 새 글 하나
+      final byGroup = <String, (int, String)>{};
+      for (final r in [...rows]..sort((a, b) => dexNewerFirst(b.$1, a.$1))) {
+        byGroup[dexVersionGroupKey(r.$1)] = r; // 옛 것부터 덮어써서 묶음마다 가장 새 글
+      }
+      final shown = byGroup.values.toList()..sort((a, b) => dexNewerFirst(a.$1, b.$1));
+      final pick = shown.where((r) => r.$1 == _version).firstOrNull ?? shown.firstOrNull;
       return Container(
         key: const ValueKey('dex-story'),
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
@@ -873,41 +1009,15 @@ class _InfoTabState extends State<_InfoTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(Icons.menu_book_outlined, size: Gp.iS, color: Gp.accent),
-                const SizedBox(width: 6),
-                Text(
-                  tr('이야기'),
-                  style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            if (rows.length > 1) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 30,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  reverse: true, // 가장 새 게임이 오른쪽 끝 · 처음 보임
-                  children: [
-                    for (final r in rows.reversed)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: ChoiceChip(
-                          key: ValueKey('dex-story-${r.$1}'),
-                          label: Text(widget.dex.nameOf('version', r.$1, widget.lang)),
-                          labelStyle: const TextStyle(fontSize: Gp.t11),
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          selected: r == pick,
-                          onSelected: (_) => setState(() => _version = r.$1), // STATE: 게임 → 그 게임 설명
-                        ),
-                      ),
-                  ],
-                ),
+            if (shown.isNotEmpty)
+              _VersionLogoRow(
+                versions: [for (final r in shown) r.$1],
+                selected: pick?.$1,
+                onPick: (v) => setState(() => _version = v), // STATE: 게임 로고 → 그 게임 설명
+                dex: widget.dex,
+                lang: widget.lang,
+                keyPrefix: 'dex-story',
               ),
-            ],
             const SizedBox(height: 8),
             Text(
               snap.connectionState != ConnectionState.done ? '…' : pick?.$2 ?? tr('도감 설명이 아직 없어요'),
@@ -1157,6 +1267,23 @@ class _BattleTab extends StatelessWidget {
             onTap: attackTypes.isEmpty
                 ? null
                 : () => showGpSheet<void>(context, builder: (_) => _coverageSheet(attackTypes, covered)),
+          ),
+          if (mon.tier.isNotEmpty)
+            _DexRow(
+              key: const ValueKey('dex-tier'),
+              icon: Icons.leaderboard_outlined,
+              label: tr('등급'),
+              value: mon.tier['s'] ?? mon.tier['n'] ?? '',
+              onTap: () => showGpSheet<void>(context, builder: (_) => _tierSheet(mon)),
+            ),
+          _DexRow(
+            key: const ValueKey('dex-tools'),
+            icon: Icons.handyman_outlined,
+            label: tr('도구'),
+            onTap: () => showGpSheet<void>(
+              context,
+              builder: (_) => _ToolsSheet(dex: dex, mon: mon, lang: lang),
+            ),
           ),
         ],
       );
@@ -1669,12 +1796,22 @@ class _WhereTabState extends State<_WhereTab> {
       final lang = widget.lang;
       final m = widget.mon;
       final byVersion = jMap(snap.data?['${m.id}']);
-      final versions = [for (final k in byVersion.keys) int.tryParse(k) ?? 0]..sort();
-      final v = versions.contains(_version) ? _version! : versions.lastOrNull;
+      final all = [for (final k in byVersion.keys) int.tryParse(k) ?? 0];
+      final versions = _logoGroups(all); // 로고 묶음마다 하나, 새 것부터
+      final v = versions.contains(_version) ? _version! : versions.firstOrNull;
+      // 고른 로고 묶음의 게임(본편 + 추가 콘텐츠) 장소를 합친다
+      final seen = <(int, int)>{};
       final rows = [
-        for (final r in jListOf(byVersion['$v']))
-          if (r case [final num place, final num how, final num lo, final num hi])
-            (place.toInt(), how.toInt(), lo.toInt(), hi.toInt()),
+        for (final x in all)
+          if (v != null && dexVersionGroupKey(x) == dexVersionGroupKey(v))
+            for (final r in jListOf(byVersion['$x']))
+              if (r case [
+                final num place,
+                final num how,
+                final num lo,
+                final num hi,
+              ] when seen.add((place.toInt(), how.toInt())))
+                (place.toInt(), how.toInt(), lo.toInt(), hi.toInt()),
       ];
       return ListView(
         key: const ValueKey('dex-where'),
@@ -1690,28 +1827,23 @@ class _WhereTabState extends State<_WhereTab> {
               ),
             )
           else ...[
-            SizedBox(
-              height: 34,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                reverse: true,
-                children: [
-                  for (final x in versions.reversed)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: ChoiceChip(
-                        key: ValueKey('dex-where-$x'),
-                        label: Text(dex.nameOf('version', x, lang)),
-                        labelStyle: const TextStyle(fontSize: Gp.t12),
-                        visualDensity: VisualDensity.compact,
-                        selected: x == v,
-                        onSelected: (_) => setState(() => _version = x), // STATE: 게임 → 그 게임 장소
-                      ),
-                    ),
-                ],
-              ),
+            _VersionLogoRow(
+              versions: versions,
+              selected: v,
+              onPick: (x) => setState(() => _version = x), // STATE: 게임 로고 → 그 게임 장소
+              dex: dex,
+              lang: lang,
+              keyPrefix: 'dex-where',
             ),
-            const SizedBox(height: 6),
+            if (dexMapVersions[v] case final mapVersion?)
+              _DexRow(
+                key: const ValueKey('dex-where-map'),
+                icon: Icons.map_outlined,
+                label: tr('관동 지도'),
+                onTap: () => openRegionMap(context, version: mapVersion, mon: m.id),
+              )
+            else
+              const SizedBox(height: 6),
             for (final r in rows)
               Container(
                 height: 44,
@@ -1743,12 +1875,30 @@ class _WhereTabState extends State<_WhereTab> {
           ],
           const SizedBox(height: 8),
           _DexRow(
+            key: const ValueKey('dex-where-catch'),
             icon: Icons.adjust,
             label: tr('포획률'),
-            value: '${m.catchRate} · ${(dexCatchChance(m.catchRate) * 100).toStringAsFixed(1)}%',
+            value: '${(dexCatchChance(m.catchRate) * 100).toStringAsFixed(1)}%',
+            onTap: () => showGpSheet<void>(context, builder: (_) => _CatchSheet(mon: m)),
           ),
-          _DexRow(icon: Icons.auto_awesome_outlined, label: tr('색이 다른 포켓몬'), value: '1 / 4096'),
-          _DexRow(icon: Icons.public, label: tr('나오는 게임'), value: '${versions.length}'),
+          _DexRow(
+            key: const ValueKey('dex-where-shiny'),
+            icon: Icons.auto_awesome_outlined,
+            label: tr('이로치'),
+            value: '1 / 4096',
+            onTap: () => showGpSheet<void>(context, builder: (_) => _shinySheet()),
+          ),
+          _DexRow(
+            key: const ValueKey('dex-where-other'),
+            icon: Icons.public,
+            label: tr('다른 게임'),
+            value: '${versions.length}',
+            onTap: () => showGpSheet<void>(
+              context,
+              tall: true,
+              builder: (_) => _OtherGamesSheet(dex: dex, mon: m, lang: lang, versions: versions),
+            ),
+          ),
         ],
       );
     },
@@ -1800,6 +1950,77 @@ class _CollectTabState extends State<_CollectTab> {
           if (_named(k)) k,
       ];
       final sections = <Widget>[];
+      // 메자스타: 한국 → 대만 · 홍콩에만 있는 것(한국에 아직 없음, ♡ 면 🔔 기다리는 중) → 일본판(접어 둠)
+      final store = Marks.of(context).store;
+      final waiting = store.dexLiked.contains(widget.mon.id);
+      List<(TagCard, TagBook)> pick(bool Function(TagBook) where, {Set<String> skip = const {}}) {
+        final seen = <String>{...skip};
+        return [
+          for (final b in books)
+            if (where(b))
+              for (final c in b.cards)
+                if (c.dex == widget.mon.id && seen.add(c.tagId)) (c, b),
+        ];
+      }
+
+      final kr = pick((b) => b.game == TagGame.mezastar && b.region.id == 'KR');
+      final krIds = {for (final (c, _) in kr) c.tagId};
+      final abroad = pick(
+        (b) => b.game == TagGame.mezastar && (b.region.id == 'TW' || b.region.id == 'HK'),
+        skip: krIds,
+      );
+      final jp = pick((b) => b.game == TagGame.mezastar && b.region.id == 'JP', skip: krIds);
+      final frienda = pick((b) => b.game == TagGame.frienda);
+      Widget row(List<(TagCard, TagBook)> list, {required Widget? Function(TagCard) mark}) => SizedBox(
+        height: 104,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: list.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, i) => _tagTile(list[i].$1, list[i].$2, mark(list[i].$1)),
+        ),
+      );
+      Widget heart(TagCard c) => store.tagLiked.contains(c.id)
+          ? _CornerMark(child: LikedIcon(filled: true, size: 14))
+          : const SizedBox.shrink();
+      if (kr.isNotEmpty) {
+        sections.add(
+          _section(
+            key: const ValueKey('dex-collect-mezastar-kr'),
+            lead: [const RegionFlag('KR', height: 18), const SizedBox(width: 8), _setLogo(kr)],
+            child: row(kr, mark: heart),
+          ),
+        );
+      }
+      if (abroad.isNotEmpty) {
+        sections.add(
+          _section(
+            key: const ValueKey('dex-collect-mezastar-abroad'),
+            lead: [
+              for (final r in {for (final (_, b) in abroad) b.region.id}) ...[
+                RegionFlag(r, height: 18),
+                const SizedBox(width: 8),
+              ],
+              Text(
+                tr('한국에 아직 없음'),
+                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+              ),
+            ],
+            trail: ToolIcon(
+              key: const ValueKey('dex-collect-wait'),
+              icon: waiting ? Icons.notifications_active : Icons.notifications_none,
+              color: waiting ? Gp.accent : null,
+              tip: tr('한국에 나오면 알림'),
+              onTap: () => store.toggleDexLiked(widget.mon.id), // STATE: ♡ = 기다리기 (도감 위 ♡ 와 같은 값)
+            ),
+            child: row(
+              abroad,
+              mark: (_) =>
+                  waiting ? _CornerMark(child: Icon(Icons.notifications_active, size: 14, color: Gp.accent)) : null,
+            ),
+          ),
+        );
+      }
       // 포켓몬 카드 (지역 순서: 한국 → 일본 → 대만 → 중국 → 미국, 새 확장팩부터)
       final pcards = [
         for (final b in cardBooks)
@@ -1810,9 +2031,18 @@ class _CollectTabState extends State<_CollectTab> {
         sections.add(
           _section(
             key: const ValueKey('dex-collect-cards'),
-            icon: Icons.style_outlined,
-            title: tr('포켓몬 카드'),
-            count: pcards.length,
+            lead: [
+              Icon(Icons.style_outlined, size: Gp.iS, color: Gp.accent),
+              const SizedBox(width: 6),
+              Text(
+                tr('카드'),
+                style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
+              ),
+            ],
+            trail: Text(
+              '${pcards.length}',
+              style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+            ),
             child: SizedBox(
               height: 130,
               child: ListView.separated(
@@ -1831,50 +2061,34 @@ class _CollectTabState extends State<_CollectTab> {
           ),
         );
       }
-      for (final g in TagGame.values) {
-        final seen = <String>{};
-        final cards = [
-          for (final b in books)
-            if (b.game == g)
-              for (final c in b.cards)
-                if (c.dex == widget.mon.id && seen.add(c.id)) (c, b),
-        ];
-        if (cards.isEmpty) continue;
+      if (jp.isNotEmpty) {
+        sections.add(
+          ExpansionTile(
+            key: const ValueKey('dex-collect-mezastar-jp'),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 12),
+            title: Row(
+              children: [
+                const RegionFlag('JP', height: 18),
+                const SizedBox(width: 8),
+                Text(
+                  tr('일본판'),
+                  style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            children: [row(jp, mark: heart)],
+          ),
+        );
+      }
+      if (frienda.isNotEmpty) {
         sections.add(
           _section(
-            key: ValueKey('dex-collect-${g.name}'),
-            logo: tagGameCover(g),
-            title: g.label,
-            count: cards.length,
-            child: SizedBox(
-              height: 112,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: cards.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, i) => GestureDetector(
-                  key: ValueKey('dex-tag-${cards[i].$1.id}'),
-                  onTap: () => showTagSheet(context, cards[i].$1, book: cards[i].$2),
-                  child: Container(
-                    width: 84,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.radius)),
-                    child: Column(
-                      children: [
-                        Expanded(child: AppImage(cards[i].$1.image, fit: BoxFit.contain)),
-                        const SizedBox(height: 3),
-                        Text(
-                          cards[i].$1.number,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            key: const ValueKey('dex-collect-frienda'),
+            lead: [
+              SizedBox(height: 26, width: 90, child: AppImage(tagGameCover(TagGame.frienda), fit: BoxFit.contain)),
+            ],
+            child: row(frienda, mark: heart),
           ),
         );
       }
@@ -1882,9 +2096,18 @@ class _CollectTabState extends State<_CollectTab> {
         sections.add(
           _section(
             key: const ValueKey('dex-collect-kits'),
-            icon: Icons.inventory_2_outlined,
-            title: tr('상품'),
-            count: mine.length,
+            lead: [
+              Icon(Icons.inventory_2_outlined, size: Gp.iS, color: Gp.accent),
+              const SizedBox(width: 6),
+              Text(
+                tr('상품'),
+                style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
+              ),
+            ],
+            trail: Text(
+              '${mine.length}',
+              style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+            ),
             child: SizedBox(
               height: 190,
               child: ListView.separated(
@@ -1915,41 +2138,864 @@ class _CollectTabState extends State<_CollectTab> {
     },
   );
 
-  Widget _section({
-    Key? key,
-    String logo = '',
-    IconData? icon,
-    required String title,
-    required int count,
-    required Widget child,
-  }) => Padding(
+  Widget _section({Key? key, required List<Widget> lead, Widget? trail, required Widget child}) => Padding(
     key: key,
     padding: const EdgeInsets.only(bottom: 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            if (logo.isNotEmpty)
-              SizedBox(height: 26, width: 90, child: AppImage(logo, fit: BoxFit.contain))
-            else ...[
-              if (icon != null) Icon(icon, size: Gp.iS, color: Gp.accent),
-              const SizedBox(width: 6),
-              Text(
-                title,
-                style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
-              ),
-            ],
-            const Spacer(),
-            Text(
-              '$count',
-              style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-            ),
-          ],
-        ),
+        SizedBox(height: 32, child: Row(children: [...lead, const Spacer(), ?trail])),
         const SizedBox(height: 8),
         child,
       ],
     ),
   );
+
+  /// 가장 새 탄의 로고 (없으면 게임 로고)
+  Widget _setLogo(List<(TagCard, TagBook)> list) {
+    TagSet? best;
+    for (final (c, b) in list) {
+      for (final id in c.setIds) {
+        final s = b.set(id);
+        if (s != null && s.logo.isNotEmpty && (best == null || s.date.compareTo(best.date) > 0)) best = s;
+      }
+    }
+    return SizedBox(
+      height: 30,
+      width: 130,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: AppImage(best?.logo ?? tagGameCover(TagGame.mezastar), fit: BoxFit.contain),
+      ),
+    );
+  }
+
+  Widget _tagTile(TagCard c, TagBook b, Widget? mark) => GestureDetector(
+    key: ValueKey('dex-tag-${c.id}'),
+    onTap: () => showTagSheet(context, c, book: b),
+    child: Container(
+      width: 84,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.radius)),
+      child: Stack(
+        children: [
+          Positioned.fill(child: AppImage(c.image, fit: BoxFit.contain)),
+          if (mark != null) Positioned(left: 0, bottom: 0, child: mark),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 칸 왼쪽 아래 둥근 표시 (♡ · 🔔)
+class _CornerMark extends StatelessWidget {
+  const _CornerMark({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 24,
+    height: 24,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: Gp.bg, shape: BoxShape.circle),
+    child: child,
+  );
+}
+
+// ── 도감 시트들 (이야기 · 등급 · 도구 · 포획률 · 이로치 · 다른 게임) ─────────────────────────
+
+/// 이야기 시트 — 게임마다 도감 설명 (로고 + 글) · 말마다 이름
+class _StorySheet extends StatelessWidget {
+  const _StorySheet({required this.dex, required this.mon, required this.lang});
+  final Pokedex dex;
+  final DexMon mon;
+  final DexLang lang;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, Object?>>(
+    future: Pokedex.text(lang),
+    builder: (context, snap) {
+      final rows = [
+        for (final r in jListOf(snap.data?['${mon.id}']))
+          if (r case [final num v, final String t]) (v.toInt(), t),
+      ]..sort((a, b) => dexNewerFirst(a.$1, b.$1)); // 새 게임부터
+      return ListView(
+        key: const ValueKey('dex-story-sheet'),
+        children: [
+          _sheetTitle(tr('이야기')),
+          for (final (v, t) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _VersionMark(dex: dex, version: v, lang: lang),
+                  const SizedBox(height: 4),
+                  Text(t, style: const TextStyle(fontSize: Gp.t14, height: 1.5)),
+                ],
+              ),
+            ),
+          if (snap.connectionState == ConnectionState.done && rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(Gp.gutter),
+              child: Text(tr('도감 설명이 아직 없어요'), style: TextStyle(color: Gp.muted)),
+            ),
+          const SizedBox(height: 8),
+          _namesBlock(mon),
+          const SizedBox(height: 16),
+        ],
+      );
+    },
+  );
+}
+
+/// 이름 (말마다) — 이야기 · 도구 › 이름 번역
+Widget _namesBlock(DexMon mon) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [_sheetTitle(tr('이름')), for (final l in DexLang.values) _kv(l.selfName, dexPick(mon.names, l))],
+);
+
+/// 게임 로고 작은 것 (없으면 이름)
+class _VersionMark extends StatelessWidget {
+  const _VersionMark({required this.dex, required this.version, required this.lang, this.height = 22});
+  final Pokedex dex;
+  final int version;
+  final DexLang lang;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = dexVersionLogo(version);
+    final name = dex.nameOf('version', version, lang);
+    if (logo == null) {
+      return Text(
+        name,
+        style: TextStyle(fontSize: Gp.t12, color: Gp.muted, fontWeight: FontWeight.w700),
+      );
+    }
+    return Tooltip(
+      message: name,
+      child: Image.asset(logo, height: height, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+    );
+  }
+}
+
+/// 등급 시트 — Smogon 싱글 · 더블 · 내셔널 도감
+Widget _tierSheet(DexMon mon) => ListView(
+  shrinkWrap: true,
+  children: [
+    _sheetTitle(tr('등급')),
+    if (mon.tier['s'] case final t?) _kv(tr('싱글'), t),
+    if (mon.tier['d'] case final t?) _kv(tr('더블'), t),
+    if (mon.tier['n'] case final t?) _kv(tr('내셔널 도감'), t),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(Gp.gutter, 8, Gp.gutter, 16),
+      child: Text(
+        tr('Smogon 대전 등급이에요. Uber 가 가장 세고, OU · UU · RU · NU · PU · ZU 순서로 내려가요. LC 는 진화 전 포켓몬끼리 겨루는 등급이에요.'),
+        style: TextStyle(fontSize: Gp.t12, color: Gp.muted, height: 1.4),
+      ),
+    ),
+  ],
+);
+
+/// 도구 시트 — 네 칸 격자
+class _ToolsSheet extends StatelessWidget {
+  const _ToolsSheet({required this.dex, required this.mon, required this.lang});
+  final Pokedex dex;
+  final DexMon mon;
+  final DexLang lang;
+
+  @override
+  Widget build(BuildContext context) {
+    void open(Widget Function(BuildContext) b, {bool tall = true}) =>
+        showGpSheet<void>(context, tall: tall, builder: b);
+    final tools = [
+      ('iv', Icons.calculate_outlined, '개체값', () => open((_) => _IvSheet(dex: dex, mon: mon, lang: lang))),
+      ('speed', Icons.speed, '스피드 비교', () => open((_) => _SpeedSheet(dex: dex, mon: mon, lang: lang))),
+      ('compare', Icons.compare_arrows, '비교', () => open((_) => _CompareSheet(dex: dex, mon: mon, lang: lang))),
+      ('catch', Icons.adjust, '포획률', () => open((_) => _CatchSheet(mon: mon))),
+      ('candy', Icons.cake_outlined, '경험 사탕', () => open((_) => _CandySheet(mon: mon))),
+      ('egg', Icons.egg_outlined, '알 기술', () => open((_) => _EggMovesSheet(dex: dex, mon: mon, lang: lang))),
+      ('names', Icons.translate, '이름 번역', () => open((_) => ListView(shrinkWrap: true, children: [_namesBlock(mon)]))),
+      ('shiny', Icons.auto_awesome_outlined, '이로치', () => open((_) => _shinySheet(), tall: false)),
+    ];
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        _sheetTitle(tr('도구')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+          child: GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            childAspectRatio: 0.9,
+            children: [
+              for (final (k, icon, label, onTap) in tools)
+                InkWell(
+                  key: ValueKey('dex-tool-$k'),
+                  borderRadius: BorderRadius.circular(Gp.radius),
+                  onTap: onTap,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.radius)),
+                        child: Icon(icon, color: Gp.accent),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tr(label),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: Gp.t12),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
+/// 이로치 시트 — 만날 확률
+Widget _shinySheet() => ListView(
+  shrinkWrap: true,
+  children: [
+    _sheetTitle(tr('이로치')),
+    _kv(tr('6세대부터'), '1 / 4096'),
+    _kv(tr('빛나는부적'), '1 / 1365'),
+    _kv(tr('국제 교배'), '1 / 683'),
+    _kv(tr('국제 교배 · 빛나는부적'), '1 / 512'),
+    _kv(tr('2~5세대'), '1 / 8192'),
+    const SizedBox(height: 16),
+  ],
+);
+
+/// 포획률 계산 — 볼 · HP · 상태
+class _CatchSheet extends StatefulWidget {
+  const _CatchSheet({required this.mon});
+  final DexMon mon;
+
+  @override
+  State<_CatchSheet> createState() => _CatchSheetState();
+}
+
+class _CatchSheetState extends State<_CatchSheet> {
+  int _ball = 0;
+  double _hp = 1;
+  int _status = 0;
+
+  static const _statuses = [('없음', 1.0), ('잠듦', 2.5), ('얼음', 2.5), ('마비', 1.5), ('화상', 1.5), ('독', 1.5)];
+
+  @override
+  Widget build(BuildContext context) {
+    final ball = dexBalls[_ball];
+    final p = dexCatchChanceWith(widget.mon.catchRate, ball: ball.$3, hp: _hp, status: _statuses[_status].$2);
+    return ListView(
+      key: const ValueKey('dex-catch-sheet'),
+      shrinkWrap: true,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 6, Gp.gutter, 10),
+          child: Row(
+            children: [
+              Text(
+                tr('포획률'),
+                style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700),
+              ),
+              const Spacer(),
+              Text(
+                '${(p * 100).toStringAsFixed(1)}%',
+                key: const ValueKey('dex-catch-result'),
+                style: const TextStyle(fontSize: Gp.t24, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 52,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+            children: [
+              for (final (i, b) in dexBalls.indexed)
+                Tooltip(
+                  message: b.$4.isEmpty ? tr(b.$2) : '${tr(b.$2)} · ${tr(b.$4)}',
+                  child: GestureDetector(
+                    key: ValueKey('dex-catch-ball-${b.$1}'),
+                    onTap: () => setState(() => _ball = i), // STATE: 볼
+                    child: Container(
+                      width: 46,
+                      margin: const EdgeInsets.only(right: 6),
+                      decoration: BoxDecoration(
+                        color: Gp.panel,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: i == _ball ? Gp.accent : Colors.transparent, width: 2),
+                      ),
+                      child: Image.network(
+                        dexItemIcon(b.$1),
+                        filterQuality: FilterQuality.none,
+                        errorBuilder: (_, _, _) => Icon(Icons.circle_outlined, color: Gp.faint),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 6, Gp.gutter, 0),
+          child: Text(
+            ball.$4.isEmpty
+                ? '${tr(ball.$2)} ×${ball.$3 >= 255 ? '∞' : ball.$3}'
+                : '${tr(ball.$2)} ×${ball.$3} · ${tr(ball.$4)}',
+            style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+          child: Row(
+            children: [
+              const Text(
+                'HP',
+                style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700),
+              ),
+              Expanded(
+                child: Slider(
+                  key: const ValueKey('dex-catch-hp'),
+                  value: _hp,
+                  min: 0.01,
+                  divisions: 99,
+                  onChanged: (v) => setState(() => _hp = v), // STATE: 남은 HP
+                ),
+              ),
+              SizedBox(
+                width: 44,
+                child: Text(
+                  '${(_hp * 100).round()}%',
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontSize: Gp.t12),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+          child: Row(
+            children: [
+              for (final (i, s) in _statuses.indexed)
+                InkWell(
+                  key: ValueKey('dex-catch-status-$i'),
+                  onTap: () => setState(() => _status = i), // STATE: 상태 이상
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(2, 8, 2, 4),
+                    margin: const EdgeInsets.only(right: 14),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: i == _status ? Gp.ink : Colors.transparent, width: 2)),
+                    ),
+                    child: Text(
+                      tr(s.$1),
+                      style: TextStyle(
+                        fontSize: Gp.t14,
+                        fontWeight: i == _status ? FontWeight.w700 : FontWeight.w400,
+                        color: i == _status ? Gp.ink : Gp.muted,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 10, Gp.gutter, 16),
+          child: Text(
+            trf('이 포켓몬의 포획률은 {n}이에요. 공 하나를 던졌을 때 잡힐 확률이에요.', {'n': '${widget.mon.catchRate}'}),
+            style: TextStyle(fontSize: Gp.t11, color: Gp.muted, height: 1.4),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 개체값 계산 — 레벨 · 성격 · 실제 능력치 → 개체값 범위 (노력치 0)
+class _IvSheet extends StatefulWidget {
+  const _IvSheet({required this.dex, required this.mon, required this.lang});
+  final Pokedex dex;
+  final DexMon mon;
+  final DexLang lang;
+
+  @override
+  State<_IvSheet> createState() => _IvSheetState();
+}
+
+class _IvSheetState extends State<_IvSheet> {
+  int _level = 50;
+  int _nature = 1;
+  final _stats = List<int?>.filled(6, null);
+
+  @override
+  Widget build(BuildContext context) {
+    final natures = widget.dex.natures(widget.lang);
+    final n = natures.where((x) => x.$1 == _nature).firstOrNull;
+    double mult(int i) => n == null || n.$3 == n.$4 ? 1 : (i + 1 == n.$3 ? 1.1 : (i + 1 == n.$4 ? 0.9 : 1));
+    final base = widget.mon.stats;
+    return ListView(
+      key: const ValueKey('dex-iv-sheet'),
+      shrinkWrap: true,
+      children: [
+        _sheetTitle(tr('개체값')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 90,
+                child: TextFormField(
+                  key: const ValueKey('dex-iv-level'),
+                  initialValue: '$_level',
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Lv', isDense: true),
+                  onChanged: (v) => setState(() => _level = (int.tryParse(v) ?? 50).clamp(1, 100)), // STATE: 레벨
+                ),
+              ),
+              const Spacer(),
+              DropdownButton<int>(
+                value: _nature,
+                onChanged: (v) => setState(() => _nature = v ?? 1), // STATE: 성격
+                items: [
+                  for (final x in natures)
+                    DropdownMenuItem(
+                      value: x.$1,
+                      child: Text(x.$2, style: const TextStyle(fontSize: Gp.t12)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        for (var i = 0; i < 6; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 2),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 56,
+                  child: Text(tr(_statNames[i]), style: const TextStyle(fontSize: Gp.t14)),
+                ),
+                SizedBox(
+                  width: 90,
+                  child: TextField(
+                    key: ValueKey('dex-iv-stat-$i'),
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(hintText: tr('능력치'), isDense: true),
+                    onChanged: (v) => setState(() => _stats[i] = int.tryParse(v)), // STATE: 실제 능력치
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  switch (_stats[i]) {
+                    null => '—',
+                    final s => switch (dexIvRange(i, base[i], s, level: _level, nature: i == 0 ? 1 : mult(i))) {
+                      null => tr('맞는 값 없음'),
+                      (final a, final b) when a == b => '$a',
+                      (final a, final b) => '$a–$b',
+                    },
+                  },
+                  key: ValueKey('dex-iv-out-$i'),
+                  style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 10, Gp.gutter, 16),
+          child: Text(
+            tr('노력치가 0일 때 그 능력치가 나오는 개체값이에요.'),
+            style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 스피드 비교 — Lv 50 최고 스피드(개체값 31 · 노력치 252 · 성격 올림)가 비슷한 포켓몬
+class _SpeedSheet extends StatelessWidget {
+  const _SpeedSheet({required this.dex, required this.mon, required this.lang});
+  final Pokedex dex;
+  final DexMon mon;
+  final DexLang lang;
+
+  @override
+  Widget build(BuildContext context) {
+    int fast(DexMon m) => dexStat(5, m.stats[5], level: 50, ev: 252, nature: 1.1);
+    final sorted = [...dex.all.where((m) => m.stats.length == 6)]
+      ..sort((a, b) => b.stats[5].compareTo(a.stats[5]) != 0 ? b.stats[5].compareTo(a.stats[5]) : a.id.compareTo(b.id));
+    final at = sorted.indexWhere((m) => m.id == mon.id);
+    final near = sorted.sublist(math.max(0, at - 8), math.min(sorted.length, at + 9));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sheetTitle(tr('스피드 비교')),
+        Expanded(
+          child: ListView(
+            key: const ValueKey('dex-speed-sheet'),
+            children: [
+              for (final m in near)
+                Container(
+                  color: m.id == mon.id ? Gp.accent.withValues(alpha: 0.12) : null,
+                  padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 4),
+                  child: Row(
+                    children: [
+                      SizedBox(width: 36, height: 36, child: AppImage(DexArt.icon(m.id), fit: BoxFit.contain)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(m.name(lang), style: const TextStyle(fontSize: Gp.t14)),
+                      ),
+                      Text(
+                        '${m.stats[5]}',
+                        style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                      ),
+                      SizedBox(
+                        width: 56,
+                        child: Text(
+                          '${fast(m)}',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Gp.gutter, 10, Gp.gutter, 16),
+                child: Text(
+                  tr('가운데 숫자는 종족값, 오른쪽은 Lv 50 에서 개체값 31 · 노력치 252 · 성격 올림일 때 스피드예요.'),
+                  style: TextStyle(fontSize: Gp.t11, color: Gp.muted, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 비교 — 다른 포켓몬 하나를 골라 종족값 나란히
+class _CompareSheet extends StatefulWidget {
+  const _CompareSheet({required this.dex, required this.mon, required this.lang});
+  final Pokedex dex;
+  final DexMon mon;
+  final DexLang lang;
+
+  @override
+  State<_CompareSheet> createState() => _CompareSheetState();
+}
+
+class _CompareSheetState extends State<_CompareSheet> {
+  String _q = '';
+  DexMon? _other;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.mon;
+    final b = _other;
+    final hits = _q.isEmpty ? const <DexMon>[] : widget.dex.all.where((m) => m.matches(_q)).take(30).toList();
+    Widget head(DexMon m) => Column(
+      children: [
+        SizedBox(width: 48, height: 48, child: AppImage(DexArt.official(m.id), fit: BoxFit.contain)),
+        Text(
+          m.name(widget.lang),
+          style: const TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sheetTitle(tr('비교')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+          child: TextField(
+            key: const ValueKey('dex-compare-search'),
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr('포켓몬 이름'), isDense: true),
+            onChanged: (v) => setState(() => _q = v), // STATE: 비교할 포켓몬 찾기
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            children: [
+              if (b == null || _q.isNotEmpty)
+                for (final m in hits)
+                  ListTile(
+                    key: ValueKey('dex-compare-pick-${m.id}'),
+                    dense: true,
+                    leading: SizedBox(width: 36, child: AppImage(DexArt.icon(m.id), fit: BoxFit.contain)),
+                    title: Text(m.name(widget.lang)),
+                    onTap: () => setState(() {
+                      _other = m; // STATE: 비교할 포켓몬
+                      _q = '';
+                      FocusScope.of(context).unfocus();
+                    }),
+                  ),
+              if (b != null && _q.isEmpty) ...[
+                const SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [head(a), head(b)]),
+                for (var i = 0; i < 6; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 5),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${a.stats[i]}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: Gp.t14,
+                              fontWeight: a.stats[i] > b.stats[i] ? FontWeight.w800 : FontWeight.w400,
+                              color: a.stats[i] > b.stats[i] ? Gp.accent : Gp.ink,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 56,
+                          child: Text(
+                            tr(_statNames[i]),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            '${b.stats[i]}',
+                            key: ValueKey('dex-compare-b-$i'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: Gp.t14,
+                              fontWeight: b.stats[i] > a.stats[i] ? FontWeight.w800 : FontWeight.w400,
+                              color: b.stats[i] > a.stats[i] ? Gp.accent : Gp.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 5),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${a.total}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 56,
+                        child: Text(
+                          tr('합계'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '${b.total}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 경험 사탕 — 지금 레벨에서 Lv 100 까지 경험치와 사탕 수 (XL 30000 · L 10000 · M 3000 · S 800 · XS 100)
+class _CandySheet extends StatefulWidget {
+  const _CandySheet({required this.mon});
+  final DexMon mon;
+
+  @override
+  State<_CandySheet> createState() => _CandySheetState();
+}
+
+class _CandySheetState extends State<_CandySheet> {
+  double _from = 1;
+  double _to = 100;
+
+  static const _candies = [('XL', 30000), ('L', 10000), ('M', 3000), ('S', 800), ('XS', 100)];
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.mon.growth;
+    final need = math.max(0, dexExpAt(g, _to.round()) - dexExpAt(g, _from.round()));
+    var left = need;
+    final counts = <(String, int)>[];
+    for (final (name, exp) in _candies) {
+      final n = left ~/ exp;
+      if (n > 0) counts.add((name, n));
+      left -= n * exp;
+    }
+    if (left > 0) counts.add(('XS', (counts.lastOrNull?.$1 == 'XS' ? counts.removeLast().$2 : 0) + 1));
+    return ListView(
+      key: const ValueKey('dex-candy-sheet'),
+      shrinkWrap: true,
+      children: [
+        _sheetTitle(tr('경험 사탕')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+          child: Text(
+            'Lv ${_from.round()} → Lv ${_to.round()}',
+            style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w800),
+          ),
+        ),
+        RangeSlider(
+          values: RangeValues(_from, _to),
+          min: 1,
+          max: 100,
+          divisions: 99,
+          onChanged: (v) => setState(() {
+            _from = v.start; // STATE: 레벨 범위
+            _to = v.end;
+          }),
+        ),
+        _kv(tr('경험치'), '$need'),
+        _kv(tr('사탕'), counts.map((c) => '${c.$1} ×${c.$2}').join('  ')),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+}
+
+/// 알 기술 — 기술 표에서 알(방법 2)만
+class _EggMovesSheet extends StatelessWidget {
+  const _EggMovesSheet({required this.dex, required this.mon, required this.lang});
+  final Pokedex dex;
+  final DexMon mon;
+  final DexLang lang;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, Object?>>(
+    future: Pokedex.moves(),
+    builder: (context, snap) {
+      final moves = jMap(snap.data?['moves']);
+      final rows = [
+        for (final r in jListOf(jMap(jMap(snap.data?['learn'])['${mon.id}'])['m']))
+          if (r case [final num id, 2, ...]) id.toInt(),
+      ];
+      return ListView(
+        key: const ValueKey('dex-egg-sheet'),
+        shrinkWrap: true,
+        children: [
+          _sheetTitle(tr('알 기술')),
+          if (snap.connectionState == ConnectionState.done && rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+              child: Text(tr('알로 배우는 기술이 없어요.'), style: TextStyle(color: Gp.muted)),
+            ),
+          for (final id in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 5),
+              child: Row(
+                children: [
+                  if (jListOf(moves['$id']) case [final String type, ...]) ...[
+                    DexTypeBadge(type, label: dex.typeName(type, lang), compact: true),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(dex.nameOf('move', id, lang), style: const TextStyle(fontSize: Gp.t14)),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 16),
+        ],
+      );
+    },
+  );
+}
+
+/// 다른 게임 — 포켓몬 GO 능력치 · 나오는 게임 로고
+class _OtherGamesSheet extends StatelessWidget {
+  const _OtherGamesSheet({required this.dex, required this.mon, required this.lang, required this.versions});
+  final Pokedex dex;
+  final DexMon mon;
+  final DexLang lang;
+  final List<int> versions;
+
+  @override
+  Widget build(BuildContext context) {
+    final (atk, def, hp, cp) = dexGoStats(mon.stats);
+    Widget cell(String k, String v) => Expanded(
+      child: Container(
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(color: Gp.panel, borderRadius: BorderRadius.circular(Gp.rSmall)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              k,
+              style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
+            ),
+            Text(
+              v,
+              style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
+    return ListView(
+      key: const ValueKey('dex-other-sheet'),
+      shrinkWrap: true,
+      children: [
+        _sheetTitle('Pokémon GO'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+          child: Row(
+            children: [cell(tr('공격'), '$atk'), cell(tr('방어'), '$def'), cell('HP', '$hp'), cell(tr('최대 CP'), '$cp')],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter, 6, Gp.gutter, 0),
+          child: Text(
+            tr('본가 종족값에서 GO 식으로 계산한 값이에요. 최대 CP 는 Lv 50 · 개체값 15 기준이에요.'),
+            style: TextStyle(fontSize: Gp.t11, color: Gp.muted, height: 1.4),
+          ),
+        ),
+        if (versions.isNotEmpty) ...[
+          _sheetTitle(tr('나오는 게임')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [for (final v in versions) _VersionMark(dex: dex, version: v, lang: lang, height: 30)],
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
 }
