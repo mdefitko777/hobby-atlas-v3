@@ -313,7 +313,22 @@ class _ChannelSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SectionHeader(tr(channelOf(channel).label), padding: const EdgeInsets.fromLTRB(20, 0, 8, 4)),
+                // 머리: 채널 로고 + 이름 (공통화면3_a.png 채널 규칙)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 8, 6),
+                  child: Row(
+                    children: [
+                      CircleThumb(image: channelOf(channel).image, label: tr(channelOf(channel).label), size: 30),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          tr(channelOf(channel).label),
+                          style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 for (final k in rules)
                   SwitchListTile(
                     key: Key('rule-$k'),
@@ -324,34 +339,50 @@ class _ChannelSheet extends StatelessWidget {
                     activeThumbColor: Gp.accent,
                     onChanged: (v) => store.setRule(k, v), // STATE: 규칙 (저장)
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-                  child: Text(
-                    tr('조건 알림 (작품 · 라인)'),
-                    style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
-                  ),
-                ),
+                SectionHeader(tr('조건 알림'), padding: const EdgeInsets.fromLTRB(16, 14, 16, 6)),
+                // 조건 = 회색 줄 + ×, 추가 = 회색 + 칸 (공통화면3_a.png)
                 for (final x in c.conditions)
                   if (x.franchise == channel)
-                    ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.notifications_active_outlined, size: Gp.iM),
-                      title: Text(conditionLabel(x)),
-                      trailing: IconButton(
-                        tooltip: tr('삭제'),
-                        icon: Icon(Icons.close, size: 18, color: Gp.faint),
-                        onPressed: () => store.removeCondition(x.id), // STATE: 조건 지우기 (저장)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(14, 2, 2, 2),
+                        decoration: BoxDecoration(color: Gp.soft, borderRadius: BorderRadius.circular(Gp.rSmall + 2)),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(conditionLabel(x), style: const TextStyle(fontSize: Gp.t14)),
+                            ),
+                            IconButton(
+                              tooltip: tr('삭제'),
+                              icon: Icon(Icons.close, size: 18, color: Gp.faint),
+                              onPressed: () => store.removeCondition(x.id), // STATE: 조건 지우기 (저장)
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                ListTile(
-                  key: const Key('notify-add-condition'),
-                  dense: true,
-                  leading: Icon(Icons.add, size: Gp.iM, color: Gp.accent),
-                  title: Text(tr('조건 추가'), style: TextStyle(color: Gp.accent)),
-                  onTap: () async {
-                    final x = await pickNotifyCondition(context, channel: channel);
-                    if (x != null) store.addCondition(x); // STATE: 조건 추가 (저장)
-                  },
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Material(
+                    color: Gp.soft,
+                    borderRadius: BorderRadius.circular(Gp.rSmall + 2),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const Key('notify-add-condition'),
+                      onTap: () async {
+                        final x = await pickNotifyCondition(context, channel: channel);
+                        if (x != null) store.addCondition(x); // STATE: 조건 추가 (저장)
+                      },
+                      child: SizedBox(
+                        height: 44,
+                        child: Tooltip(
+                          message: tr('조건 추가'),
+                          child: Icon(Icons.add, color: Gp.muted),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
