@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'images.dart' show AppImage;
 
 /// 섹션 제목: 브랜드 색 세로 막대 + 제목 (+ 기간 같은 보조 글 · 오른쪽 버튼 · › 전체 보기)
 class SectionHeader extends StatelessWidget {
@@ -238,6 +239,39 @@ class BarTitle extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// 위 줄 제목 = 공식 로고 (+ 뒤에 짧은 글자, 예: 지역 KR). 로고가 없으면 [BarTitle] 글자 (2026-12-28 대개편 §14)
+class LogoBarTitle extends StatelessWidget {
+  const LogoBarTitle({super.key, required this.image, required this.label, this.suffix = ''});
+  final String image;
+  final String label;
+  final String suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    if (image.isEmpty) return BarTitle(suffix.isEmpty ? label : '$label $suffix');
+    return Semantics(
+      label: suffix.isEmpty ? label : '$label $suffix',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 120, maxHeight: 30),
+            child: AppImage(image, fit: BoxFit.contain),
+          ),
+          if (suffix.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Text(
+              suffix,
+              style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// 목록 맨 끝의 조용한 합계 — 큰 숫자 + 작은 이름 짝들 (컬렉션 F-4 · 캘린더 H-9c). 판 · 테두리 없이 가는 줄 아래.

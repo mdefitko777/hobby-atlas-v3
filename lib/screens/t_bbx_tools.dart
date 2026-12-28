@@ -85,7 +85,9 @@ Widget bbxEdgeTile(BuildContext context, {Loaders loaders = const Loaders(), Voi
       openPage(
         context,
         Scaffold(
-          appBar: AppBar(title: BarTitle(tr(c.label))),
+          appBar: AppBar(
+            title: LogoBarTitle(image: c.image, label: tr(c.label)),
+          ), // 공식 로고 (공통화면2_f.png)
           body: BbxGuide(loaders: loaders, find: GuideFind('', GuideFilterController())),
         ),
       );

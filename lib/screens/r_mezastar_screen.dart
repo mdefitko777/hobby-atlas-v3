@@ -914,13 +914,14 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                   onPressed: () => setState(() => _picked = null), // STATE: 고르기 끝
                 ),
           // 수집 n / m 은 두지 않는다 (2026-11-20 주인: 도감 화면에 숫자 · 진행 없이 — 칸의 ♡ · 리본으로)
-          title: BarTitle(
-            picked != null
-                ? trf('{n}개', {'n': '${picked.length}'})
-                : widget.game == TagGame.mezastar
-                ? '${widget.game.label} ${_region.id}'
-                : widget.game.label,
-          ),
+          // 위 줄 = 공식 로고 (+ 메자스타는 지역) — 공통화면2_d.png
+          title: picked != null
+              ? BarTitle(trf('{n}개', {'n': '${picked.length}'}))
+              : LogoBarTitle(
+                  image: tagGameCover(widget.game),
+                  label: widget.game.label,
+                  suffix: widget.game == TagGame.mezastar ? _region.id : '',
+                ),
           actions: [
             if (picked == null) HelpButton(tour: tagTour(widget.game.label)),
             const SizedBox(width: 6),
