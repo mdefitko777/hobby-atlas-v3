@@ -528,6 +528,31 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('B-23h 베이 분류(embedded): 블레이더별 묶음 · 묶음마다 3개 · 머리 › = 그 블레이더 상품 전부 · 없는 것은 「그 밖」', (t) async {
+    final bey = [
+      for (var i = 0; i < 6; i++) lineKit('bx$i', channel: 'beyblade', line: 'BX', date: '2025-0${i + 1}-01'),
+    ];
+    final loaders = Loaders(
+      kits: (_) async => bey,
+      worlds: (_) async => [
+        _world('beyblade-bx', 'BX 라인', [for (final k in bey) k.id]), // 라인 묶음 = 블레이더 아님
+        _world('beyblade-kun', '쿵', ['bx0', 'bx1', 'bx2', 'bx3']),
+        _world('beyblade-ryu', '류크롬', ['bx4']),
+      ],
+    );
+    await _show(t, CategoryProductsScreen(title: 'BX', kits: bey, loaders: loaders, embedded: true));
+    await _frames(t);
+    expect(find.byKey(const ValueKey('blader-more-beyblade-kun')), findsOneWidget);
+    expect(find.byKey(const ValueKey('blader-more-beyblade-ryu')), findsOneWidget);
+    expect(find.byKey(const ValueKey('blader-more-')), findsOneWidget); // bx5 = 그 밖
+    expect(find.byKey(const ValueKey('blader-more-beyblade-bx')), findsNothing);
+    expect(find.byType(ProductTile), findsNWidgets(5)); // 쿵 3 (4개 중) + 류크롬 1 + 그 밖 1
+    await t.tap(find.byKey(const ValueKey('blader-more-beyblade-kun')));
+    await _frames(t);
+    expect(find.byType(ProductTile), findsNWidgets(4));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('세대 · 마도카: 캐릭터 위에 작품 묶음 (나온 순서 · 가장 새 상품 사진) · 작품 칸 → 그 작품 상품 전부 · 320dp', (t) async {
     Kit md(String id, String key, String line, String type, String date) => lineKit(
       id,

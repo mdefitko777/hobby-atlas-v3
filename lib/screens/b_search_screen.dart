@@ -48,7 +48,7 @@ import 'c_channel_screen.dart';
 import 'd_kit_detail_screen.dart';
 import 'guide/guide_search.dart';
 import 'j_announcement_screen.dart' show openAnnouncement;
-import 'b_category_products.dart' show CategoryProductsScreen, WaveStrip;
+import 'b_category_products.dart' show CategoryProductsScreen, WaveStrip, bladerSectionOf, loadBladers;
 import '../logic/category_browse.dart' show TypeEntry, typeSections;
 import 'o_see_all_screen.dart';
 import 'r_mezastar_screen.dart' show TagSearchSection;
@@ -533,6 +533,20 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
         filter: _tools.filter,
       ),
     ),
+    _ when channel == 'beyblade' => FutureBuilder<List<World>>(
+      // B-9 · B-23h 베이 전체 상품: 블레이더별 묶음 (묶음마다 3개 + ›, 2026-12-28 대개편 §4 B)
+      future: _bladers ??= loadBladers(widget.loaders),
+      builder: (context, s) => SectionListView(
+        key: const ValueKey('all'),
+        tools: _tools,
+        title: tr('전체 상품'),
+        subtitle: tr(channelOf(channel).label),
+        kits: kits,
+        sectionOf: (s.data ?? const []).isEmpty ? null : bladerSectionOf(context, s.data!, kits, widget.loaders),
+        sectionMax: 3,
+        loaders: widget.loaders,
+      ),
+    ),
     _ => SectionListView(
       // B-9 전체 상품
       key: const ValueKey('all'),
@@ -543,6 +557,9 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
       loaders: widget.loaders,
     ),
   };
+
+  /// B-23h 베이 블레이더 묶음 (베이 채널 종류 탭에서만 받는다)
+  Future<List<World>>? _bladers;
 
   /// 검색어가 없을 때: 최근 검색 · 자주 찾은 · 새로 들어온 · 설명으로 찾기
   Widget _idle(List<Kit> kits) {

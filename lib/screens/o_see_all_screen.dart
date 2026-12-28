@@ -165,6 +165,7 @@ class SectionListView extends StatefulWidget {
     this.tools,
     this.titleRow = true,
     this.sectionOf,
+    this.sectionMax,
     this.loaders = const Loaders(),
   });
 
@@ -201,6 +202,9 @@ class SectionListView extends StatefulWidget {
   /// O-4b 주면 격자를 묶음마다 나눈다 — 상품 → (묶음 열쇠, 머리 위젯). 순서는 지금 정렬에서 처음 나온 차례
   /// (종류 탭: 작품별, 머리 = 작품 로고 — 2026-12-28 대개편 §3)
   final (String, Widget) Function(Kit)? sectionOf;
+
+  /// 묶음마다 앞의 몇 개만 (나머지는 머리의 › 로) — null = 전부 (베이 종류: 블레이더마다 3개)
+  final int? sectionMax;
 
   @override
   State<SectionListView> createState() => _SectionListViewState();
@@ -579,7 +583,9 @@ class _SectionListViewState extends State<SectionListView> {
               crossAxisSpacing: 10,
               mainAxisExtent: extent,
             ),
-            itemCount: groups[key]!.length,
+            itemCount: widget.sectionMax == null
+                ? groups[key]!.length
+                : groups[key]!.length.clamp(0, widget.sectionMax!),
             itemBuilder: (context, j) => _tile(groups[key]![j]),
           ),
         ),

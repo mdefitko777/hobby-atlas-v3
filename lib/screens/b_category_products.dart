@@ -52,6 +52,92 @@ void openCategoryProducts(
   ),
 );
 
+/// B-23h 베이블레이드 X 종류: 블레이더별 묶음 (2026-12-28 대개편 §4 B, 소안 베이_도감A_종류B.png).
+/// 머리 = 파란 막대 · 블레이더 그림 · 이름 · 소속 · › (그 블레이더 상품 전부). 블레이더가 둘이면 앞 블레이더, 없으면 「그 밖」
+(String, Widget) Function(Kit) bladerSectionOf(
+  BuildContext context,
+  List<World> bladers,
+  List<Kit> pool,
+  Loaders loaders,
+) {
+  final owner = <String, World>{};
+  for (final w in bladers) {
+    for (final id in w.kitIds) {
+      owner.putIfAbsent(id, () => w);
+    }
+  }
+  final kitsOf = <String, List<Kit>>{};
+  for (final k in pool) {
+    (kitsOf[owner[k.id]?.id ?? ''] ??= []).add(k);
+  }
+  final heads = <String, Widget>{};
+  Widget head(World? w) {
+    final key = w?.id ?? '';
+    final label = w?.label ?? tr('그 밖');
+    return InkWell(
+      key: ValueKey('blader-more-$key'),
+      onTap: () => openCategoryProducts(
+        context,
+        title: label,
+        image: w?.image ?? '',
+        kits: kitsOf[key] ?? const [],
+        loaders: loaders,
+      ), // STATE: 블레이더 › → 그 블레이더 상품 전부
+      child: SizedBox(
+        height: 32,
+        child: Row(
+          children: [
+            Container(
+              width: 3,
+              height: 16,
+              decoration: BoxDecoration(color: Gp.accent, borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(width: 8),
+            if ((w?.image ?? '').isNotEmpty) ...[
+              SizedBox(width: 28, height: 28, child: AppImage(w!.image, fit: BoxFit.contain)),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w600, color: Gp.ink),
+              ),
+            ),
+            if ((w?.subtitle ?? '').isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Text(
+                w!.subtitle,
+                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+              ),
+            ],
+            const Spacer(),
+            Icon(Icons.chevron_right, size: Gp.iS, color: Gp.muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  return (k) {
+    final w = owner[k.id];
+    final key = w?.id ?? '';
+    return ('b-$key', heads.putIfAbsent(key, () => head(w)));
+  };
+}
+
+/// 블레이더 묶음 (베이 세대 묶음 중 라인 BX · UX · CX 가 아닌 것). 못 받으면 빈 목록
+Future<List<World>> loadBladers(Loaders loaders) => loaders
+    .worlds('beyblade')
+    .then(
+      (ws) => [
+        for (final w in ws)
+          if (!isBeyLineWorld(w.id) && w.kitIds.isNotEmpty) w,
+      ],
+    )
+    .catchError((Object _) => <World>[]);
+
 /// B-23 분류 하나의 상품 (검색 결과와 같은 줄 · 같은 격자/목록)
 class CategoryProductsScreen extends StatefulWidget {
   const CategoryProductsScreen({
@@ -117,6 +203,9 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
   /// B-23d 기체별로 묶기
   bool _grouped = false;
   Future<GuideIndex>? _index;
+
+  /// B-23h 베이 블레이더 묶음 (embedded 베이 분류에서만 받는다)
+  Future<List<World>>? _bladers;
 
   @override
   void dispose() {
@@ -266,6 +355,26 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
       loaders: widget.loaders,
     );
     if (!widget.embedded) return list(null);
+    if (widget.kits.isNotEmpty && widget.kits.first.franchiseId == 'beyblade') {
+      // B-23h 베이: 작품 대신 블레이더별 (묶음마다 3개 + ›)
+      _bladers ??= loadBladers(widget.loaders);
+      return FutureBuilder<List<World>>(
+        future: _bladers,
+        builder: (context, s) => SectionListView(
+          tools: _tools,
+          titleRow: false,
+          title: widget.title,
+          kits: kits,
+          query: _query,
+          header: header,
+          sectionOf: (s.data ?? const []).isEmpty
+              ? null
+              : bladerSectionOf(context, s.data!, widget.kits, widget.loaders),
+          sectionMax: 3,
+          loaders: widget.loaders,
+        ),
+      );
+    }
     _index ??= widget.loaders.guideIndex().catchError((Object _) => GuideIndex.empty);
     return FutureBuilder<GuideIndex>(future: _index, builder: (context, s) => list(s.data));
   }
