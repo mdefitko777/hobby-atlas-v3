@@ -47,59 +47,14 @@ class MainTabRow extends StatelessWidget {
   Widget _row(double width) {
     // 좁은 폰(320)에서 아이콘 + 글자 탭 넷이 넘치면 아이콘을 빼고 글자만 (컬렉션: My Page · 좋아요 · 예약 · 구매함)
     final compact = width < 400 && tabs.where((t) => t.icon != null && t.image.isEmpty).length >= 4;
-    Widget one(MainTab t) {
-      final on = t.id == selected;
-      final logo = t.image.isNotEmpty;
-      final body = logo
-          ? Opacity(
-              opacity: on ? 1 : 0.38,
-              child: SizedBox(width: 64, height: 26, child: AppImage(t.image, fit: BoxFit.contain)),
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (t.icon case final i?) ...[
-                  Icon(i, size: Gp.iS, color: on ? Gp.ink : Gp.faint),
-                  const SizedBox(width: 4),
-                ],
-                Text(
-                  t.label,
-                  style: TextStyle(
-                    fontSize: Gp.t14,
-                    fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-                    color: on ? Gp.ink : Gp.faint,
-                  ),
-                ),
-              ],
-            );
-      return Semantics(
-        button: true,
-        selected: on,
-        label: t.label,
-        child: GestureDetector(
-          key: ValueKey('$keyPrefix${t.id}'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onSelect(t.id),
-          onDoubleTap: on && onDoubleTap != null ? () => onDoubleTap!(t.id) : null,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(height: 28, child: Center(child: body)),
-                const SizedBox(height: 5),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  height: 2,
-                  width: on ? (logo ? 40 : 24) : 0,
-                  color: Gp.accent,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+    Widget one(MainTab t) => MainTabItem(
+      tab: t,
+      selected: t.id == selected,
+      keyPrefix: keyPrefix,
+      compact: compact,
+      onTap: () => onSelect(t.id),
+      onDoubleTap: onDoubleTap == null ? null : () => onDoubleTap!(t.id),
+    );
 
     return SizedBox(
       height: height,
@@ -119,6 +74,91 @@ class MainTabRow extends StatelessWidget {
     );
   }
 }
+
+/// 큰 탭 줄의 탭 하나 — 줄 밖(도감 가로 로고 줄 맨 앞)에서도 같은 모양으로 쓴다
+class MainTabItem extends StatelessWidget {
+  const MainTabItem({
+    super.key,
+    required this.tab,
+    required this.selected,
+    required this.onTap,
+    this.onDoubleTap,
+    this.keyPrefix = 'main-tab-',
+    this.compact = false,
+    this.underline = true,
+  });
+  final MainTab tab;
+  final bool selected;
+  final VoidCallback onTap;
+
+  /// 고른 탭일 때만 받는다 (세로 ↔ 가로)
+  final VoidCallback? onDoubleTap;
+  final String keyPrefix;
+  final bool compact;
+
+  /// false = 고른 표시를 굵기로만 (같은 줄에 고른 로고가 따로 있을 때)
+  final bool underline;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tab;
+    final on = selected;
+    final logo = t.image.isNotEmpty;
+    final body = logo
+        ? Opacity(
+            opacity: on ? 1 : 0.38,
+            child: SizedBox(width: 64, height: 26, child: AppImage(t.image, fit: BoxFit.contain)),
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (t.icon case final i?) ...[
+                Icon(i, size: Gp.iS, color: on ? Gp.ink : Gp.faint),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                t.label,
+                style: TextStyle(
+                  fontSize: Gp.t14,
+                  fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                  color: on ? Gp.ink : Gp.faint,
+                ),
+              ),
+            ],
+          );
+    return Semantics(
+      button: true,
+      selected: on,
+      label: t.label,
+      child: GestureDetector(
+        key: ValueKey('$keyPrefix${t.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        onDoubleTap: on ? onDoubleTap : null,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(height: 28, child: Center(child: body)),
+              const SizedBox(height: 5),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                height: 2,
+                width: on && underline ? (logo ? 40 : 24) : 0,
+                color: Gp.accent,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 가로 ↔ 세로 아이콘 — 지금 모양을 보인다 (가로 = 위아래 나뉨, 세로 = 왼쪽 목록). 종류 「전체」 · 도감 채널 탭이 같은 한 쌍
+IconData dirLayoutIcon({required bool horizontal}) =>
+    horizontal ? Icons.horizontal_split_outlined : Icons.vertical_split_outlined;
 
 /// 넷째 줄 왼쪽: 작은 탭 (밑줄 없이 굵기 · 색으로만). [ToolRow.leading] 에 넣는다
 class SubTabRow extends StatelessWidget {

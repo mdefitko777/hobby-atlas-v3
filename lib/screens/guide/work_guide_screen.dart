@@ -630,6 +630,7 @@ CoachTour get workGuideTour => CoachTour('work-guide', tr('작품 도감'), [
   CoachStep.widget(tierHelpCell(CellTier.owned), tr('구매함'), tr('리본이 있는 칸은 이미 가진 칸이에요.')),
   CoachStep(Icons.bookmark_border, tr('칸 리본'), tr('칸 왼쪽 위 리본을 눌러 구매함을 켜고 끌 수 있어요.'), color: Gp.own),
   guideDirStep,
+  dirFlipStep,
   CoachStep(Icons.ios_share, tr('공유 카드'), tr('내 도감을 그림으로 저장하거나 공유해 보세요.')),
   CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 보고 싶은 칸만 남겨 보세요.')),
   CoachStep(Icons.grid_view_outlined, tr('모음'), tr('칸을 작게 모아 한눈에 볼 수 있어요.')),

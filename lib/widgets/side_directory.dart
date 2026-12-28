@@ -76,17 +76,17 @@ class SidePane {
     padding: const EdgeInsets.symmetric(horizontal: 4),
     child: Row(
       children: [
-        IconButton(
-          key: _handleKey,
-          tooltip: _horizontal ? tr('세로 목록') : (open ? tr('묶음 축소') : tr('묶음 확장')),
-          visualDensity: VisualDensity.compact,
-          onPressed: _toggle,
-          icon: Icon(
-            _horizontal ? Icons.view_sidebar_outlined : (open ? Icons.menu_open : Icons.menu),
-            size: Gp.iM,
-            color: Gp.muted,
+        // 가로 줄일 때는 손잡이 없음 — 줄 맨 앞 탭 아이콘이 지금 모양, 두 번 누르기로 바꾼다
+        if (_horizontal)
+          const SizedBox(width: 12)
+        else
+          IconButton(
+            key: _handleKey,
+            tooltip: open ? tr('묶음 축소') : tr('묶음 확장'),
+            visualDensity: VisualDensity.compact,
+            onPressed: _toggle,
+            icon: Icon(open ? Icons.menu_open : Icons.menu, size: Gp.iM, color: Gp.muted),
           ),
-        ),
         Expanded(
           child: Text(
             title,
@@ -171,29 +171,46 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
   );
 
   /// 가로: 위 한 줄(로고 탭 줄과 같은 모양 · 옆으로 밀기) + 아래 칸 자리 전체 너비
-  Widget _row(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      DecoratedBox(
-        key: widget.directoryKey,
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: Gp.line)),
-        ),
-        child: SizedBox(
-          height: 60,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.rows),
+  Widget _row(BuildContext context) {
+    final slots = SideRowSlots.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          key: widget.directoryKey,
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: Gp.line)),
+          ),
+          child: SizedBox(
+            height: 52,
+            child: Row(
+              children: [
+                if (slots?.leading case final l?) ...[
+                  Padding(padding: const EdgeInsets.only(left: 6), child: l),
+                  Container(width: 1, height: 22, color: Gp.line),
+                ],
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [...widget.rows, ...?slots?.tail],
+                    ),
+                  ),
+                ),
+                if (slots?.trailing case final w?) Padding(padding: const EdgeInsets.only(right: 8), child: w),
+              ],
+            ),
           ),
         ),
-      ),
-      Expanded(
-        key: const ValueKey('side-pane'),
-        child: widget.pane(context, SidePane._(false, widget.onFlip ?? () {}, widget.handleKey, true)),
-      ),
-    ],
-  );
+        Expanded(
+          key: const ValueKey('side-pane'),
+          child: widget.pane(context, SidePane._(false, widget.onFlip ?? () {}, widget.handleKey, true)),
+        ),
+      ],
+    );
+  }
 
   Widget _column(BuildContext context) => GestureDetector(
     // 칸 격자는 세로로만 움직여 가로 밀기와 겹치지 않는다
@@ -239,6 +256,25 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
       },
     ),
   );
+}
+
+/// 가로 줄 앞 · 뒤에 함께 놓을 것 — 도감 탭이 위 큰 탭 줄을 숨기고 그 탭들 · 필터를 이 줄에 넣는다 (한 줄 덜 쓰기, 2026-12-28 주인)
+class SideRowSlots extends InheritedWidget {
+  const SideRowSlots({super.key, this.leading, this.tail = const [], this.trailing, required super.child});
+
+  /// 줄 맨 앞에 고정 (밀리지 않는다) — 지금 채널 탭 (아이콘 = 지금 모양, 두 번 누르기)
+  final Widget? leading;
+
+  /// 로고들 뒤에 이어서 (같이 밀린다) — 포켓몬의 MEZASTAR · Frienda 탭
+  final List<Widget> tail;
+
+  /// 줄 오른쪽 끝에 고정 (필터)
+  final Widget? trailing;
+
+  static SideRowSlots? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SideRowSlots>();
+
+  @override
+  bool updateShouldNotify(SideRowSlots old) => leading != old.leading || tail != old.tail || trailing != old.trailing;
 }
 
 /// 목록이 가로인지 · 두 번 누르기 (줄마다 넘기지 않게)

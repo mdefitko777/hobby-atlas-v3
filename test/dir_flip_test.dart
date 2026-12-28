@@ -67,6 +67,14 @@ void main() {
     expect(store.guideDirRow, isTrue);
     expect(dir().horizontal, isTrue);
     expect(store.toJson()['local_state'], containsPair('guide_dir_row', true)); // 기기에 기억
+    // 가로일 때는 큰 탭 줄이 따로 없고 「건담」 탭이 로고 줄 맨 앞 (한 줄 덜 쓰기) — 두 번 누르면 세로로
+    expect(find.byType(MainTabRow), findsNothing);
+    expect(find.byKey(const ValueKey('main-tab-gundam')), findsOneWidget);
+    await _double(t, find.byKey(const ValueKey('main-tab-gundam')));
+    expect(store.guideDirRow, isFalse);
+    expect(find.byType(MainTabRow), findsOneWidget);
+    await _double(t, find.byWidgetPredicate((w) => w is SideDirItem && w.selected).first);
+    expect(store.guideDirRow, isTrue);
     await _double(t, find.byWidgetPredicate((w) => w is SideDirItem && w.selected).first);
     expect(store.guideDirRow, isFalse);
     expect(dir().horizontal, isFalse);

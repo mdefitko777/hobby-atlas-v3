@@ -405,7 +405,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                   CollapsingHeader(
                     step: 2,
                     child: MainTabRow(
-                      tabs: [MainTab(id: '', label: tr('전체'), icon: Icons.view_sidebar_outlined)],
+                      tabs: [MainTab(id: '', label: tr('전체'), icon: dirLayoutIcon(horizontal: false))],
                       selected: '',
                       onSelect: (_) {},
                       onDoubleTap: (_) => back(),
@@ -441,7 +441,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
             final cur = cats.where((c) => c.$1 == _cat).firstOrNull;
             final mainRow = MainTabRow(
               tabs: [
-                MainTab(id: '', label: tr('전체'), icon: Icons.apps),
+                MainTab(id: '', label: tr('전체'), icon: dirLayoutIcon(horizontal: true)), // 지금 모양 = 가로
                 for (final (id, ch, e) in cats)
                   MainTab(
                     id: id,
@@ -915,6 +915,7 @@ CoachTour get searchTour => CoachTour('search', tr('검색'), [
   CoachStep(Icons.photo_camera_outlined, tr('카메라'), tr('카메라나 바코드 그리고 앨범 사진으로 상품을 찾을 수 있어요.')),
   CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
   CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('결과를 격자나 목록으로 볼 수 있어요.')),
+  CoachStep(Icons.horizontal_split_outlined, tr('가로 · 세로'), tr('맨 앞 탭을 두 번 누르면 목록이 가로 줄과 세로 목록으로 바뀌어요.')),
   CoachStep(Icons.account_tree_outlined, tr('기체별 묶음'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
   CoachStep(Icons.manage_search, tr('설명 검색'), tr('「빨간 자쿠」처럼 생김새를 적어도 찾을 수 있어요.'), card: true),
   CoachStep(Icons.toys_outlined, tr('레고 범위'), tr('레고 채널에서는 최근 정식 세트만 볼지 전부 볼지 고를 수 있어요.')),

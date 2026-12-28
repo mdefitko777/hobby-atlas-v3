@@ -17,6 +17,7 @@ import '../api.dart';
 import '../channels.dart';
 import '../data/tag_atlas.dart' show TagGame, TagGameInfo;
 import '../l10n/l10n.dart';
+import '../marks.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart';
 import 'b_search_screen.dart' show SearchScope;
@@ -111,6 +112,82 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
               test: (k) => k.franchiseId == ch,
             ),
     );
+    final store = Marks.of(context).store; // 가로 ↔ 세로가 바뀌면 다시 그린다
+    // G0-6 묶음 목록이 있는 도감(베이 · 태그 빼고)은 채널 탭 아이콘 = 지금 모양, 두 번 누르면 가로 ↔ 세로 (2026-12-28 주인)
+    bool flips(String id) => id != 'beyblade';
+    final rowMode = store.guideDirRow;
+    final merged = rowMode && tag == null && ch != null && flips(ch);
+    final tabs = [
+      for (final id in channel == allChannelId ? myChannels : [channel]) ...[
+        MainTab(
+          id: id,
+          label: tr(channelOf(id).label),
+          icon: dirLayoutIcon(horizontal: !flips(id) || rowMode),
+        ),
+        if (id == 'pokemon')
+          for (final g in TagGame.values)
+            MainTab(id: 'tag:${g.name}', label: g.label, image: tagGameCover(g), icon: Icons.style_outlined),
+      ],
+    ];
+    final selectedTab = tag != null ? 'tag:${tag.name}' : ch ?? '';
+    void pick(String id) => setState(() {
+      // STATE: 큰 탭 → 그 채널 도감 · 태그 도감
+      if (id.startsWith('tag:')) {
+        _tag = TagGame.values.byName(id.substring(4));
+        _picked = 'pokemon';
+      } else {
+        _tag = null;
+        _picked = id;
+      }
+    });
+    void flip(String id) {
+      if (!id.startsWith('tag:') && flips(id)) store.setGuideDirRow(!store.guideDirRow); // STATE: 세로 ↔ 가로 (기기 저장)
+    }
+
+    final filterButton = ListenableBuilder(
+      listenable: _filter,
+      builder: (context, _) => FilterButton(
+        count: _filter.filter.count,
+        onTap: ch == null
+            ? null
+            : () async {
+                await _filter.openSheet(context); // STATE: 도감 필터 → 칸
+                if (mounted) setState(() {});
+              },
+      ),
+    );
+    Widget body = tag != null
+        ? TagAtlasScreen(key: ValueKey('guide-tag-${tag.name}'), game: tag, embedded: true) // G0-5
+        : ch == null
+        ? EmptyView(
+            icon: Icons.auto_awesome_mosaic_outlined,
+            message: tr('내 채널이 비어 있어요'),
+            detail: tr('채널 관리에서 채널을 추가하면 도감을 볼 수 있어요'),
+          )
+        : GuideView(
+            // G0-4
+            key: ValueKey('guide-$ch'),
+            channel: ch,
+            myChannels: widget.myChannels,
+            onPickChannel: selectChannel,
+            loaders: widget.loaders,
+            filter: _filter,
+          );
+    // 늘 같은 자리에 둔다 — 가로 ↔ 세로를 바꿔도 아래 도감(고른 작품 · 스크롤)이 새로 만들어지지 않게
+    MainTabItem item(MainTab t) => MainTabItem(
+      tab: t,
+      selected: t.id == selectedTab,
+      underline: false, // 같은 줄의 고른 작품 로고가 밑줄
+      onTap: () => pick(t.id),
+      onDoubleTap: () => flip(t.id),
+    );
+    body = SideRowSlots(
+      // G0-6 가로일 때는 큰 탭 줄을 따로 두지 않는다: 맨 앞 = 지금 채널 탭(고정), 뒤 = 작품 로고 … (포켓몬은 태그 탭), 끝 = 필터
+      leading: merged ? item(tabs.firstWhere((t) => t.id == ch)) : null,
+      tail: merged ? [for (final t in tabs.where((t) => t.id.startsWith('tag:'))) item(t)] : const [],
+      trailing: merged ? filterButton : null,
+      child: body,
+    );
     return Column(
       children: [
         ChannelHeader(
@@ -121,65 +198,20 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
           onSelect: selectChannel,
           onMyChannelsChanged: widget.onMyChannelsChanged,
         ),
-        CollapsingHeader(
-          step: 2,
-          child: MainTabRow(
-            // G0-2 큰 탭: '전체'면 내 채널, 채널을 골랐으면 그 채널 하나 — G0-3 필터는 그 줄 오른쪽 끝.
-            // G0-5 포켓몬 바로 뒤에 태그 도감 로고 탭 (MEZASTAR · Frienda) — 누르면 그 도감이 이 자리에
-            tabs: [
-              for (final id in channel == allChannelId ? myChannels : [channel]) ...[
-                MainTab(id: id, label: tr(channelOf(id).label), icon: Icons.auto_awesome_mosaic_outlined),
-                if (id == 'pokemon')
-                  for (final g in TagGame.values)
-                    MainTab(id: 'tag:${g.name}', label: g.label, image: tagGameCover(g), icon: Icons.style_outlined),
-              ],
-            ],
-            selected: tag != null ? 'tag:${tag.name}' : ch ?? '',
-            onSelect: (id) => setState(() {
-              // STATE: 큰 탭 → 그 채널 도감 · 태그 도감
-              if (id.startsWith('tag:')) {
-                _tag = TagGame.values.byName(id.substring(4));
-                _picked = 'pokemon';
-              } else {
-                _tag = null;
-                _picked = id;
-              }
-            }),
-            trailing: tag != null
-                ? null // 태그 도감은 제 줄에 필터가 있다
-                : ListenableBuilder(
-                    listenable: _filter,
-                    builder: (context, _) => FilterButton(
-                      count: _filter.filter.count,
-                      onTap: ch == null
-                          ? null
-                          : () async {
-                              await _filter.openSheet(context); // STATE: 도감 필터 → 칸
-                              if (mounted) setState(() {});
-                            },
-                    ),
-                  ),
+        if (!merged)
+          CollapsingHeader(
+            step: 2,
+            child: MainTabRow(
+              // G0-2 큰 탭: '전체'면 내 채널, 채널을 골랐으면 그 채널 하나 — G0-3 필터는 그 줄 오른쪽 끝.
+              // G0-5 포켓몬 바로 뒤에 태그 도감 로고 탭 (MEZASTAR · Frienda) — 누르면 그 도감이 이 자리에
+              tabs: tabs,
+              selected: selectedTab,
+              onSelect: pick,
+              onDoubleTap: flip,
+              trailing: tag != null ? null : filterButton, // 태그 도감은 제 줄에 필터가 있다
+            ),
           ),
-        ),
-        Expanded(
-          child: tag != null
-              ? TagAtlasScreen(key: ValueKey('guide-tag-${tag.name}'), game: tag, embedded: true) // G0-5
-              : ch == null
-              ? EmptyView(
-                  icon: Icons.auto_awesome_mosaic_outlined,
-                  message: tr('내 채널이 비어 있어요'),
-                  detail: tr('채널 관리에서 채널을 추가하면 도감을 볼 수 있어요'),
-                )
-              : GuideView(
-                  // G0-4
-                  key: ValueKey('guide-$ch'),
-                  channel: ch,
-                  myChannels: widget.myChannels,
-                  onPickChannel: selectChannel,
-                  loaders: widget.loaders,
-                  filter: _filter,
-                ),
-        ),
+        Expanded(child: body),
       ],
     );
   }

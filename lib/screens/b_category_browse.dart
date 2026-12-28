@@ -432,6 +432,7 @@ class _CategoryBrowseState extends State<_CategoryBrowse> {
 CoachTour categoryBrowseTour({required bool era}) =>
     CoachTour(era ? 'browse-era' : 'browse-kind', era ? tr('세대') : tr('종류'), [
       CoachStep(Icons.menu_open, tr('묶음'), tr('왼쪽 묶음을 누르면 그 묶음의 칸만 보이고 밀어서 펴고 접을 수 있어요.')),
+      CoachStep(Icons.vertical_split_outlined, tr('가로 · 세로'), tr('맨 앞 탭을 두 번 누르면 목록이 가로 줄과 세로 목록으로 바뀌어요.')),
       if (era) ...[
         CoachStep(Icons.auto_awesome_mosaic_outlined, tr('시대'), tr('건담은 시대별 작품으로 나뉘고 칸 그림은 공식 작품 로고예요.'), card: true),
         CoachStep(Icons.layers_outlined, tr('세대'), tr('포켓몬은 세대로 나뉘고 Fate와 아머드 코어는 작품으로 나뉘어요.'), card: true),

@@ -151,6 +151,7 @@ const _tagGroup = '태그';
 /// G-2 세계관 도감 안내 — 묶음 목록 · 칸
 CoachTour get worldGuideTour => CoachTour('world-guide', tr('도감'), [
   guideDirStep,
+  dirFlipStep,
   CoachStep(Icons.chevron_right, tr('칸'), tr('칸을 누르면 같은 종류의 상품을 모두 볼 수 있어요.'), card: true),
 ]);
 
