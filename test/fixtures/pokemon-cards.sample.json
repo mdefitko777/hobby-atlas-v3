@@ -1,0 +1,93 @@
+{
+ "atlas/pokemon-cards-kr.json": {
+  "region": "KR",
+  "sets": [
+   {
+    "id": "kr-2025001",
+    "name": "스칼렛&바이올렛 확장팩 「배틀파트너즈」",
+    "date": "2025-02-20",
+    "cover": "",
+    "cards": [
+     {
+      "id": "BS2025001001",
+      "no": "001/100",
+      "name": "캐터피",
+      "rarity": "C",
+      "img": "https://pokemoncard.co.kr/public-assets/home/data/cards.image_www/data/wmimages/SV/SV9/SV9_001.webp",
+      "dex": 10,
+      "kind": "기본 포켓몬",
+      "hp": 50,
+      "illust": "Shimaris Yukichi"
+     },
+     {
+      "id": "BS2025001025",
+      "no": "025/100",
+      "name": "피카츄",
+      "rarity": "C",
+      "img": "https://pokemoncard.co.kr/public-assets/home/data/cards.image_www/data/wmimages/SV/SV9/SV9_025.webp",
+      "dex": 25,
+      "kind": "기본 포켓몬",
+      "hp": 60,
+      "illust": ""
+     }
+    ]
+   },
+   {
+    "id": "kr-2024001",
+    "name": "샤이니트레저 ex",
+    "date": "",
+    "cover": "",
+    "cards": [
+     {
+      "id": "BS2024001001",
+      "no": "001/190",
+      "name": "이상해씨",
+      "rarity": "C",
+      "img": "https://pokemoncard.co.kr/x/SV/SV4a/SV4a_001.webp",
+      "dex": 1
+     }
+    ]
+   }
+  ]
+ },
+ "atlas/pokemon-cards-jp.json": {
+  "region": "JP",
+  "sets": [
+   {
+    "id": "jp-SV9",
+    "name": "バトルパートナーズ",
+    "date": "2025-01-24",
+    "cover": "",
+    "cards": [
+     {
+      "id": "SV9-001",
+      "no": "001",
+      "name": "キャタピー",
+      "img": "https://assets.tcgdex.net/ja/SV/SV9/001/low.webp",
+      "dex": 10
+     }
+    ]
+   }
+  ]
+ },
+ "atlas/pokemon-cards-us.json": {
+  "region": "US",
+  "sets": [
+   {
+    "id": "us-sv09",
+    "name": "Journey Together",
+    "date": "2025-03-28",
+    "cover": "",
+    "cards": [
+     {
+      "id": "sv09-001",
+      "no": "001",
+      "name": "Caterpie",
+      "img": "https://assets.tcgdex.net/en/sv/sv09/001/low.webp",
+      "dex": 10
+     }
+    ]
+   }
+  ]
+ }
+}

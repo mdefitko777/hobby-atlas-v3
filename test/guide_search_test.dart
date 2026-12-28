@@ -136,10 +136,12 @@ void main() {
     );
     expect(find.byKey(const ValueKey('main-tab-tag:mezastar')), findsOneWidget);
     expect(find.byKey(const ValueKey('main-tab-tag:frienda')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('main-tab-tag:mezastar'))); // 포켓몬 도감 · 카드 탭 뒤
     await tester.tap(find.byKey(const ValueKey('main-tab-tag:mezastar')));
     await _settle(tester);
     expect(find.byType(GuideView), findsNothing);
     expect(tester.widget<TagAtlasScreen>(find.byType(TagAtlasScreen)).embedded, isTrue);
+    await tester.ensureVisible(find.byKey(const ValueKey('main-tab-gundam')));
     await tester.tap(find.byKey(const ValueKey('main-tab-gundam')));
     await _settle(tester);
     expect(find.byType(TagAtlasScreen), findsNothing);

@@ -1,0 +1,139 @@
+# 포켓몬 카드 도감 (한국) — pokemoncard.co.kr (robots.txt: Allow /) 공개 화면만 읽는다. 1초에 한 번.
+# 카드 목록 검색은 화면 안 요청이라 막혀 있어(접근불가) 쓰지 않고, 카드 화면 주소의 번호 규칙으로 하나씩 읽는다:
+#   /cards/detail/BS<연도><탄 3자리><번호 3자리>  — 없는 번호는 빈 화면 (15 KB 쯤)
+#   1) 카드: 이름 · 번호/총수 · 등급 · 확장팩 이름 · 그림 · 도감 번호 · 카드 종류 · HP
+#   2) 제품 /card/<번호>: 이름 · 발매일 · 첫 그림 (확장팩 표지)
+# 결과: <작업 폴더>/kr_state.json (이어 받기) → --build 로 pokemon-cards-kr.json
+# 쓰기: python tool/cards_kr.py <작업 폴더> [--years 2023-2026] [--products 700-1010] [--build <내보낼 파일>]
+import html, json, os, re, sys, time, urllib.parse, urllib.request
+
+WORK = sys.argv[1]
+args = sys.argv[2:]
+opt = lambda k, d=None: args[args.index(k) + 1] if k in args else d
+BASE = 'https://pokemoncard.co.kr'
+UA = 'hobby-atlas-tool (+https://github.com/mdefitko777/Gunpula)'
+os.makedirs(WORK, exist_ok=True)
+STATE = os.path.join(WORK, 'kr_state.json')
+state = json.load(open(STATE, encoding='utf-8')) if os.path.exists(STATE) else {}
+state.setdefault('products', {})
+state.setdefault('cards', {})
+state.setdefault('missing', [])
+missing = set(state['missing'])
+_last = [0.0]
+
+
+def get(path):
+    wait = 1.0 - (time.time() - _last[0])
+    if wait > 0: time.sleep(wait)
+    _last[0] = time.time()
+    req = urllib.request.Request(BASE + path, headers={'User-Agent': UA})
+    for i in range(3):
+        try:
+            return urllib.request.urlopen(req, timeout=40).read().decode('utf-8', 'replace')
+        except Exception as e:  # noqa: BLE001
+            if i == 2:
+                print('fail', path, e, flush=True)
+                return None
+            time.sleep(5)
+
+
+def lines_of(s):
+    i = s.find('<body')
+    t = re.sub(r'<script.*?</script>|<style.*?</style>', '', s[i:], flags=re.S)
+    t = re.sub(r'<[^>]+>', '\n', t)
+    return [l.strip() for l in html.unescape(t).split('\n') if l.strip()]
+
+
+def save():
+    state['missing'] = sorted(missing)
+    json.dump(state, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
+
+
+RARITY = re.compile(r'^(C|U|R|RR|RRR|AR|SR|SAR|UR|HR|ACE|CHR|CSR|S|SSR|K|A|TR|PR|MUR|MA|BWR|IR|SIR|-)$')
+
+
+def card(cid):
+    """카드 하나 — 없으면 None"""
+    if cid in state['cards']: return state['cards'][cid]
+    if cid in missing: return None
+    s = get(f'/cards/detail/{cid}')
+    if s is None: return None
+    img = re.search(r'src="([^"]+)"\s+class="feature_image"', s)
+    if not img:
+        missing.add(cid)
+        return None
+    L = lines_of(s)
+    d = {'img': html.unescape(img.group(1)).split('?')[0]}
+    st = re.search(r'class="search_href">([^<]+)<', s)
+    if st: d['set'] = html.unescape(st.group(1)).strip()
+    for j, l in enumerate(L):
+        if 'num' not in d and re.fullmatch(r'[A-Za-z]*\d+\s*/\s*[A-Za-z-]*\d+|\d+', l) and j < 40 and j > 10:
+            d['num'] = l.replace(' ', '')
+            if j + 1 < len(L) and RARITY.match(L[j + 1]): d['rarity'] = L[j + 1]
+        if l == '일러스트' and j + 2 < len(L) and 'name' not in d:
+            d['illust'] = L[j + 1]
+            d['name'] = L[j + 2]
+        if l.startswith('HP') and l[2:].strip().isdigit() and 'hp' not in d: d['hp'] = int(l[2:])
+        if l.startswith('카드 종류 :'): d['kind'] = l.split(':', 1)[1].strip()
+        m = re.match(r'No\.\s*(\d+)', l)
+        if m and 'dex' not in d: d['dex'] = int(m.group(1))
+    state['cards'][cid] = d
+    return d
+
+
+if '--build' not in args:
+    # 1) 카드 — 연도마다 탄 001 부터, 번호는 3장 연속 없을 때까지, 탄은 3개 연속 없을 때까지
+    y0, y1 = [int(x) for x in opt('--years', '2023-2026').split('-')]
+    for y in range(y1, y0 - 1, -1):  # 새 연도부터
+        gone = 0
+        for st in range(1, 60):
+            got, miss = 0, 0
+            for n in range(1, 1000):
+                if card(f'BS{y}{st:03d}{n:03d}'):
+                    got += 1
+                    miss = 0
+                else:
+                    miss += 1
+                    if miss >= (3 if got else 1): break
+            print('set', y, st, got, flush=True)
+            save()
+            gone = 0 if got else gone + 1
+            if gone >= 3: break
+    # 2) 제품 (표지 · 발매일)
+    p0, p1 = [int(x) for x in opt('--products', '700-1010').split('-')]
+    for n in range(p0, p1 + 1):
+        if str(n) in state['products']: continue
+        s = get(f'/card/{n}')
+        if s is None: continue
+        L = lines_of(s)
+        m = re.search(r'cards\?s=([^"\']+)', s)
+        name = urllib.parse.unquote(html.unescape(m.group(1))) if m else ''
+        date = L[L.index('발매일') + 1] if '발매일' in L and L.index('발매일') + 1 < len(L) else ''
+        imgs = re.findall(r'<img src="(/s3\.php\?key=[^"]+)"', s)
+        state['products'][str(n)] = {'name': name, 'date': date, 'img': html.unescape(imgs[0]) if imgs else ''}
+        if n % 20 == 0:
+            save()
+            print('product', n, name, date, flush=True)
+    save()
+    print('done', len(state['cards']), 'cards', flush=True)
+else:
+    # 내보내기: 탄(확장팩)마다 묶고, 표지는 같은 이름의 제품 그림
+    out = opt('--build')
+    by_name = {p['name']: p for p in state['products'].values() if p['name']}
+    sets = {}
+    for cid, d in sorted(state['cards'].items()):
+        key = cid[2:9]  # 연도 + 탄
+        s = sets.setdefault(key, {'id': f'kr-{key}', 'name': d.get('set', ''), 'cards': []})
+        if not s['name'] and d.get('set'): s['name'] = d['set']
+        s['cards'].append({'id': cid, 'no': d.get('num', ''), 'name': d.get('name', ''), 'rarity': d.get('rarity', ''),
+                           'img': BASE + d['img'] if d['img'].startswith('/') else d['img'], 'dex': d.get('dex', 0),
+                           'kind': d.get('kind', ''), 'hp': d.get('hp', 0), 'illust': d.get('illust', '')})
+    result = []
+    for key, s in sorted(sets.items(), reverse=True):
+        p = by_name.get(s['name'], {})
+        s['date'] = p.get('date', '')
+        s['cover'] = BASE + p['img'] if p.get('img') else ''
+        result.append(s)
+    json.dump({'region': 'KR', 'source': BASE, 'sets': result}, open(out, 'w', encoding='utf-8'), ensure_ascii=False,
+              separators=(',', ':'))
+    print(len(result), 'sets', sum(len(s['cards']) for s in result), 'cards →', out)

@@ -96,8 +96,13 @@ const auxChannel = {
 const pokedexFile = 'atlas/pokedex.json';
 const pokedexNamesFile = 'atlas/pokedex-names.json';
 
-/// 화면을 처음 열 때만 받아 기기에 두는 큰 파일 (매일 확인에서 빠진다): 도감 설명(말마다) · 기술 · 나오는 곳
-const lazyAuxFiles = ['atlas/pokedex-text-', 'atlas/pokedex-moves.json', 'atlas/pokedex-where.json'];
+/// 화면을 처음 열 때만 받아 기기에 두는 큰 파일 (매일 확인에서 빠진다): 도감 설명(말마다) · 기술 · 나오는 곳 · 카드
+const lazyAuxFiles = [
+  'atlas/pokedex-text-',
+  'atlas/pokedex-moves.json',
+  'atlas/pokedex-where.json',
+  'atlas/pokemon-cards-', // 카드 도감 (지역마다, lib/data/pokemon_cards.dart)
+];
 
 /// [channels] 를 볼 때 받을 보조 파일 (auxFiles 순서 그대로)
 List<String> auxFilesFor(Iterable<String> channels) => [

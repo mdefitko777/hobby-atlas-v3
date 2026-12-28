@@ -45,8 +45,8 @@ bool guideDirOpen(BuildContext context) => Marks.maybeRead(context)?.store.guide
 
 void setGuideDirOpen(BuildContext context, bool open) => Marks.maybeRead(context)?.store.setGuideDirOpen(open);
 
-/// 도감의 처음 모양 — 베이 · 태그는 가로 줄(블레이더 그림 · 탄), 나머지는 세로 목록
-bool guideRowDefault(String key) => key == 'beyblade' || key.startsWith('tag:');
+/// 도감의 처음 모양 — 베이 · 태그 · 카드는 가로 줄(블레이더 그림 · 탄 · 확장팩 표지), 나머지는 세로 목록
+bool guideRowDefault(String key) => key == 'beyblade' || key == 'cards' || key.startsWith('tag:');
 
 /// 그 도감이 지금 가로 줄인지 ([key] = 채널 id · tag:mezastar · tag:frienda)
 bool guideRowOf(BuildContext context, String key, {bool listen = false}) {

@@ -8,7 +8,7 @@
 // │ G-8b │ PokemonDetailScreen                │ 위 큰 그림 · 이름 · 타입 + 정보 · 배틀 · 서식지 · 수집 │
 // │ G-8c │ _InfoTab                           │ 도감 설명(게임마다) · 진화 · 키 · 몸무게 · 특성 · 알 그룹 · 프로필 │
 // │ G-8d │ _BattleTab                         │ 종족값 육각형 · 상성 · 계산 · 성격 · 기술 · 공격 범위 │
-// │ G-8e │ _WhereTab                          │ 게임마다 나오는 곳 · Lv · 포획률 · 이로치 · 다른 게임 │
+// │ G-8e │ _WhereTab                          │ 게임마다 나오는 곳 · Lv · 포획률 · 색이 다른 포켓몬 · 다른 게임 │
 // │ G-8f │ _CollectTab                        │ 이 포켓몬의 MEZASTAR · Frienda 태그 · 상품          │
 // └──────┴───────────────────────────────────┴───────────────────────────────────────────┘
 // 도감 글(이름 · 설명 · 타입 …)은 네 말에서 고른다 (위 번역 아이콘, UserStore.dexLang). 화면 글은 앱 말 그대로.
@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 
 import '../../api.dart';
 import '../../data/pokedex.dart';
+import '../../data/pokemon_cards.dart';
 import '../../data/tag_atlas.dart';
 import '../../json_util.dart';
 import '../../l10n/l10n.dart';
@@ -27,6 +28,7 @@ import '../../theme.dart';
 import '../../widgets.dart';
 import '../d_kit_detail_screen.dart' show openKitDetail;
 import '../r_mezastar_screen.dart' show showTagSheet, tagGameCover;
+import 'card_guide.dart' show PokeCardTile, showPokeCardSheet;
 import 'guide_parts.dart';
 
 /// 지금 도감 글 말 (고른 것이 없으면 화면 말)
@@ -541,8 +543,8 @@ class _PokemonDetailScreenState extends State<PokemonDetailScreen> {
                 key: const ValueKey('dex-shiny'),
                 icon: _shiny ? Icons.auto_awesome : Icons.auto_awesome_outlined,
                 color: _shiny ? Gp.accent : null,
-                tip: tr('이로치'),
-                onTap: () => setState(() => _shiny = !_shiny), // STATE: 이로치 그림
+                tip: tr('색이 다른 포켓몬'),
+                onTap: () => setState(() => _shiny = !_shiny), // STATE: 색이 다른 포켓몬 그림
               ),
               const Spacer(),
               for (final s in styles)
@@ -1745,7 +1747,7 @@ class _WhereTabState extends State<_WhereTab> {
             label: tr('포획률'),
             value: '${m.catchRate} · ${(dexCatchChance(m.catchRate) * 100).toStringAsFixed(1)}%',
           ),
-          _DexRow(icon: Icons.auto_awesome_outlined, label: tr('이로치'), value: '1 / 4096'),
+          _DexRow(icon: Icons.auto_awesome_outlined, label: tr('색이 다른 포켓몬'), value: '1 / 4096'),
           _DexRow(icon: Icons.public, label: tr('나오는 게임'), value: '${versions.length}'),
         ],
       );
@@ -1768,6 +1770,7 @@ class _CollectTab extends StatefulWidget {
 class _CollectTabState extends State<_CollectTab> {
   late final Future<List<TagBook>> _tags = TagAtlas.all();
   late final Future<List<Kit>> _kits = widget.loaders.kits(const ['pokemon']).catchError((_) => <Kit>[]);
+  late final Future<List<CardBook>> _cards = PokemonCards.all().catchError((_) => <CardBook>[]);
 
   /// 상품 이름에 이 포켓몬 이름이 들었나 — 두 글자 이하 이름(뮤 · 삐 …)은 한 낱말일 때만
   bool _named(Kit k) {
@@ -1780,17 +1783,54 @@ class _CollectTabState extends State<_CollectTab> {
     return false;
   }
 
+  late final Future<(List<TagBook>, List<Kit>, List<CardBook>)> _all = Future.wait([
+    _tags,
+    _kits,
+    _cards,
+  ]).then((v) => (v[0] as List<TagBook>, v[1] as List<Kit>, v[2] as List<CardBook>));
+
   @override
-  Widget build(BuildContext context) => FutureBuilder<(List<TagBook>, List<Kit>)>(
-    future: Future.wait([_tags, _kits]).then((v) => (v[0] as List<TagBook>, v[1] as List<Kit>)),
+  Widget build(BuildContext context) => FutureBuilder<(List<TagBook>, List<Kit>, List<CardBook>)>(
+    future: _all,
     builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) return const LoadingView();
-      final (books, kits) = snap.data ?? (const <TagBook>[], const <Kit>[]);
+      final (books, kits, cardBooks) = snap.data ?? (const <TagBook>[], const <Kit>[], const <CardBook>[]);
       final mine = [
         for (final k in kits)
           if (_named(k)) k,
       ];
       final sections = <Widget>[];
+      // 포켓몬 카드 (지역 순서: 한국 → 일본 → 대만 → 중국 → 미국, 새 확장팩부터)
+      final pcards = [
+        for (final b in cardBooks)
+          for (final c in b.cards)
+            if (c.dex == widget.mon.id) c,
+      ];
+      if (pcards.isNotEmpty) {
+        sections.add(
+          _section(
+            key: const ValueKey('dex-collect-cards'),
+            icon: Icons.style_outlined,
+            title: tr('포켓몬 카드'),
+            count: pcards.length,
+            child: SizedBox(
+              height: 130,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: pcards.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, i) => SizedBox(
+                  width: 93,
+                  child: PokeCardTile(
+                    card: pcards[i],
+                    onTap: () => showPokeCardSheet(context, pcards[i], loaders: widget.loaders),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       for (final g in TagGame.values) {
         final seen = <String>{};
         final cards = [

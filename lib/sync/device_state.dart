@@ -85,6 +85,8 @@ const List<DeviceSection> builtInDeviceSections = [
   DeviceSection.set('guide_manual_lit', intItems: true),
   DeviceSection.set('tag_owned'),
   DeviceSection.set('tag_liked'),
+  DeviceSection.set('card_liked'), // 포켓몬 카드 도감 ♡ · 구매함 (lib/data/pokemon_cards.dart)
+  DeviceSection.set('card_owned'),
   DeviceSection.set('dex_liked', intItems: true), // 포켓몬 도감 ♡ (lib/data/pokedex.dart). 도감 글 말(dex_lang)은 기기에만
   DeviceSection.map('tag_counts'),
   DeviceSection.map('tag_hearts'), // 태그 하트 (호감도) — 태그마다 늦은 쪽

@@ -116,6 +116,10 @@ class UserStore extends ChangeNotifier
   /// 포켓몬 도감 ♡ (도감 번호) — 상세 위 하트
   final Set<int> dexLiked = {};
 
+  /// 포켓몬 카드 도감 ♡ · 구매함 (kr:BS… · jp:SV9-001 …)
+  final Set<String> cardLiked = {};
+  final Set<String> cardOwned = {};
+
   /// 포켓몬 도감 글 말 (ko · zh · ja · en, 빈 값 = 화면 말) — 상세 위 번역 아이콘
   String dexLang = '';
 
@@ -261,6 +265,12 @@ class UserStore extends ChangeNotifier
       ..clear()
       ..addAll(jList(local['dex_liked']).whereType<num>().map((n) => n.toInt()));
     dexLang = jStr(local['dex_lang']);
+    cardLiked
+      ..clear()
+      ..addAll(jList(local['card_liked']).whereType<String>());
+    cardOwned
+      ..clear()
+      ..addAll(jList(local['card_owned']).whereType<String>());
     typeDirColumn = local['type_dir_column'] == true;
     calendarMonthOpen = local['calendar_month_open'] == true;
     final edge = jMap(local['tag_edge']);
@@ -329,6 +339,8 @@ class UserStore extends ChangeNotifier
       if (guideFlipped.isNotEmpty) 'guide_flipped': guideFlipped.toList()..sort(),
       if (dexLiked.isNotEmpty) 'dex_liked': dexLiked.toList()..sort(),
       if (dexLang.isNotEmpty) 'dex_lang': dexLang,
+      if (cardLiked.isNotEmpty) 'card_liked': cardLiked.toList()..sort(),
+      if (cardOwned.isNotEmpty) 'card_owned': cardOwned.toList()..sort(),
       if (typeDirColumn) 'type_dir_column': true,
       if (calendarMonthOpen) 'calendar_month_open': true,
       if (tagEdgeOn || tagEdgeAsked)
@@ -591,6 +603,16 @@ class UserStore extends ChangeNotifier
 
   void toggleDexLiked(int id) {
     if (!dexLiked.remove(id)) dexLiked.add(id);
+    _changed();
+  }
+
+  void toggleCardLiked(String id) {
+    if (!cardLiked.remove(id)) cardLiked.add(id);
+    _changed();
+  }
+
+  void toggleCardOwned(String id) {
+    if (!cardOwned.remove(id)) cardOwned.add(id);
     _changed();
   }
 
