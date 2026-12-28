@@ -15,6 +15,7 @@ import 'package:hobby_atlas/screens/g_guide_tab.dart';
 import 'package:hobby_atlas/screens/g_guide_view.dart';
 import 'package:hobby_atlas/screens/guide/guide_search.dart';
 import 'package:hobby_atlas/screens/j_announcement_screen.dart' show AnnouncementPager;
+import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagAtlasScreen;
 import 'package:hobby_atlas/theme.dart';
 import 'package:hobby_atlas/widgets.dart';
 
@@ -119,6 +120,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('main-tab-beyblade')));
     await _settle(tester);
     expect(tester.widget<GuideView>(find.byType(GuideView)).channel, 'beyblade');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('G0-5 포켓몬 뒤 MEZASTAR · Frienda 로고 탭 → 태그 도감이 이 자리에 · 다른 채널이면 사라짐', (tester) async {
+    await _pump(
+      tester,
+      Scaffold(
+        body: GuideTabScreen(
+          myChannels: const ['gundam', 'pokemon'],
+          onMyChannelsChanged: (_) {},
+          loaders: fakeLoaders,
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('main-tab-tag:mezastar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('main-tab-tag:frienda')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('main-tab-tag:mezastar')));
+    await _settle(tester);
+    expect(find.byType(GuideView), findsNothing);
+    expect(tester.widget<TagAtlasScreen>(find.byType(TagAtlasScreen)).embedded, isTrue);
+    await tester.tap(find.byKey(const ValueKey('main-tab-gundam')));
+    await _settle(tester);
+    expect(find.byType(TagAtlasScreen), findsNothing);
+    expect(tester.widget<GuideView>(find.byType(GuideView)).channel, 'gundam');
     expect(tester.takeException(), isNull);
   });
 

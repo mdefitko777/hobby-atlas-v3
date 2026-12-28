@@ -792,8 +792,18 @@ class _SquareChecks extends StatelessWidget {
 // ── R 태그 도감 화면 ───────────────────────────────────────────────────────────────
 
 class TagAtlasScreen extends StatefulWidget {
-  const TagAtlasScreen({super.key, required this.game, this.region, this.query = '', this.setId});
+  const TagAtlasScreen({
+    super.key,
+    required this.game,
+    this.region,
+    this.query = '',
+    this.setId,
+    this.embedded = false,
+  });
   final TagGame game;
+
+  /// 도감 탭 안에 바로 (위 줄 없이 — 탭 줄이 로고, 2026-12-28 대개편 §4)
+  final bool embedded;
 
   /// KR · JP · HK · TW (메자스타)
   final String? region;
@@ -853,10 +863,41 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     return _query.isNotEmpty ? null : b.defaultSet;
   }
 
+  Widget _content(UserStore store) => FutureBuilder<TagBook>(
+    future: _future,
+    builder: (context, snap) {
+      if (snap.connectionState != ConnectionState.done) return const LoadingView(); // R-9
+      if (snap.hasError) {
+        return ErrorView(
+          message: '${snap.error}',
+          onRetry: () => setState(() => _future = TagAtlas.book(widget.game, _region)),
+        );
+      }
+      // R-5c 프렌다 그림이 도착하면 칸을 다시 그린다
+      return ListenableBuilder(listenable: FriendaImages.instance, builder: (context, _) => _body(snap.data!, store));
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final store = Marks.of(context).store; // 좋아요 · 구매함이 바뀌면 다시 그린다
     final picked = _picked;
+    if (widget.embedded) {
+      // 도감 탭 안: 위 줄 없이 내용 + (하트 고르는 중이면) 아래 하트 줄
+      return Column(
+        children: [
+          Expanded(child: _content(store)),
+          if (picked != null)
+            HeartBulkBar(
+              count: picked.length,
+              onPick: (n) {
+                applyHearts(context, picked, n);
+                setState(() => _picked = null); // STATE: 하트 → 고르기 끝
+              },
+            ),
+        ],
+      );
+    }
     return PopScope(
       canPop: picked == null,
       onPopInvokedWithResult: (did, _) {
@@ -894,23 +935,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                   setState(() => _picked = null); // STATE: 하트 → 고르기 끝
                 },
               ),
-        body: FutureBuilder<TagBook>(
-          future: _future,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) return const LoadingView(); // R-9
-            if (snap.hasError) {
-              return ErrorView(
-                message: '${snap.error}',
-                onRetry: () => setState(() => _future = TagAtlas.book(widget.game, _region)),
-              );
-            }
-            // R-5c 프렌다 그림이 도착하면 칸을 다시 그린다
-            return ListenableBuilder(
-              listenable: FriendaImages.instance,
-              builder: (context, _) => _body(snap.data!, store),
-            );
-          },
-        ),
+        body: _content(store),
       ),
     );
   }

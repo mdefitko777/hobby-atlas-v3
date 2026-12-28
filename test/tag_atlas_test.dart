@@ -370,6 +370,19 @@ void main() {
       FriendaImages.fetch = (_) async => null; // 기본: 인터넷 없음 → 공식 아트워크
     });
 
+    testWidgets('도감 탭 안 (embedded): 위 줄 없이 같은 칸 · 지역 탭 · 찾기 (2026-12-28 대개편 §4)', (tester) async {
+      await _pump(
+        tester,
+        const Scaffold(body: TagAtlasScreen(game: TagGame.mezastar, region: 'KR', embedded: true)),
+        UserStore.memory(),
+      );
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(TagCell), findsNWidgets(4));
+      expect(find.byKey(const ValueKey('tag-region-KR')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tag-search-toggle')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('도감: 찾기가 칸을 거르고 · 칸 위 리본 = 구매함 · ♡ = 좋아요 · 칸 누르기 = 상세', (tester) async {
       final store = UserStore.memory();
       await _pump(tester, const TagAtlasScreen(game: TagGame.mezastar, region: 'KR'), store);

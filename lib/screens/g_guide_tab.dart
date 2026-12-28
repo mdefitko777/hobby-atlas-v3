@@ -7,6 +7,7 @@
 // │ G0-2 │ MainTabRow                         │ 셋째 줄 큰 탭: '전체'면 내 채널 → 그 도감 (고르는 칸 없이) │ P06 · P07 │
 // │ G0-3 │ MainTabRow.trailing FilterButton   │ 도감 필터 (상품 필터와 같은 틀, G-9) — 필터는 늘 오른쪽 끝 │ P04 · P07 │
 // │ G0-4 │ GuideView (g_guide_view)           │ 작품 · 세대 → 기체 칸 (G-3 ~ G-8 그대로) │ P01 · P06     │
+// │ G0-5 │ MainTab 로고 + TagAtlasScreen(embedded) │ 포켓몬 뒤 MEZASTAR · Frienda 탭 → 태그 도감이 이 자리에 │ P06 · P04 │
 // └────────────────────────────────────────────────────────────────────────────────┘
 // 전환: 큰 탭 → 같은 자리에서 그 채널 도감(setState). 칸 · 시트 · 상세는 GuideView 그대로.
 // 찾기: 위 줄 🔍 가 이 도감을 범위로 연다 (앱 셸 searchScopeOf).
@@ -14,11 +15,13 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../channels.dart';
+import '../data/tag_atlas.dart' show TagGame, TagGameInfo;
 import '../l10n/l10n.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart';
 import 'b_search_screen.dart' show SearchScope;
 import 'g_guide_view.dart';
+import 'r_mezastar_screen.dart' show TagAtlasScreen, tagGameCover;
 
 class GuideTabScreen extends StatefulWidget {
   const GuideTabScreen({
@@ -52,6 +55,9 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
 
   /// G0-2 '전체' 채널에서 보고 있는 도감 (내 채널 하나)
   String? _picked;
+
+  /// G0-5 포켓몬 옆 태그 도감 탭 (MEZASTAR · Frienda 로고) — 고르면 그 도감이 이 자리에 (null = 채널 도감)
+  TagGame? _tag;
 
   @override
   List<String> get myChannels => widget.myChannels;
@@ -94,6 +100,7 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
   @override
   Widget build(BuildContext context) {
     final ch = _guideChannel;
+    final tag = ch == 'pokemon' ? _tag : null; // 다른 채널로 가면 태그 탭은 없다
     widget.onScope?.call(
       ch == null
           ? null
@@ -117,29 +124,47 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
         CollapsingHeader(
           step: 2,
           child: MainTabRow(
-            // G0-2 큰 탭: '전체'면 내 채널, 채널을 골랐으면 그 채널 하나 — G0-3 필터는 그 줄 오른쪽 끝
+            // G0-2 큰 탭: '전체'면 내 채널, 채널을 골랐으면 그 채널 하나 — G0-3 필터는 그 줄 오른쪽 끝.
+            // G0-5 포켓몬 바로 뒤에 태그 도감 로고 탭 (MEZASTAR · Frienda) — 누르면 그 도감이 이 자리에
             tabs: [
-              for (final id in channel == allChannelId ? myChannels : [channel])
+              for (final id in channel == allChannelId ? myChannels : [channel]) ...[
                 MainTab(id: id, label: tr(channelOf(id).label), icon: Icons.auto_awesome_mosaic_outlined),
+                if (id == 'pokemon')
+                  for (final g in TagGame.values)
+                    MainTab(id: 'tag:${g.name}', label: g.label, image: tagGameCover(g), icon: Icons.style_outlined),
+              ],
             ],
-            selected: ch ?? '',
-            onSelect: (id) => setState(() => _picked = id), // STATE: 큰 탭 → 그 채널 도감
-            trailing: ListenableBuilder(
-              listenable: _filter,
-              builder: (context, _) => FilterButton(
-                count: _filter.filter.count,
-                onTap: ch == null
-                    ? null
-                    : () async {
-                        await _filter.openSheet(context); // STATE: 도감 필터 → 칸
-                        if (mounted) setState(() {});
-                      },
-              ),
-            ),
+            selected: tag != null ? 'tag:${tag.name}' : ch ?? '',
+            onSelect: (id) => setState(() {
+              // STATE: 큰 탭 → 그 채널 도감 · 태그 도감
+              if (id.startsWith('tag:')) {
+                _tag = TagGame.values.byName(id.substring(4));
+                _picked = 'pokemon';
+              } else {
+                _tag = null;
+                _picked = id;
+              }
+            }),
+            trailing: tag != null
+                ? null // 태그 도감은 제 줄에 필터가 있다
+                : ListenableBuilder(
+                    listenable: _filter,
+                    builder: (context, _) => FilterButton(
+                      count: _filter.filter.count,
+                      onTap: ch == null
+                          ? null
+                          : () async {
+                              await _filter.openSheet(context); // STATE: 도감 필터 → 칸
+                              if (mounted) setState(() {});
+                            },
+                    ),
+                  ),
           ),
         ),
         Expanded(
-          child: ch == null
+          child: tag != null
+              ? TagAtlasScreen(key: ValueKey('guide-tag-${tag.name}'), game: tag, embedded: true) // G0-5
+              : ch == null
               ? EmptyView(
                   icon: Icons.auto_awesome_mosaic_outlined,
                   message: tr('내 채널이 비어 있어요'),
