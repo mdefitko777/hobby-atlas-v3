@@ -156,9 +156,6 @@ else:
         p = by_name.get(norm(s['name']), {})
         s['date'] = p.get('date', '')
         s['cover'] = BASE + p['img'] if p.get('img') else ''
-        # 탄 홍보 그림 (가로 큰 그림 — 상품 페이지의 *_bg_* 파일). 없으면 ''
-        bg = next((i for i in p.get('imgs', []) if '_bg_' in i.lower()), '')
-        s['banner'] = BASE + html.unescape(bg) if bg else ''
         result.append(s)
     json.dump({'region': 'KR', 'source': BASE, 'sets': result}, open(out, 'w', encoding='utf-8'), ensure_ascii=False,
               separators=(',', ':'))

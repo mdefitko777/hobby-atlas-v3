@@ -202,24 +202,6 @@ class _CardGuideState extends State<CardGuide> {
                       return CustomScrollView(
                         key: ValueKey('card-grid-${set.id}'),
                         slivers: [
-                          // 탄 홍보 그림 (소안 도감_통일_2 「확장팩 하나」 위 큰 그림)
-                          if (set.banner.isNotEmpty && q.isEmpty)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(Gp.radius),
-                                  child: AspectRatio(
-                                    aspectRatio: 16 / 9,
-                                    child: AppImage(
-                                      set.banner,
-                                      key: ValueKey('card-banner-${set.id}'),
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
                           SliverPadding(
                             padding: EdgeInsets.fromLTRB(8, 4, 8, navClearance(context)),
                             sliver: SliverGrid.builder(

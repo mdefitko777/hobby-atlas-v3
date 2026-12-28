@@ -74,15 +74,12 @@ class CardSet {
     required this.cover,
     required this.cards,
     this.total = 0,
-    this.banner = '',
   });
   final String id;
   final String name;
   final String date;
   final String cover;
 
-  /// 탄 홍보 그림 (가로 큰 그림 — 한국판만, 없으면 '')
-  final String banner;
   final List<PokeCard> cards;
 
   /// 줄 표시용 짧은 이름 — 「」 안 (MEGA 확장팩 「어비스아이」 → 어비스아이)
@@ -94,13 +91,16 @@ class CardSet {
   /// 정규 카드 수 (001/081 의 81) — 그다음 카드가 첫 일러스트 레어
   final int total;
 
-  /// 표지 — 제품 그림, 없으면 첫 일러스트 레어(정규 수 + 1번째), 그것도 없으면 첫 카드.
+  /// 표지 — 제품 그림, 없으면 첫 일러스트 레어(정규 수 + 1번째), 그것도 없으면 첫 카드 (포켓몬이 아니면 첫 포켓몬 카드).
   /// 맨 끝 카드는 금색 카드라 탄마다 비슷해 보여 쓰지 않는다
   String get image {
     if (cover.isNotEmpty) return cover;
     if (cards.isEmpty) return '';
     final n = total > 0 ? total : (int.tryParse(cards.first.no.split('/').last) ?? 0);
-    return (n > 0 && n < cards.length ? cards[n] : cards.first).image;
+    final pick = n > 0 && n < cards.length ? cards[n] : cards.first;
+    // 덱 · 세트는 그 자리가 트레이너스 카드라 세트마다 같은 그림이 된다 → 첫 포켓몬 카드
+    if (pick.dex > 0) return pick.image;
+    return cards.firstWhere((c) => c.dex > 0, orElse: () => pick).image;
   }
 }
 
@@ -122,7 +122,6 @@ class CardBook {
           name: jStr(m['name']),
           date: jStr(m['date']),
           cover: jStr(m['cover']),
-          banner: jStr(m['banner']),
           total: jInt(m['total']),
           cards: [
             for (final c in jList(m['cards']))
