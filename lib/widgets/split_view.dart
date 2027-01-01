@@ -23,8 +23,21 @@ Rect? halfFoldOf(BuildContext context) {
 }
 
 class SplitView extends StatelessWidget {
-  const SplitView({super.key, required this.left, required this.right, this.start, this.end, this.sideWidth = 0});
+  const SplitView({
+    super.key,
+    required this.left,
+    required this.right,
+    this.start,
+    this.end,
+    this.sideWidth = 0,
+    this.full = false,
+    this.cover = false,
+  });
   final Widget left, right;
+
+  /// 왼쪽 칸을 화면 전체로 (도감 · 종류의 ▯ 단추). 오른쪽 칸은 숨기고, [cover] 면 오른쪽 반 위에 덮는다 —
+  /// 왼쪽을 다시 줄이면 칸 수가 달라져 보던 자리를 잃는다 (2027-01-02)
+  final bool full, cover;
 
   /// 두 칸 바깥 왼쪽 · 오른쪽 끝에 붙는 좁은 띠 (넓은 화면 탭 줄 — 앱 셸 [TabSide]). 접힘선 자리는 이만큼 빼고 잰다
   final Widget? start, end;
@@ -51,12 +64,29 @@ class SplitView extends StatelessWidget {
           data: mq.copyWith(size: Size(w, mq.size.height)),
           child: child,
         );
+        final mainW = full ? inner : leftW;
         return Row(
           children: [
             if (start != null) SizedBox(width: sideWidth, child: start),
-            SizedBox(width: leftW, child: sized(leftW, left)),
-            if (fold != null) SizedBox(width: gap) else const VerticalDivider(width: 1),
-            SizedBox(width: rightW, child: sized(rightW, right)),
+            SizedBox(
+              width: inner,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned(left: 0, top: 0, bottom: 0, width: mainW, child: sized(mainW, left)),
+                  if (fold == null && (!full || cover))
+                    Positioned(left: leftW, top: 0, bottom: 0, child: const VerticalDivider(width: 1)),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: rightW,
+                    // 숨겨도 칸 Navigator 는 살려 둔다 — openPage 가 여기에 연다
+                    child: Offstage(offstage: full && !cover, child: sized(rightW, right)),
+                  ),
+                ],
+              ),
+            ),
             if (end != null) SizedBox(width: sideWidth, child: end),
           ],
         );

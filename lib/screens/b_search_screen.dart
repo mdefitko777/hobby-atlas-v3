@@ -398,26 +398,38 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
             }
             final store = Marks.of(context).store;
             if (store.typeDirColumn) {
-              // B-25b 「전체」 두 번 누르기 → 옛 세로 묶음 목록 (왼쪽 묶음 · 오른쪽 분류 칸). 다시 두 번 누르면 가로 로고 줄
-              void back() => store.setTypeDirColumn(false); // STATE: 세로 → 가로 (기기 저장)
+              // B-25b 줄 끝 가로 · 세로 단추 → 옛 세로 묶음 목록 (왼쪽 묶음 · 오른쪽 분류 칸). 다시 누르면 가로 로고 줄
               return Column(
                 children: [
                   CollapsingHeader(
                     step: 2,
                     child: MainTabRow(
-                      tabs: [MainTab(id: '', label: tr('전체'), icon: dirLayoutIcon(horizontal: false))],
+                      tabs: [MainTab(id: '', label: tr('전체'))],
                       selected: '',
                       onSelect: (_) {},
-                      onDoubleTap: (_) => back(),
-                      trailing: ListenableBuilder(
-                        listenable: _tools,
-                        builder: (context, _) => FilterButton(
-                          count: _tools.filter.count,
-                          onTap: () async {
-                            final picked = await pickKitFilterCarry(context, pool: snap.data!, current: _tools.filter);
-                            if (picked != null) _tools.setCarry(picked); // STATE: 필터 → 분류 칸
-                          },
-                        ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DirFlipButton(
+                            horizontal: false,
+                            onTap: () => store.setTypeDirColumn(false), // STATE: 세로 → 가로 (기기 저장)
+                          ),
+                          const PaneFullButton(),
+                          ListenableBuilder(
+                            listenable: _tools,
+                            builder: (context, _) => FilterButton(
+                              count: _tools.filter.count,
+                              onTap: () async {
+                                final picked = await pickKitFilterCarry(
+                                  context,
+                                  pool: snap.data!,
+                                  current: _tools.filter,
+                                );
+                                if (picked != null) _tools.setCarry(picked); // STATE: 필터 → 분류 칸
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -430,7 +442,6 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                         myChannels: widget.myChannels,
                         onPickChannel: selectChannel,
                         filter: _tools.filter,
-                        onFlip: back,
                       ),
                     ),
                   ),
@@ -441,7 +452,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
             final cur = cats.where((c) => c.$1 == _cat).firstOrNull;
             final mainRow = MainTabRow(
               tabs: [
-                MainTab(id: '', label: tr('전체'), icon: dirLayoutIcon(horizontal: true)), // 지금 모양 = 가로
+                MainTab(id: '', label: tr('전체')),
                 for (final (id, ch, e) in cats)
                   MainTab(
                     id: id,
@@ -450,10 +461,6 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                   ),
               ],
               selected: cur?.$1 ?? '',
-              // 「전체」 두 번 누르기 → 세로 묶음 목록 (2026-12-28 주인)
-              onDoubleTap: (id) {
-                if (id.isEmpty) store.setTypeDirColumn(true); // STATE: 가로 → 세로 (기기 저장)
-              },
               onSelect: (id) {
                 setState(() => _cat = id); // STATE: 큰 탭 → 그 분류 상품
                 final c = cats.where((c) => c.$1 == id).firstOrNull;
@@ -471,10 +478,19 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                         ),
                 );
               },
-              // 전체 상품: 아이콘은 이 줄 오른쪽 끝 (레고면 그 앞에 B-16 범위)
-              trailing: cur == null
-                  ? Row(mainAxisSize: MainAxisSize.min, children: [if (channel == 'lego') _legoScopeButton(), tools])
-                  : null,
+              // 전체 상품: 아이콘은 이 줄 오른쪽 끝 (레고면 그 앞에 B-16 범위). 가로 · 세로 · 화면 전체 단추는 늘
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (cur == null && channel == 'lego') _legoScopeButton(),
+                  DirFlipButton(
+                    horizontal: true,
+                    onTap: () => store.setTypeDirColumn(true), // STATE: 가로 → 세로 (기기 저장)
+                  ),
+                  const PaneFullButton(),
+                  if (cur == null) tools,
+                ],
+              ),
             );
             return Column(
               children: [
@@ -915,7 +931,7 @@ CoachTour get searchTour => CoachTour('search', tr('검색'), [
   CoachStep(Icons.photo_camera_outlined, tr('카메라'), tr('카메라나 바코드 그리고 앨범 사진으로 상품을 찾을 수 있어요.')),
   CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
   CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('결과를 격자나 목록으로 볼 수 있어요.')),
-  CoachStep(Icons.horizontal_split_outlined, tr('가로 · 세로'), tr('맨 앞 탭을 두 번 누르면 목록이 가로 줄과 세로 목록으로 바뀌어요.')),
+  CoachStep(Icons.horizontal_split_outlined, tr('가로 · 세로'), tr('줄 오른쪽 끝 단추를 누르면 목록이 가로 줄과 세로 목록으로 바뀌어요.')),
   CoachStep(Icons.account_tree_outlined, tr('기체별 묶음'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
   CoachStep(Icons.manage_search, tr('설명 검색'), tr('「빨간 자쿠」처럼 생김새를 적어도 찾을 수 있어요.'), card: true),
   CoachStep(Icons.toys_outlined, tr('레고 범위'), tr('레고 채널에서는 최근 정식 세트만 볼지 전부 볼지 고를 수 있어요.')),

@@ -920,6 +920,8 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     ],
   );
 
+  String get _rowKey => 'tag:${widget.game.name}';
+
   Widget _withSlots(Widget child) => widget.embedded ? SideRowSlots.keepRow(context, child) : child;
 
   Widget _content(UserStore store) => FutureBuilder<TagBook>(
@@ -984,6 +986,11 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                   suffix: widget.game == TagGame.mezastar ? _region.id : '',
                 ),
           actions: [
+            if (picked == null)
+              DirFlipButton(
+                horizontal: guideRowOf(context, _rowKey),
+                onTap: () => flipGuideRow(context, _rowKey), // STATE: 가로 ↔ 세로 (도감 탭 안에서는 줄 끝 단추)
+              ),
             if (picked == null) HelpButton(tour: tagTour(widget.game.label)),
             const SizedBox(width: 6),
           ], // R-10
@@ -1058,6 +1065,12 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
       ),
     ];
     final slots = widget.embedded ? SideRowSlots.of(context) : null;
+    final row = guideRowOf(context, _rowKey, listen: true);
+    // 도감 탭 안: 가로면 이 줄 끝, 세로면 위 큰 탭 줄에 가로 · 세로 · 화면 전체 단추
+    final allTools = [
+      ...?slots?.buttons,
+      ...tools,
+    ];
     final searchBar = GpSearchBar(
       controller: _ctrl,
       autofocus: _query.isEmpty,
@@ -1181,15 +1194,13 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
           ),
         ),
     ];
-    // R-4c 가로 = 위 탄 작은 탭 줄 (도감 탭 안이면 맨 앞에 지금 태그 탭 고정), 세로 = 왼쪽 탄 목록 — 맨 앞 탭 · 고른 탄 두 번 누르기
-    final key = 'tag:${widget.game.name}';
-    if (!guideRowOf(context, key, listen: true) && !_searching) {
+    // R-4c 가로 = 위 탄 작은 탭 줄 (도감 탭 안이면 맨 앞에 지금 태그 탭 고정), 세로 = 왼쪽 탄 목록 — 바꾸는 단추는 도구 줄
+    if (!row && !_searching) {
       return SideDirectory(
         directoryKey: const ValueKey('tag-set-dir'),
         handleKey: const ValueKey('tag-set-dir-handle'),
         initialOpen: guideDirOpen(context),
         onOpenChanged: (open) => setGuideDirOpen(context, open),
-        onFlip: () => flipGuideRow(context, key),
         rows: [
           if (widget.game.regions.length > 1)
             Padding(
@@ -1218,7 +1229,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
         ],
         pane: (context, pane) => CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: pane.head('', actions: tools)),
+            SliverToBoxAdapter(child: pane.head('', actions: allTools)),
             ...rest,
           ],
         ),
@@ -1241,7 +1252,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
                       Expanded(child: setTabs),
                     ],
                   ),
-            tools: tools,
+            tools: allTools,
           ),
         ),
         ...rest,

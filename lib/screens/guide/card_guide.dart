@@ -125,7 +125,6 @@ class _CardGuideState extends State<CardGuide> {
       initialOpen: guideDirOpen(context),
       onOpenChanged: (open) => setGuideDirOpen(context, open),
       horizontal: guideRowOf(context, 'cards'),
-      onFlip: () => setState(() => flipGuideRow(context, 'cards')),
       rowHeight: 92,
       rows: [
         for (final s in book.sets)

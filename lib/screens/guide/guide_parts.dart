@@ -65,7 +65,7 @@ const guideDirHandleKey = ValueKey('guide-dir-handle');
 /// 묶음 목록 읽는 법 한 줄 (검색 탭 종류 · 세대 ? 와 같은 말)
 /// 가로 ↔ 세로 한 줄 (종류 「전체」 · 도감 채널 탭 — 2026-12-28 주인)
 CoachStep get dirFlipStep =>
-    CoachStep(Icons.vertical_split_outlined, tr('가로 · 세로'), tr('맨 앞 탭을 두 번 누르면 목록이 가로 줄과 세로 목록으로 바뀌어요.'));
+    CoachStep(Icons.vertical_split_outlined, tr('가로 · 세로'), tr('줄 오른쪽 끝 단추를 누르면 목록이 가로 줄과 세로 목록으로 바뀌어요.'));
 
 CoachStep get guideDirStep => CoachStep(Icons.menu_open, tr('묶음'), tr('왼쪽 묶음을 누르면 그 묶음의 칸만 보이고 밀어서 펴고 접을 수 있어요.'));
 

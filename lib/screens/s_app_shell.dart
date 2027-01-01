@@ -113,6 +113,13 @@ const _tabs = <(IconData, IconData, String)>[
 /// 아래 탭 번호 (카메라는 탭이 아니라 동작)
 const _tabHome = 0, _tabGuide = 2, _tabCollection = 3;
 
+/// 반반 화면에서 화면 전체로 볼 수 있는 탭 (기기에 기억하는 이름)
+String? _fullKey(int tab) => switch (tab) {
+  1 => 'type',
+  _tabGuide => 'guide',
+  _ => null,
+};
+
 /// 홈 안내 = 위 줄 + 홈 (처음 앱을 열 때 · 서랍 › 사용법)
 // 처음 한 번: 아바타 · 레벨 · 손잡이 · 검색 · 알림 · 채널 관리 · 카메라 · 필터 (보이는 단추만, 2026-12-25 손잡이 · ≡ · 필터가 빠져 있었다)
 CoachTour get homeTour => CoachTour('home', tr('홈'), [...topRowSteps, ...homeSteps], first: 8);
@@ -576,6 +583,7 @@ class _AppShellState extends State<AppShell> {
     // 폴드 펼침 · 태블릿 · 넓은 창 → 반반 화면 (QQ 처럼, S-12)
     final twoPane = !shortLandscape && size.width >= twoPaneBreakpoint;
     // 넓은 화면 탭 자리 (설정 › 탭 자리): 옆이면 위 줄(아바타 · 검색 · 알림)도 탭 띠로 옮긴다
+    final store = Marks.of(context).store;
     final side = twoPane ? TabPlace.side : TabSide.bottom;
     final railed = side.rail;
     final account = AccountScope.of(context); // 이름 첫 글자 · 친구 요청 수
@@ -729,7 +737,12 @@ class _AppShellState extends State<AppShell> {
               // "스크롤할 게 없음" 알림을 보내 탭 바 · 채널 바를 도로 꺼내 버린다
               NotificationListener<Notification>(
                 onNotification: (n) => i != _tab && (n is ScrollNotification || n is ScrollMetricsNotification),
-                child: page(i),
+                child: PaneFullScope(
+                  // S-12b 도감 · 종류만 — 반반 화면일 때 줄 끝에 ▯ 단추가 생긴다
+                  full: twoPane && _fullKey(i) != null ? store.paneFull.contains(_fullKey(i)) : null,
+                  onToggle: () => store.togglePaneFull(_fullKey(i)!), // STATE: 화면 전체 ↔ 반 (기기 저장)
+                  child: page(i),
+                ),
               ),
           ],
         ),
@@ -783,12 +796,13 @@ class _AppShellState extends State<AppShell> {
     // 반반 화면: 앱 화면 위에 왼쪽 칸 · 오른쪽 칸 (lib/detail_pane.dart — 방금 연 화면의 맞은편 칸에 연다)
     final leftPane = LeftPaneView(key: _leftPaneKey, child: body);
     final rightPane = DetailPaneView(key: _rightPaneKey);
+    final full = twoPane && !leftPaneOpen(context) && store.paneFull.contains(_fullKey(_tab));
     // 왼쪽 칸 아래 탭 바: 왼쪽에 화면이 쌓이면 띄우지 않고 밑에 붙인다 (상세 아래 줄을 덮지 않게 · 탭으로 앱 화면에 돌아가게)
     final leftBarred = twoPane && leftPaneOpen(context) ? docked(leftPane) : barred(leftPane);
     // R-12 오른쪽 끝 태그 도감 손잡이 — 포켓몬 채널을 골랐고 켜 둔 기기만
     // 손잡이 판: 포켓몬(메자스타 · 프렌다) · 베이블레이드 X 채널 중 하나라도 있으면
     final edgeTags = _myChannels.contains('pokemon'), edgeBey = _myChannels.contains('beyblade');
-    final tagEdge = (edgeTags || edgeBey) && Marks.of(context).store.tagEdgeOn;
+    final tagEdge = (edgeTags || edgeBey) && store.tagEdgeOn;
     return TagEdge(
       insetLeft: side == TabSide.left ? _SideTabs.width : 0,
       insetRight: side == TabSide.right ? _SideTabs.width : 0,
@@ -890,18 +904,32 @@ class _AppShellState extends State<AppShell> {
                   ],
                 )
               : twoPane
-              ? switch (side) {
-                  // S-12 반반 화면 — 탭 줄은 설정 › 탭 자리대로
-                  TabSide.bottomFull => docked(SplitView(left: leftPane, right: rightPane)),
-                  TabSide.bottomRight => SplitView(left: leftPane, right: docked(rightPane)),
-                  _ => SplitView(
-                    left: side == TabSide.bottom ? leftBarred : leftPane,
-                    right: rightPane,
-                    start: side == TabSide.left ? rail : null,
-                    end: side == TabSide.right ? rail : null,
-                    sideWidth: _SideTabs.width,
-                  ),
-                }
+              ? full
+                    // S-12b 도감 · 종류를 화면 전체로 — 연 화면은 오른쪽 반 위에 덮고, 탭 줄은 아래 전체에
+                    ? () {
+                        final split = SplitView(
+                          left: leftPane,
+                          right: rightPane,
+                          start: side == TabSide.left ? rail : null,
+                          end: side == TabSide.right ? rail : null,
+                          sideWidth: _SideTabs.width,
+                          full: true,
+                          cover: rightPaneOpen(context),
+                        );
+                        return side.rail ? split : docked(split);
+                      }()
+                    : switch (side) {
+                        // S-12 반반 화면 — 탭 줄은 설정 › 탭 자리대로
+                        TabSide.bottomFull => docked(SplitView(left: leftPane, right: rightPane)),
+                        TabSide.bottomRight => SplitView(left: leftPane, right: docked(rightPane)),
+                        _ => SplitView(
+                          left: side == TabSide.bottom ? leftBarred : leftPane,
+                          right: rightPane,
+                          start: side == TabSide.left ? rail : null,
+                          end: side == TabSide.right ? rail : null,
+                          sideWidth: _SideTabs.width,
+                        ),
+                      }
               : narrow,
         ),
       ),

@@ -116,7 +116,7 @@ void main() {
     expect(find.byKey(button), findsOneWidget);
     // 전체 상품: 큰 탭 줄 오른쪽 끝 = 레고 범위 · 격자/목록 · 정렬 · 필터 (2026-12-28 대개편)
     final row = find.byType(MainTabRow).first;
-    expect(find.descendant(of: row, matching: find.byType(ToolIcon)), findsNWidgets(3));
+    expect(find.descendant(of: row, matching: find.byType(ToolIcon)), findsNWidgets(4));
     expect(find.descendant(of: row, matching: find.byKey(const ValueKey('sort-button'))), findsOneWidget);
 
     final before = UserStore.instance.revision;

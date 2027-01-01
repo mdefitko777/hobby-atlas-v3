@@ -191,6 +191,9 @@ bool panesShown() => detailPaneKey.currentState != null;
 /// 왼쪽 칸에 화면이 쌓여 앱 화면을 덮고 있나 — 그리는 중에 부르면, 바뀔 때 다시 그려진다
 bool leftPaneOpen(BuildContext context) => _hostOf(context, listen: true)?._leftOpen ?? false;
 
+/// 오른쪽 칸에 연 화면이 있나 — 그리는 중에 부르면, 바뀔 때 다시 그려진다
+bool rightPaneOpen(BuildContext context) => _hostOf(context, listen: true)?._opened.any((e) => !e.left) ?? false;
+
 /// 왼쪽 칸을 비워 앱 화면으로 (탭을 누를 때 · 컬렉션으로 건너갈 때)
 void closeLeftPane() => _leftPaneKey.currentState?.popUntil((r) => r.isFirst);
 

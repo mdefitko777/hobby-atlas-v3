@@ -1033,10 +1033,39 @@ List<MzPlan> bestPlans(
   return best.values.toList();
 }
 
-/// 배틀 추천 「하트」 (2026-12-26 주인): 하트 많은 태그를 먼저 내보낸다.
-/// [hearts] = 태그 id([MzFighter.id]) → 하트 수 (1 ~ 3). 팀의 하트 합이 큰 계획 먼저, 같으면 센 계획 먼저.
-/// 하트 태그가 셋 이상이면 하트 태그끼리(하트 많은 [top] 장 안에서), 모자라면 하트 태그를 넣고 빈 칸을 [pool] 에서 채운다.
-/// 하트 태그가 없으면 [bestPlans] 와 같다
+/// 「하트」 계획의 앞뒤 (2027-01-02 주인): 이기는 것 먼저 → 실제로 치는 태그의 하트 합 → 하트 모음 순서 → 센 것.
+/// 쉬기만 하는 칸의 하트는 세지 않는다 (예전엔 세어서 하트 태그가 늘 벤치에 앉아 있었다)
+int Function(MzPlan, MzPlan) _byHeart(Map<String, int> hearts, Map<String, int> ranks) {
+  (int, int) of(MzPlan p) {
+    var sum = 0, order = 0;
+    for (final i in p.attackers.toSet()) {
+      final id = p.team[i].id, h = hearts[id] ?? 0;
+      sum += h;
+      order += h > 0 ? math.min(ranks[id] ?? 9999, 9999) : 9999;
+    }
+    return (sum, order);
+  }
+
+  int rest(MzPlan p) => p.bench.fold(0, (n, i) => n + (hearts[p.team[i].id] ?? 0));
+  final memo = <MzPlan, (int, int)>{};
+  return (a, b) {
+    final win = (b.winTurn > 0 ? 1 : 0) - (a.winTurn > 0 ? 1 : 0);
+    if (win != 0) return win;
+    final x = memo[a] ??= of(a), y = memo[b] ??= of(b);
+    if (x.$1 != y.$1) return y.$1 - x.$1;
+    if (x.$2 != y.$2) return x.$2 - y.$2;
+    // 싸움이 같으면(이긴 턴 · 쓰러뜨린 수 · 총피해) 쉬는 칸도 하트 태그로
+    for (final d in [a.winTurn - b.winTurn, b.foesDown - a.foesDown, b.total - a.total, rest(b) - rest(a)]) {
+      if (d != 0) return d;
+    }
+    return b.score.compareTo(a.score);
+  };
+}
+
+/// 배틀 추천 「하트」 (2026-12-26 주인): 하트 많은 태그를 먼저 내보낸다. 순서는 [_byHeart].
+/// [hearts] = 태그 id([MzFighter.id]) → 하트 수 (1 ~ 3). [pins] = 「이번 판」 태그 (최대 3) — 모든 계획에 들어가고 꼭 친다.
+/// 하트 태그끼리(하트 많은 [top] 장 안에서) 짜고, 그걸로 못 이기면 · 모자라면 빈 칸을 [pool] 에서 채운다.
+/// 하트 태그도 [pins] 도 없으면 [bestPlans] 와 같다
 List<MzPlan> heartPlans(
   List<MzFighter> pool,
   Map<String, int> hearts,
@@ -1045,8 +1074,18 @@ List<MzPlan> heartPlans(
   int top = 8,
   MzLimit same = const MzLimit(),
   Map<String, int> ranks = const {},
+  List<String> pins = const [],
 }) {
   if (pool.isEmpty || s.foes.isEmpty) return const [];
+  final pinned = [for (final id in pins.take(3)) ?pool.where((f) => f.id == id).firstOrNull];
+  if (pinned.isNotEmpty) {
+    if (pinned.length >= 3) {
+      final p = bestForTeam(pinned, s, use: const [0, 1, 2]) ?? bestForTeam(pinned, s);
+      return [?p];
+    }
+    final found = fillTeams(pinned, pool, s, same: same, limit: limit, hearts: hearts, ranks: ranks);
+    return found.isNotEmpty ? found : [?fillTeam(pinned, pool, s, same: same)];
+  }
   int h(MzFighter f) => hearts[f.id] ?? 0;
   // 같은 하트면 하트 모음에서 정한 순서 → 강함 (2026-12-27)
   int r(MzFighter f) => ranks[f.id] ?? 1 << 30;
@@ -1061,42 +1100,46 @@ List<MzPlan> heartPlans(
         return o != 0 ? o : soloScore(b, s.foes).compareTo(soloScore(a, s.foes));
       });
   if (loved.isEmpty) return bestPlans(pool, s, limit: limit, same: same);
-  final plans = <MzPlan>[];
-  final seen = <String>{};
+  final order = _byHeart(hearts, ranks);
+  final plans = <String, MzPlan>{};
+  // 같은 팀은 앞서는 계획 하나만
   void add(MzPlan? p) {
     if (p == null) return;
-    if (seen.add(([for (final f in p.team) f.id]..sort()).join('|'))) plans.add(p);
+    final key = ([for (final f in p.team) f.id]..sort()).join('|'), had = plans[key];
+    if (had == null || order(p, had) < 0) plans[key] = p;
   }
 
   final best = loved.take(top).toList();
-  if (best.length >= 3) {
-    for (var a = 0; a < best.length; a++) {
-      for (var b = a + 1; b < best.length; b++) {
-        for (var c = b + 1; c < best.length; c++) {
-          final team = [best[a], best[b], best[c]];
-          if (fitsSame(team, same)) add(bestForTeam(team, s));
+  for (var a = 0; a < best.length; a++) {
+    for (var b = a + 1; b < best.length; b++) {
+      for (var c = b + 1; c < best.length; c++) {
+        final team = [best[a], best[b], best[c]];
+        if (!fitsSame(team, same)) continue;
+        final p = bestForTeam(team, s);
+        add(p);
+        // 셋 다 쳐도 이기면 그쪽이 하트를 더 쓴다
+        if (p != null && p.bench.isNotEmpty) {
+          add(bestForTeam(team, s, use: const [0, 1, 2]));
         }
       }
     }
   }
-  if (plans.isEmpty) {
-    // 하트 태그가 한두 장 (또는 같은 포켓몬이라 셋을 못 짬) — 하트 태그를 꼭 넣고 나머지를 채운다
-    add(fillTeam(best.take(2).toList(), pool, s, same: same));
-    if (best.length > 1) add(fillTeam([best.first], pool, s, same: same));
+  if (!plans.values.any((p) => p.winTurn > 0)) {
+    // 하트 태그가 한두 장 · 같은 포켓몬이라 셋을 못 짬 · 하트끼리는 못 이김 — 하트 태그를 꼭 치게 하고 나머지를 채운다
+    for (final must in [
+      if (best.length > 1) [best[0], best[1]],
+      for (final f in best.take(3)) [f],
+    ]) {
+      for (final p in fillTeams(must, pool, s, same: same, limit: 2, hearts: hearts, ranks: ranks)) {
+        add(p);
+      }
+    }
+    if (plans.isEmpty) add(fillTeam(best.take(2).toList(), pool, s, same: same));
   }
   for (final p in bestPlans(pool, s, limit: limit, same: same)) {
     add(p);
   }
-  int sum(MzPlan p) => p.team.fold(0, (n, f) => n + h(f));
-  // 하트 합이 같으면 하트 모음 순서가 앞인 태그가 많은 팀 (순서 없는 태그 = 맨 뒤)
-  int order(MzPlan p) => p.team.fold(0, (n, f) => n + (h(f) > 0 ? math.min(r(f), 9999) : 9999));
-  plans.sort((a, b) {
-    final d = sum(b).compareTo(sum(a));
-    if (d != 0) return d;
-    final o = order(a).compareTo(order(b));
-    return o != 0 ? o : b.score.compareTo(a.score);
-  });
-  return plans.take(limit).toList();
+  return (plans.values.toList()..sort(order)).take(limit).toList();
 }
 
 /// 못 끝냈을 때 남은 턴에 주는 피해
@@ -1115,13 +1158,16 @@ MzPlan? fillTeam(List<MzFighter> must, List<MzFighter> pool, MzSetup s, {MzLimit
 }
 
 /// [fillTeam] 의 여러 가지 — 고른 태그는 그대로, 채운 태그가 다른 계획을 점수 순으로 [limit] 개 (2026-12-27 주인:
-/// 내 3장을 고른 뒤 추천이 하나뿐이라 적다 → 아래 줄에 다른 조합). 채울 것이 없으면 빈 목록
+/// 내 3장을 고른 뒤 추천이 하나뿐이라 적다 → 아래 줄에 다른 조합). 채울 것이 없으면 빈 목록.
+/// [hearts] 를 주면(「하트」) 하트 태그부터 채우고 [_byHeart] 순서로 (2027-01-02)
 List<MzPlan> fillTeams(
   List<MzFighter> must,
   List<MzFighter> pool,
   MzSetup s, {
   MzLimit same = const MzLimit(),
   int limit = 5,
+  Map<String, int> hearts = const {},
+  Map<String, int> ranks = const {},
 }) {
   if (must.isEmpty || must.length >= 3 || s.foes.isEmpty) return const [];
   final use = [for (var i = 0; i < must.length; i++) i];
@@ -1136,10 +1182,17 @@ List<MzPlan> fillTeams(
   final duo = s.mode == MzMode.duo;
   final n = must.length == 2 ? (duo ? 40 : 80) : (duo ? 14 : 24);
   final score = {for (final f in pool) f: soloScore(f, s.foes)};
-  final near = ([
+  final strong = [
     for (final f in pool)
       if (fits([f])) f,
-  ]..sort((a, b) => score[b]!.compareTo(score[a]!))).take(n).toList();
+  ]..sort((a, b) => score[b]!.compareTo(score[a]!));
+  // 하트 태그(많은 것부터)로 반까지, 나머지는 센 것 — 하트끼리 못 이겨도 이기는 조합이 남게
+  final loved = [
+    for (final l in [3, 2, 1])
+      for (final f in strong)
+        if ((hearts[f.id] ?? 0).clamp(0, 3) == l) f,
+  ].take(n ~/ 2).toList();
+  final near = [...loved, ...strong.where((f) => !loved.contains(f)).take(n - loved.length)];
   final found = <MzPlan>[];
   void tryAdd(List<MzFighter> add) {
     if (!fits(add)) return;
@@ -1160,9 +1213,10 @@ List<MzPlan> fillTeams(
     }
   }
   // 점수 순 (같으면 먼저 찾은 것 — 예전 하나만 고르던 것과 같은 1등), 같은 팀은 한 번
+  final byHeart = hearts.isEmpty ? null : _byHeart(hearts, ranks);
   final order = [for (var i = 0; i < found.length; i++) i]
     ..sort((a, b) {
-      final d = found[b].score.compareTo(found[a].score);
+      final d = byHeart?.call(found[a], found[b]) ?? found[b].score.compareTo(found[a].score);
       return d != 0 ? d : a.compareTo(b);
     });
   final seen = <String>{};
@@ -1172,8 +1226,10 @@ List<MzPlan> fillTeams(
   ].take(limit).toList();
 }
 
-/// 내 3장의 채운 칸 하나만 바꿀 후보 (2026-12-27 주인: 점선 칸을 누르면 그 칸 후보) — [team] 의 [k] 번째를
-/// [pool] 의 태그로 바꿔 본 계획, 점수 순 [limit] 개. [use] = 꼭 치는 칸 (직접 고른 태그). 같은 태그 · 같은 포켓몬 수 지킨다
+/// 내 3장의 칸 하나에 넣을 후보 (2026-12-27 주인: 점선 칸을 누르면 그 칸 후보) — [team] 의 [k] 번째를
+/// [pool] 의 태그로 바꿔 본 계획, 점수 순 [limit] 개. 후보도 [use](직접 고른 칸)도 꼭 친다 —
+/// 예전엔 후보가 벤치에 앉은 채라 총피해가 다 같게 나왔다 (2027-01-02 주인). 같은 태그 · 같은 포켓몬 수를 지킨다.
+/// [k] == 팀 크기면 뒤에 더하고, -1 이면 아직 고른 것이 없어 [team] 은 곁에 설 태그일 뿐 (후보 + 그중 둘)
 List<(MzFighter, MzPlan)> slotOptions(
   List<MzFighter> team,
   int k,
@@ -1181,20 +1237,32 @@ List<(MzFighter, MzPlan)> slotOptions(
   List<MzFighter> pool,
   MzSetup s, {
   MzLimit same = const MzLimit(),
-  int limit = 8,
-  int near = 30,
+  int limit = 20,
+  int near = 40,
 }) {
-  if (k < 0 || k >= team.length || s.foes.isEmpty) return const [];
-  final ids = {for (final f in team) f.id};
-  final rest = [...team]..removeAt(k);
+  if (k < -1 || k > team.length || team.length > 3 || s.foes.isEmpty) return const [];
+  (List<MzFighter>, int)? place(MzFighter f) {
+    if (k >= 0) {
+      if (team.any((t) => t.id == f.id)) return null;
+      final t = k == team.length ? [...team, f] : ([...team]..[k] = f);
+      return fitsSame(t, same) ? (t, k) : null;
+    }
+    final t = [f];
+    for (final x in team) {
+      if (t.length < 3 && x.id != f.id && fitsSame([...t, x], same)) t.add(x);
+    }
+    return (t, 0);
+  }
+
   final cand = ([
     for (final f in pool)
-      if (!ids.contains(f.id) && fitsSame([...rest, f], same)) f,
+      if (place(f) != null) f,
   ]..sort((a, b) => soloScore(b, s.foes).compareTo(soloScore(a, s.foes)))).take(near);
   final out = <(MzFighter, MzPlan)>[];
   for (final f in cand) {
-    final t = [...team]..[k] = f;
-    if (bestForTeam(t, s, use: use) case final p?) out.add((f, p));
+    final (t, at) = place(f)!;
+    final p = bestForTeam(t, s, use: {if (k >= 0) ...use, at}.toList()) ?? bestForTeam(t, s, use: [at]);
+    if (p != null) out.add((f, p));
   }
   out.sort((a, b) => b.$2.score.compareTo(a.$2.score));
   return out.take(limit).toList();
@@ -1264,7 +1332,12 @@ MzPlan? bestForTeam(
     }
   }
   if (tried.isEmpty) return null;
-  final best = tried.reduce((a, b) => b.score > a.score ? b : a);
+  // 순서에 넣어도 그 전에 판이 끝나면 안 친 것이다 → 정말 친 계획 가운데서 (그런 계획이 없을 때만 그대로)
+  final acted = [
+    for (final p in tried)
+      if (use.every(p.attackers.contains)) p,
+  ];
+  final best = (acted.isEmpty ? tried : acted).reduce((a, b) => b.score > a.score ? b : a);
   MzPlan sim(MzWheelPick wheel) => simulate(
     team,
     s,

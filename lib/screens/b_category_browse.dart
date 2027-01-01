@@ -81,11 +81,7 @@ class TypeBrowse extends StatelessWidget {
     this.myChannels = const [],
     this.onPickChannel,
     this.filter,
-    this.onFlip,
   });
-
-  /// 고른 묶음을 두 번 누르면 (종류 탭: 위 가로 로고 줄로 돌아가기, 2026-12-28 주인)
-  final VoidCallback? onFlip;
 
   final String channel;
   final Loaders loaders;
@@ -108,7 +104,6 @@ class TypeBrowse extends StatelessWidget {
     myChannels: myChannels,
     onPickChannel: onPickChannel,
     filter: filter,
-    onFlip: onFlip,
   );
 }
 
@@ -150,10 +145,8 @@ class _CategoryBrowse extends StatefulWidget {
     required this.myChannels,
     required this.onPickChannel,
     required this.filter,
-    this.onFlip,
   });
 
-  final VoidCallback? onFlip;
   final bool era;
   final String channel;
   final Loaders loaders;
@@ -360,7 +353,6 @@ class _CategoryBrowseState extends State<_CategoryBrowse> {
           // B-20c 펴 둔 상태는 기기에 기억 (종류 · 세대 같이, 도감은 따로)
           initialOpen: Marks.maybeRead(context)?.store.browseDirOpen ?? true,
           onOpenChanged: (open) => Marks.maybeRead(context)?.store.setBrowseDirOpen(open),
-          onFlip: widget.onFlip,
           rows: _directory(blocks, cur),
           pane: (context, pane) => _cells(pane, cur, f),
         );
@@ -432,7 +424,7 @@ class _CategoryBrowseState extends State<_CategoryBrowse> {
 CoachTour categoryBrowseTour({required bool era}) =>
     CoachTour(era ? 'browse-era' : 'browse-kind', era ? tr('세대') : tr('종류'), [
       CoachStep(Icons.menu_open, tr('묶음'), tr('왼쪽 묶음을 누르면 그 묶음의 칸만 보이고 밀어서 펴고 접을 수 있어요.')),
-      CoachStep(Icons.vertical_split_outlined, tr('가로 · 세로'), tr('맨 앞 탭을 두 번 누르면 목록이 가로 줄과 세로 목록으로 바뀌어요.')),
+      CoachStep(Icons.vertical_split_outlined, tr('가로 · 세로'), tr('줄 오른쪽 끝 단추를 누르면 목록이 가로 줄과 세로 목록으로 바뀌어요.')),
       if (era) ...[
         CoachStep(Icons.auto_awesome_mosaic_outlined, tr('시대'), tr('건담은 시대별 작품으로 나뉘고 칸 그림은 공식 작품 로고예요.'), card: true),
         CoachStep(Icons.layers_outlined, tr('세대'), tr('포켓몬은 세대로 나뉘고 Fate와 아머드 코어는 작품으로 나뉘어요.'), card: true),

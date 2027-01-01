@@ -288,6 +288,39 @@ void main() {
         ranks: {'bug3': 0, 'water': 1},
       );
       expect(tie.first.team.map((f) => f.id), containsAll(['bug1', 'bug3']));
+      // 2027-01-02: 이기는 조합이 먼저, 쉬는 칸의 하트는 세지 않는다 · 「이번 판」 은 하트가 하나여도 꼭 친다
+      final hard = MzSetup(
+        foes: [
+          _f('boss', ['Fire'], hp: 200),
+        ],
+      );
+      final plans = heartPlans(pool, {'bug1': 3, 'bug2': 3, 'bug3': 1}, hard);
+      final wins = [for (final p in plans) p.winTurn > 0];
+      expect(wins, contains(true));
+      expect(!wins.contains(false) || wins.lastIndexOf(true) < wins.indexOf(false), isTrue);
+      // 하트를 써도 이길 수 있으면 하트가 치는 조합이 앞
+      final easy = MzSetup(foes: [_f('boss', ['Fire'], hp: 150)]);
+      final soft = heartPlans(pool, {'bug1': 3}, easy).first;
+      expect(soft.winTurn, greaterThan(0));
+      expect(soft.attackers.map((i) => soft.team[i].id), contains('bug1'));
+      final pins = heartPlans(pool, {'bug1': 3, 'bug2': 3, 'bug3': 1}, hard, pins: const ['bug3']);
+      expect(pins, isNotEmpty);
+      for (final p in pins) {
+        expect(p.attackers.map((i) => p.team[i].id), contains('bug3'));
+      }
+      final three = heartPlans(pool, const {}, hard, pins: const ['bug1', 'bug2', 'bug3']);
+      expect(three.single.attackers.toSet(), {0, 1, 2});
+      // 내 3장의 빈 칸: 「하트」 면 하트 태그부터 (다 못 이기는 판), 아니면 센 태그부터
+      final wall = MzSetup(
+        foes: [
+          _f('wall', ['Fire'], hp: 9000),
+        ],
+      );
+      List<String> filled(Map<String, int> h) => [
+        for (final f in fillTeams([pool[0]], pool, wall, hearts: h).first.team.skip(1)) f.id,
+      ];
+      expect(filled({'bug1': 3, 'bug2': 2}), contains('bug1'));
+      expect(filled(const {}), contains('rock'));
       final none = heartPlans(pool, const {}, s);
       expect(none.first.team.map((f) => f.id).toSet(), bestPlans(pool, s).first.team.map((f) => f.id).toSet());
     });
@@ -560,10 +593,10 @@ void main() {
       final raw = _withBattle();
       TagAtlas.source = (file) async => file == mezastarIntlFile ? raw : null;
       battlePlanner = (m, s, n) async => bestPlans(m, s, same: n, limit: 6);
-      heartPlanner = (m, h, r, s, n) async => heartPlans(m, h, s, ranks: r, same: n, limit: 6);
+      heartPlanner = (m, h, r, s, n, p) async => heartPlans(m, h, s, ranks: r, same: n, pins: p, limit: 6);
       battleUpgrader = (o, a, s, n) async => upgrades(o, a, s, same: n);
-      battleFiller = (u, m, s, n) async => fillTeams(u, m, s, same: n, limit: 6);
-      slotOptioner = (t, k, u, m, s, n) async => slotOptions(t, k, u, m, s, same: n);
+      battleFiller = (u, m, s, n, h, r) async => fillTeams(u, m, s, same: n, hearts: h, ranks: r, limit: 6);
+      slotOptioner = (t, k, u, m, s, n, _) async => slotOptions(t, k, u, m, s, same: n);
       ticketBytes = (_) async => null;
     });
     tearDown(() {
@@ -733,6 +766,14 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('battle-tag-change')));
       await _settle(tester);
       await tester.tap(find.byKey(const Key('battle-tag-change')));
+      await _settle(tester);
+      // 바꾸기도 빈 칸과 같은 시트 (2027-01-02) → 마지막 줄이 도감 전체
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('battle-slot-all')),
+        200,
+        scrollable: find.ancestor(of: find.byKey(const ValueKey('battle-slot-0')), matching: find.byType(Scrollable)).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('battle-slot-all')));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-001')));
       await _settle(tester);
@@ -1122,7 +1163,13 @@ void main() {
         expect(one.team.map((t) => t.id), isNot(contains(f.id)));
         expect(p.team[0].id, 'weak');
         expect(p.team.map((t) => t.id), contains(f.id));
+        expect(p.attackers, contains(k)); // 후보도 꼭 친다 (예전엔 벤치에 앉아 총피해가 다 같았다)
       }
+      expect({for (final (_, p) in opts) p.total}.length, greaterThan(1));
+      // 아직 고른 것이 없으면(-1) 팀은 곁에 설 뿐 — 팀에 있던 태그도 후보
+      final first = slotOptions(one.team, -1, const [], pool, s);
+      expect(first.map((o) => o.$1.id), containsAll(one.team.map((t) => t.id)));
+      expect(first.every((o) => o.$2.team.first.id == o.$1.id && o.$2.attackers.contains(0)), isTrue);
       for (var i = 1; i < opts.length; i++) {
         expect(opts[i].$2.score, lessThanOrEqualTo(opts[i - 1].$2.score));
       }
@@ -1990,9 +2037,11 @@ void main() {
             ..setTagOwned('mz-intl:1-1-003@KR', true)
             ..setTagHeart('mz-intl:1-1-003@KR', 3);
       Map<String, int>? sent;
-      heartPlanner = (m, h, r, s, n) async {
+      var pins = <String>[];
+      heartPlanner = (m, h, r, s, n, p) async {
         sent = h;
-        return heartPlans(m, h, s, ranks: r, same: n, limit: 6);
+        pins = p;
+        return heartPlans(m, h, s, ranks: r, same: n, pins: p, limit: 6);
       };
       await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
       await tester.tap(find.byKey(const ValueKey('battle-pick-hearts')));
@@ -2000,6 +2049,34 @@ void main() {
       expect(store.mzBattle['pick'], 'hearts');
       expect(sent, isNotNull);
       expect(sent!['mz-intl:1-1-003'], 3);
+      // 2027-01-02 「이번 판」: 하트 태그를 누르면 꽂히고(하트 수는 그대로) 추천에 꼭 들어간다, 다시 누르면 빠진다
+      final pin = find.byKey(const ValueKey('battle-pin-mz-intl:1-1-003'));
+      await tester.ensureVisible(pin);
+      await tester.tap(pin);
+      await _settle(tester);
+      expect(store.mzBattle['pins'], ['mz-intl:1-1-003']);
+      expect(pins, ['mz-intl:1-1-003']);
+      expect(store.tagHeart('mz-intl:1-1-003@KR'), 3);
+      // 빈 칸을 누르면 같은 시트 — 하트 탭에 「이번 판」 묶음, 압정으로 뺀다
+      await tester.ensureVisible(find.byKey(const ValueKey('battle-my-0')));
+      await _settle(tester);
+      await tester.drag(_mainList(), const Offset(0, 160)); // 맨 위 줄에 가리지 않게
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-my-0')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('battle-slot-pins')), findsOneWidget);
+      expect(find.byKey(const ValueKey('battle-slot-hearts-3')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('battle-slot-pin-mz-intl:1-1-003')));
+      await _settle(tester);
+      expect(store.mzBattle['pins'], isNull);
+      expect(find.byKey(const ValueKey('battle-slot-hearts-3')), findsOneWidget);
+      // 전체 탭 = 가진 태그에 리본 · 압정 없음, 고르면 그 칸에
+      await tester.tap(find.byKey(const ValueKey('battle-slot-pick-all')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('battle-slot-pin-mz-intl:1-1-003')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('battle-slot-0')));
+      await _settle(tester);
+      expect((store.mzBattle['my'] as List).first, isNotEmpty);
       expect(tester.takeException(), isNull);
     });
 

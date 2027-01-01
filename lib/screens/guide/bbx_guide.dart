@@ -1,5 +1,5 @@
 // G-6 베이블레이드 X 도감 — 위 한 줄 블레이더 그림(전체 · 쿵 · 류크롬 …) + 아래 베이 칸 · 부품 시트 · 🔧 조합 만들기(T).
-// 2026-12-28 대개편 §4 A (소안 베이_도감A_종류B.png). 맨 앞 탭 · 고른 칸 두 번 누르기 = 옛 세로 묶음 목록 (도감마다 기억)
+// 2026-12-28 대개편 §4 A (소안 베이_도감A_종류B.png). 줄 끝 가로 · 세로 단추 = 옛 세로 묶음 목록 (도감마다 기억)
 import 'package:flutter/material.dart';
 
 import '../../api.dart';
@@ -93,14 +93,13 @@ class _BbxGuideState extends State<BbxGuide> {
             if (topsOf(w).isNotEmpty) w,
         ];
         final cur = shown.where((w) => w.id == _pick).firstOrNull;
-        // 2026-12-28 대개편 §4 A: 처음은 위 가로 줄 블레이더 그림 (전체 · 쿵 · 류크롬 …). 맨 앞 탭 · 고른 칸 두 번 누르기 = 세로 목록
+        // 2026-12-28 대개편 §4 A: 처음은 위 가로 줄 블레이더 그림 (전체 · 쿵 · 류크롬 …). 줄 끝 가로 · 세로 단추 = 세로 목록
         return SideDirectory(
           directoryKey: guideDirKey,
           handleKey: guideDirHandleKey,
           initialOpen: guideDirOpen(context),
           onOpenChanged: (open) => setGuideDirOpen(context, open),
           horizontal: guideRowOf(context, 'beyblade'),
-          onFlip: () => setState(() => flipGuideRow(context, 'beyblade')),
           rowHeight: 76,
           rows: [
             SideDirItem(

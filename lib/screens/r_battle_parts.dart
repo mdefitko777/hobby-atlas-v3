@@ -200,6 +200,9 @@ class TurnBadge extends StatelessWidget {
   );
 }
 
+/// 한 번도 안 치는 칸 — 추천 그림에서 흐리게 (2027-01-02: 하트 태그가 정말 나오는지 바로 보이게)
+bool rests(List<TagTurns> turns, int i) => i < turns.length && turns[i].on.isEmpty && turns[i].spare.isEmpty;
+
 /// 팀 칸마다 치는 턴
 List<TagTurns> turnsOf(MzPlan p) => [
   for (var i = 0; i < p.team.length; i++)
@@ -698,7 +701,18 @@ class RankRow extends StatelessWidget {
                 children: [
                   for (final (i, c) in cards.indexed) ...[
                     if (i > 0) const SizedBox(width: 8),
-                    _withHearts(BattlePic(c, size: 54, missing: missing[i], turns: turnsOf(plan)[i]), hearts, i, c),
+                    _withHearts(
+                      BattlePic(
+                        c,
+                        size: 54,
+                        missing: missing[i],
+                        faint: rests(turnsOf(plan), i),
+                        turns: turnsOf(plan)[i],
+                      ),
+                      hearts,
+                      i,
+                      c,
+                    ),
                   ],
                 ],
               ),
@@ -799,7 +813,7 @@ class PlanCard extends StatelessWidget {
                         c,
                         size: 46,
                         missing: missing[i],
-                        faint: auto?[i] ?? false,
+                        faint: auto?[i] ?? rests(turns, i),
                         turns: i < turns.length ? turns[i] : null,
                       ),
                       hearts,

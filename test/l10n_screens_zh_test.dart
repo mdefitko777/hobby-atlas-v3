@@ -274,6 +274,7 @@ void main() {
 
   testWidgets('검색: 탭 · 검색어 · 기체별 묶기 · 결과 없음', (t) async {
     await explore(t, '검색', search);
+    account.store.setTypeDirColumn(false); // 둘러보다 누른 가로 · 세로 단추를 되돌린다
     await show(t, '검색', search());
     await tap(
       t,

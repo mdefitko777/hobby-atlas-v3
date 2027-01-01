@@ -302,4 +302,46 @@ void main() {
       });
     }
   });
+
+  // 2027-01-02 주인: 폴드에서 반만 차지하는 도감 · 종류를 화면 전체로 (기기에 기억)
+  for (final side in TabSide.values) {
+    testWidgets('도감 · 종류 화면 전체 단추 (${side.name})', (tester) async {
+      fixedNow = DateTime(2026, 10, 25, 21);
+      TabPlace.debugSet(side);
+      addTearDown(() {
+        fixedNow = null;
+        TabPlace.debugSet(TabSide.bottom);
+      });
+      await _pump(tester, _wide, AppShell(loaders: fakeLoaders));
+      final store = Marks.read(tester.element(find.byType(HomeScreen))).store;
+      final full = find.byKey(const ValueKey('pane-full')).hitTestable();
+      final rail = side.rail ? 64.0 : 0.0;
+      double left() => tester.getSize(find.byType(LeftPaneView)).width;
+      await _settle(tester);
+      expect(full, findsNothing); // 홈에는 없다
+      for (final (icon, key) in [(Icons.menu_book_outlined, 'guide'), (Icons.category_outlined, 'type')]) {
+        await tester.tap(find.byIcon(icon).last);
+        await _settle(tester);
+        expect(left(), lessThan(_wide.width * 0.6));
+        await tester.tap(full);
+        await _settle(tester);
+        expect(store.paneFull, contains(key));
+        expect(left(), greaterThan(_wide.width - rail - 30));
+        expect(detailPaneKey.currentState, isNotNull); // 칸은 살아 있다
+        // 연 화면은 오른쪽 반 위에, 닫으면 다시 전체
+        detailPaneKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => const _Page('over')));
+        await _settle(tester);
+        expect(find.byKey(const ValueKey('page-over')).hitTestable(), findsOneWidget);
+        expect(tester.getTopLeft(find.byKey(const ValueKey('page-over'))).dx, greaterThan(300));
+        await tester.binding.handlePopRoute();
+        await _settle(tester);
+        expect(find.byKey(const ValueKey('page-over')), findsNothing);
+        await tester.tap(full);
+        await _settle(tester);
+        expect(store.paneFull, isEmpty);
+        expect(left(), lessThan(_wide.width * 0.6));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

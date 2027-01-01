@@ -205,7 +205,6 @@ class _PokedexGuideState extends State<PokedexGuide> {
       initialOpen: guideDirOpen(context),
       onOpenChanged: (open) => setGuideDirOpen(context, open),
       horizontal: guideRowOf(context, 'pokedex'),
-      onFlip: () => setState(() => flipGuideRow(context, 'pokedex')),
       rows: [
         SideDirItem(
           key: const ValueKey('dex-gen-0'),

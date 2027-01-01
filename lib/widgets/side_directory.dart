@@ -1,8 +1,7 @@
 // 왼쪽 묶음 목록 + 오른쪽 칸 격자 한 벌 — 검색 탭 종류 · 세대(B-20 · B-21)와 도감(G)이 같은 틀을 쓴다.
 //   목록 너비 108dp · 밀기 + ≡ 손잡이로 펴고 접기(240ms easeOutCubic) · 펴면 한 줄 3칸, 접으면 4칸(폰) · 칸은 정사각 그림 + 이름.
 //   펴 둔 상태는 쓰는 화면이 기기에 따로 기억한다 (검색 browse_dir_open · 도감 guide_dir_open).
-//   [SideDirectory.horizontal] = 같은 줄들을 위 가로 한 줄로 (로고 탭 줄과 같은 모양). 고른 칸을 두 번 누르면 [SideDirectory.onFlip]
-//   — 세로 ↔ 가로 (2026-12-28 주인: 종류 「전체」 · 도감 목록 두 번 누르기).
+//   [SideDirectory.horizontal] = 같은 줄들을 위 가로 한 줄로 (로고 탭 줄과 같은 모양). 바꾸는 단추는 DirFlipButton (main_tabs.dart)
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -67,7 +66,7 @@ class SidePane {
   final VoidCallback _toggle;
   final Key _handleKey;
 
-  /// 목록이 위 가로 줄 — 손잡이는 접고 펴기 대신 세로 목록으로 돌아가기
+  /// 목록이 위 가로 줄 (손잡이 없음)
   bool get horizontal => _horizontal;
   final bool _horizontal;
 
@@ -76,7 +75,7 @@ class SidePane {
     padding: const EdgeInsets.symmetric(horizontal: 4),
     child: Row(
       children: [
-        // 가로 줄일 때는 손잡이 없음 — 줄 맨 앞 탭 아이콘이 지금 모양, 두 번 누르기로 바꾼다
+        // 가로 줄일 때는 접고 펼 목록이 없어 손잡이도 없다
         if (_horizontal)
           const SizedBox(width: 12)
         else
@@ -112,7 +111,6 @@ class SideDirectory extends StatefulWidget {
     this.directoryKey = const ValueKey('browse-dir'),
     this.handleKey = const ValueKey('dir-handle'),
     this.horizontal = false,
-    this.onFlip,
     this.rowHeight = 52,
   });
 
@@ -121,9 +119,6 @@ class SideDirectory extends StatefulWidget {
 
   /// 목록을 위 가로 한 줄로 (칸 자리는 아래 전체 너비)
   final bool horizontal;
-
-  /// 고른 칸 두 번 누르기 · 가로 줄일 때 손잡이 — 세로 ↔ 가로 (없으면 두 번 누르기 없음)
-  final VoidCallback? onFlip;
 
   final List<Widget> rows;
   final Widget Function(BuildContext context, SidePane pane) pane;
@@ -168,11 +163,8 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
   }
 
   @override
-  Widget build(BuildContext context) => _SideDirScope(
-    horizontal: widget.horizontal,
-    onFlip: widget.onFlip,
-    child: widget.horizontal ? _row(context) : _column(context),
-  );
+  Widget build(BuildContext context) =>
+      _SideDirScope(horizontal: widget.horizontal, child: widget.horizontal ? _row(context) : _column(context));
 
   /// 가로: 위 한 줄(로고 탭 줄과 같은 모양 · 옆으로 밀기) + 아래 칸 자리 전체 너비
   Widget _row(BuildContext context) {
@@ -203,14 +195,14 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
                     ),
                   ),
                 ),
-                if (slots?.trailing case final w?) Padding(padding: const EdgeInsets.only(right: 8), child: w),
+                if (slots != null) Padding(padding: const EdgeInsets.only(right: 8), child: slots.end),
               ],
             ),
           ),
         ),
         Expanded(
           key: const ValueKey('side-pane'),
-          child: widget.pane(context, SidePane._(false, widget.onFlip ?? () {}, widget.handleKey, true)),
+          child: widget.pane(context, SidePane._(false, () {}, widget.handleKey, true)),
         ),
       ],
     );
@@ -264,9 +256,16 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
 
 /// 가로 줄 앞 · 뒤에 함께 놓을 것 — 도감 탭이 위 큰 탭 줄을 숨기고 그 탭들 · 필터를 이 줄에 넣는다 (한 줄 덜 쓰기, 2026-12-28 주인)
 class SideRowSlots extends InheritedWidget {
-  const SideRowSlots({super.key, this.leading, this.tail = const [], this.trailing, required super.child});
+  const SideRowSlots({
+    super.key,
+    this.leading,
+    this.tail = const [],
+    this.trailing,
+    this.buttons = const [],
+    required super.child,
+  });
 
-  /// 줄 맨 앞에 고정 (밀리지 않는다) — 지금 채널 탭 (아이콘 = 지금 모양, 두 번 누르기)
+  /// 줄 맨 앞에 고정 (밀리지 않는다) — 지금 채널 탭 (▾ 누르면 다른 도감 고르기)
   final Widget? leading;
 
   /// 로고들 뒤에 이어서 (같이 밀린다) — 포켓몬의 MEZASTAR · Frienda 탭
@@ -274,6 +273,11 @@ class SideRowSlots extends InheritedWidget {
 
   /// 줄 오른쪽 끝에 고정 (필터)
   final Widget? trailing;
+
+  /// 그 앞의 가로 · 세로 · 화면 전체 단추 — 도감마다 늘 같은 자리
+  final List<Widget> buttons;
+
+  Widget get end => Row(mainAxisSize: MainAxisSize.min, children: [...buttons, ?trailing]);
 
   static SideRowSlots? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SideRowSlots>();
 
@@ -296,7 +300,7 @@ class SideRowSlots extends InheritedWidget {
                   child: Row(children: slots.tail),
                 ),
               ),
-              ?slots.trailing,
+              slots.end,
             ],
           ),
         ),
@@ -306,19 +310,19 @@ class SideRowSlots extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(SideRowSlots old) => leading != old.leading || tail != old.tail || trailing != old.trailing;
+  bool updateShouldNotify(SideRowSlots old) =>
+      leading != old.leading || tail != old.tail || trailing != old.trailing || buttons != old.buttons;
 }
 
-/// 목록이 가로인지 · 두 번 누르기 (줄마다 넘기지 않게)
+/// 목록이 가로인지 (줄마다 넘기지 않게)
 class _SideDirScope extends InheritedWidget {
-  const _SideDirScope({required this.horizontal, required this.onFlip, required super.child});
+  const _SideDirScope({required this.horizontal, required super.child});
   final bool horizontal;
-  final VoidCallback? onFlip;
 
   static _SideDirScope? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_SideDirScope>();
 
   @override
-  bool updateShouldNotify(_SideDirScope old) => horizontal != old.horizontal || onFlip != old.onFlip;
+  bool updateShouldNotify(_SideDirScope old) => horizontal != old.horizontal;
 }
 
 /// 묶음 목록 한 줄 — 고르면 파란 글자 + 왼쪽 선. 처음 그릴 때 고른 줄이면 목록을 그 줄까지 내린다
@@ -371,12 +375,11 @@ class _SideDirItemState extends State<SideDirItem> {
   );
 
   /// 가로 줄 사진 칸 — 둥근 네모 사진(고르면 파란 테두리) + 이름 (베이 도감 A, 2026-12-28)
-  Widget _photoItem(bool selected, VoidCallback? flip) => Semantics(
+  Widget _photoItem(bool selected) => Semantics(
     selected: selected,
     button: true,
     child: InkWell(
       onTap: widget.onTap,
-      onDoubleTap: selected ? flip : null,
       borderRadius: BorderRadius.circular(Gp.radius),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -417,12 +420,11 @@ class _SideDirItemState extends State<SideDirItem> {
   );
 
   /// 가로 줄 칸 — 로고 탭 줄(MainTabRow)과 같게: 고른 것 = 원색 + 아래 파란 선, 아닌 것 = 옅게
-  Widget _rowItem(bool selected, VoidCallback? flip) => Semantics(
+  Widget _rowItem(bool selected) => Semantics(
     selected: selected,
     button: true,
     child: InkWell(
       onTap: widget.onTap,
-      onDoubleTap: selected ? flip : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Column(
@@ -477,15 +479,13 @@ class _SideDirItemState extends State<SideDirItem> {
     final selected = widget.selected;
     final scope = _SideDirScope.of(context);
     if (scope?.horizontal ?? false) {
-      return widget.photo ? _photoItem(selected, scope?.onFlip) : _rowItem(selected, scope?.onFlip);
+      return widget.photo ? _photoItem(selected) : _rowItem(selected);
     }
     return Semantics(
       selected: selected,
       button: true,
       child: InkWell(
         onTap: widget.onTap,
-        // 고른 줄을 두 번 누르면 가로 줄로 (2026-12-28 주인)
-        onDoubleTap: selected ? scope?.onFlip : null,
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
           decoration: BoxDecoration(

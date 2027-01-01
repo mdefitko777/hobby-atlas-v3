@@ -2,19 +2,18 @@
 // 머리 줄 차례: 아바타 줄 → 채널 바 → 이 줄 → 작은 탭 + 도구 아이콘(ToolRow) — 다섯 탭이 같은 높이.
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../theme.dart';
 import 'images.dart';
+import 'toolbar.dart' show ToolIcon;
 
 /// 큰 탭 하나 — [image] 가 있으면 로고 그림만, 없으면 [icon] + [label]
 class MainTab {
-  const MainTab({required this.id, required this.label, this.image = '', this.icon, this.layout});
+  const MainTab({required this.id, required this.label, this.image = '', this.icon});
   final String id;
   final String label;
   final String image;
   final IconData? icon;
-
-  /// 로고 탭도 고르면 앞에 지금 모양 아이콘 (가로 줄 ↔ 세로 목록 — 두 번 누르기로 바뀜, 2026-12-28)
-  final IconData? layout;
 }
 
 /// 셋째 줄: 옆으로 밀어 보는 큰 탭 줄. 로고는 고른 것 = 원색, 아닌 것 = 옅게 (상자 · 테두리 없이)
@@ -26,11 +25,7 @@ class MainTabRow extends StatelessWidget {
     required this.onSelect,
     this.trailing,
     this.keyPrefix = 'main-tab-',
-    this.onDoubleTap,
   });
-
-  /// 고른 탭을 두 번 누르면 (종류 「전체」 → 세로 묶음 목록, 2026-12-28 주인). 없으면 두 번 누르기 없음
-  final ValueChanged<String>? onDoubleTap;
 
   /// 탭마다 붙는 Key 앞부분 (테스트가 글자 대신 찾는다 — 컬렉션은 옛 탭 줄과 같은 'tab-')
   final String keyPrefix;
@@ -56,7 +51,6 @@ class MainTabRow extends StatelessWidget {
       keyPrefix: keyPrefix,
       compact: compact,
       onTap: () => onSelect(t.id),
-      onDoubleTap: onDoubleTap == null ? null : () => onDoubleTap!(t.id),
     );
 
     return SizedBox(
@@ -85,7 +79,7 @@ class MainTabItem extends StatelessWidget {
     required this.tab,
     required this.selected,
     required this.onTap,
-    this.onDoubleTap,
+    this.more = false,
     this.keyPrefix = 'main-tab-',
     this.compact = false,
     this.underline = true,
@@ -94,8 +88,8 @@ class MainTabItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// 고른 탭일 때만 받는다 (세로 ↔ 가로)
-  final VoidCallback? onDoubleTap;
+  /// 이름 뒤 ▾ — 누르면 다른 도감을 고르는 시트 (한 줄로 합쳤을 때)
+  final bool more;
   final String keyPrefix;
   final bool compact;
 
@@ -111,7 +105,6 @@ class MainTabItem extends StatelessWidget {
         ? Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (on && t.layout != null) ...[Icon(t.layout, size: Gp.iS, color: Gp.ink), const SizedBox(width: 4)],
               Opacity(
                 opacity: on ? 1 : 0.38,
                 child: SizedBox(width: 64, height: 26, child: AppImage(t.image, fit: BoxFit.contain)),
@@ -143,13 +136,21 @@ class MainTabItem extends StatelessWidget {
         key: ValueKey('$keyPrefix${t.id}'),
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        onDoubleTap: on ? onDoubleTap : null,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(height: 28, child: Center(child: body)),
+              SizedBox(
+                height: 28,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    body,
+                    if (more) Icon(Icons.expand_more, size: Gp.iM, color: Gp.ink),
+                  ],
+                ),
+              ),
               const SizedBox(height: 5),
               AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
@@ -165,7 +166,50 @@ class MainTabItem extends StatelessWidget {
   }
 }
 
-/// 가로 ↔ 세로 아이콘 — 지금 모양을 보인다 (가로 = 위아래 나뉨, 세로 = 왼쪽 목록). 종류 「전체」 · 도감 채널 탭이 같은 한 쌍
+/// 가로 ↔ 세로 단추 — 아이콘 = 지금 모양. 도감 · 종류 줄 오른쪽 끝, 필터 앞
+/// (2027-01-02 주인: 맨 앞 칸 두 번 누르기는 눈에 안 띄고 잘 안 눌렸다 → 늘 보이는 단추)
+class DirFlipButton extends StatelessWidget {
+  const DirFlipButton({super.key = const ValueKey('dir-flip'), required this.horizontal, required this.onTap});
+  final bool horizontal;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ToolIcon(
+    icon: dirLayoutIcon(horizontal: horizontal),
+    tip: tr('가로 · 세로'),
+    onTap: onTap,
+  );
+}
+
+/// 반반 화면에서 이 탭이 화면 전체를 쓰나 ([full] null = 단추 없음: 폰 · 도감과 종류가 아닌 탭). 앱 셸이 둔다
+class PaneFullScope extends InheritedWidget {
+  const PaneFullScope({super.key, required this.full, required this.onToggle, required super.child});
+  final bool? full;
+  final VoidCallback onToggle;
+
+  @override
+  bool updateShouldNotify(PaneFullScope old) => full != old.full;
+}
+
+/// 화면 전체 ↔ 반 단추 (폴드 펼침 · 넓은 화면의 도감 · 종류). 좁은 화면에서는 자리도 없다
+class PaneFullButton extends StatelessWidget {
+  const PaneFullButton({super.key = const ValueKey('pane-full')});
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<PaneFullScope>();
+    final full = scope?.full;
+    if (full == null) return const SizedBox.shrink();
+    return ToolIcon(
+      icon: full ? Icons.vertical_split : Icons.view_sidebar_outlined,
+      tip: full ? tr('반 화면') : tr('전체 화면'),
+      color: full ? Gp.accent : null,
+      onTap: scope!.onToggle,
+    );
+  }
+}
+
+/// 가로 ↔ 세로 아이콘 — 지금 모양을 보인다 (가로 = 위아래 나뉨, 세로 = 왼쪽 목록)
 IconData dirLayoutIcon({required bool horizontal}) =>
     horizontal ? Icons.horizontal_split_outlined : Icons.vertical_split_outlined;
 

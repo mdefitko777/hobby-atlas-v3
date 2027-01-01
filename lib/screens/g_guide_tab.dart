@@ -18,6 +18,7 @@ import '../channels.dart';
 import '../data/tag_atlas.dart' show TagGame, TagGameInfo;
 import '../l10n/l10n.dart';
 import '../marks.dart';
+import '../theme.dart';
 import '../widgets.dart';
 import 'c_channel_screen.dart';
 import 'b_search_screen.dart' show SearchScope;
@@ -122,35 +123,17 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
             ),
     );
     Marks.of(context); // 가로 ↔ 세로가 바뀌면 다시 그린다
-    // G0-6 도감마다 가로 줄 ↔ 세로 목록 — 탭 아이콘 = 지금 모양, 맨 앞 탭을 두 번 누르면 바뀐다 (2026-12-28 주인)
+    // G0-6 도감마다 가로 줄 ↔ 세로 목록 — 줄 오른쪽 끝 단추 (2027-01-02 주인: 두 번 누르기는 안 보이고 잘 안 눌렸다)
     final curKey = tag != null ? 'tag:${tag.name}' : (sub ?? ch);
     final merged = curKey != null && guideRowOf(context, curKey);
     final tabs = [
       for (final id in channel == allChannelId ? myChannels : [channel]) ...[
-        MainTab(
-          id: id,
-          label: tr(channelOf(id).label),
-          icon: dirLayoutIcon(horizontal: guideRowOf(context, id)),
-        ),
+        MainTab(id: id, label: tr(channelOf(id).label)),
         if (id == 'pokemon') ...[
-          MainTab(
-            id: 'pokedex',
-            label: tr('포켓몬 도감'),
-            icon: dirLayoutIcon(horizontal: guideRowOf(context, 'pokedex')),
-          ),
-          MainTab(
-            id: 'cards',
-            label: tr('포켓몬 카드'),
-            icon: dirLayoutIcon(horizontal: guideRowOf(context, 'cards')),
-          ),
+          MainTab(id: 'pokedex', label: tr('포켓몬 도감')),
+          MainTab(id: 'cards', label: tr('포켓몬 카드')),
           for (final g in TagGame.values)
-            MainTab(
-              id: 'tag:${g.name}',
-              label: g.label,
-              image: tagGameCover(g),
-              icon: Icons.style_outlined,
-              layout: dirLayoutIcon(horizontal: guideRowOf(context, 'tag:${g.name}')),
-            ),
+            MainTab(id: 'tag:${g.name}', label: g.label, image: tagGameCover(g), icon: Icons.style_outlined),
         ],
       ],
     ];
@@ -169,7 +152,17 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
         _picked = id;
       }
     });
-    void flip(String id) => flipGuideRow(context, id);
+    final buttons = <Widget>[
+      if (curKey != null) DirFlipButton(horizontal: merged, onTap: () => flipGuideRow(context, curKey)),
+      const PaneFullButton(),
+    ];
+    Future<void> more() async {
+      final id = await showGpSheet<String>(
+        context,
+        builder: (_) => _GuidePick(tabs: tabs, selected: selectedTab),
+      );
+      if (id != null && mounted) pick(id);
+    }
 
     final filterButton = ListenableBuilder(
       listenable: _filter,
@@ -209,8 +202,9 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
       tab: t,
       selected: t.id == selectedTab,
       underline: false, // 같은 줄의 고른 작품 로고가 밑줄
-      onTap: () => pick(t.id),
-      onDoubleTap: () => flip(t.id),
+      more: t.id == selectedTab && tabs.length > 1,
+      // 맨 앞 탭 = 다른 도감 고르기 (로고가 많으면 줄 끝의 다른 탭까지 밀기가 멀었다)
+      onTap: t.id == selectedTab ? more : () => pick(t.id),
     );
     body = SideRowSlots(
       // G0-6 가로일 때는 큰 탭 줄을 따로 두지 않는다: 맨 앞 = 지금 채널 탭(고정), 뒤 = 작품 로고 … (포켓몬은 태그 탭), 끝 = 필터
@@ -223,6 +217,7 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
             ]
           : const [],
       trailing: merged && sub == null ? filterButton : null, // 포켓몬 도감은 칸 위 머리 줄에 자기 필터
+      buttons: merged ? buttons : const [],
       child: body,
     );
     return Column(
@@ -244,12 +239,76 @@ class _GuideTabScreenState extends State<GuideTabScreen> with ChannelScope {
               tabs: tabs,
               selected: selectedTab,
               onSelect: pick,
-              onDoubleTap: flip,
-              trailing: tag != null || sub != null ? null : filterButton, // 태그 · 포켓몬 도감은 제 줄에 필터가 있다
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                // 태그 · 포켓몬 도감은 제 줄에 필터가 있다
+                children: [...buttons, if (tag == null && sub == null) filterButton],
+              ),
             ),
           ),
         Expanded(child: body),
       ],
     );
   }
+}
+
+/// G0-7 다른 도감 고르기 — 그림 + 이름 (가로 한 줄일 때 맨 앞 탭 ▾)
+class _GuidePick extends StatelessWidget {
+  const _GuidePick({required this.tabs, required this.selected});
+  final List<MainTab> tabs;
+  final String selected;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 16),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final t in tabs)
+          Semantics(
+            button: true,
+            selected: t.id == selected,
+            child: InkWell(
+              key: ValueKey('guide-pick-${t.id}'),
+              borderRadius: BorderRadius.circular(Gp.radius),
+              onTap: () => Navigator.pop(context, t.id),
+              child: SizedBox(
+                width: 96,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: 72,
+                        height: 52,
+                        child: switch ((t.id, t.image.isNotEmpty ? t.image : _cover(t.id))) {
+                          ('pokedex', _) => Icon(Icons.catching_pokemon, size: Gp.iXL, color: Gp.ink),
+                          ('cards', _) => Icon(Icons.style_outlined, size: Gp.iXL, color: Gp.ink),
+                          (_, final image) => AppImage(image, fit: BoxFit.contain),
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        t.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: Gp.t12,
+                          fontWeight: t.id == selected ? FontWeight.w700 : FontWeight.w400,
+                          color: t.id == selected ? Gp.accent : Gp.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  static String _cover(String id) => id == 'pokedex' || id == 'cards' ? '' : channelOf(id).image;
 }

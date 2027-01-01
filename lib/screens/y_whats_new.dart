@@ -21,7 +21,7 @@ import 'k_notify_settings.dart' show openNotifySettings;
 import 'y_widget_screen.dart';
 
 /// 이번 새 기능 판 — 바꾸면 모두에게 다시 파란 점이 뜬다
-const whatsNewId = '2026-12-28';
+const whatsNewId = '2027-01-02';
 
 /// 읽었는지 (기기 파일 하나 — 밤 모드 · 언어와 같은 방식)
 abstract final class WhatsNew {
@@ -83,6 +83,16 @@ List<_Feature> _features(BuildContext context) {
   const cam = Color(0xFF1C86D9);
   return [
     _Feature(
+      icon: const Icon(Icons.push_pin_outlined),
+      color: Gp.accent,
+      title: tr('이번 판에 꼭 쓸 하트 태그를 골라요'),
+      steps: [
+        (const Icon(Icons.favorite_border), tr('배틀 추천 › 「하트」에서 하트 태그가 한 줄로 나와요.')),
+        (const Icon(Icons.push_pin_outlined), tr('태그를 누르면 이번 판 추천에 꼭 들어가고 직접 공격해요.')),
+        (const Icon(Icons.add), tr('내 3장의 빈 칸을 누르면 하트 수대로 태그를 골라요.')),
+      ],
+    ),
+    _Feature(
       icon: const Icon(Icons.catching_pokemon),
       color: mz,
       title: tr('포켓몬 1025마리를 도감에서 봐요'),
@@ -119,7 +129,10 @@ List<_Feature> _features(BuildContext context) {
       icon: const Icon(Icons.view_agenda_outlined),
       color: bb,
       title: tr('도감 목록을 가로 · 세로로 바꿔요'),
-      steps: [(const Icon(Icons.touch_app_outlined), tr('도감 맨 앞 칸을 두 번 누르면 가로 줄과 세로 줄이 바뀌어요.'))],
+      steps: [
+        (const Icon(Icons.vertical_split_outlined), tr('도감 · 종류 줄 오른쪽 끝의 단추를 누르면 가로 줄과 세로 줄이 바뀌어요.')),
+        (const Icon(Icons.view_sidebar_outlined), tr('펼친 화면에서는 그 옆 단추로 화면 전체를 써요.')),
+      ],
     ),
   ];
 }

@@ -109,8 +109,8 @@ class UserStore extends ChangeNotifier
   /// 도감(G)의 왼쪽 묶음 목록을 펴 둠 — 검색 탭과 따로 (기기에만) · 처음 값은 펴짐
   bool guideDirOpen = true;
 
-  /// 처음 모양(가로 · 세로)에서 바꿔 둔 도감 (gundam · pokemon · beyblade · tag:mezastar …, 기기에만). 맨 앞 탭 · 고른 칸
-  /// 두 번 누르기로 넣고 뺀다 (2026-12-28 주인 — 도감마다 따로)
+  /// 처음 모양(가로 · 세로)에서 바꿔 둔 도감 (gundam · pokemon · beyblade · tag:mezastar …, 기기에만).
+  /// 줄 끝 가로 · 세로 단추로 넣고 뺀다 (2026-12-28 주인 — 도감마다 따로)
   final Set<String> guideFlipped = {};
 
   /// 포켓몬 도감 ♡ (도감 번호) — 상세 위 하트
@@ -123,8 +123,11 @@ class UserStore extends ChangeNotifier
   /// 포켓몬 도감 글 말 (ko · zh · ja · en, 빈 값 = 화면 말) — 상세 위 번역 아이콘
   String dexLang = '';
 
-  /// 종류 탭을 세로 묶음 목록으로 (「전체」 두 번 누르기로 바꿈, 기기에만) — 처음 값은 가로 로고 줄
+  /// 종류 탭을 세로 묶음 목록으로 (줄 끝 가로 · 세로 단추로 바꿈, 기기에만) — 처음 값은 가로 로고 줄
   bool typeDirColumn = false;
+
+  /// 넓은 화면(폴드)에서 오른쪽 칸 없이 화면 전체로 보는 탭 (guide · type, 기기에만 — 2027-01-02 주인)
+  final Set<String> paneFull = {};
 
   /// 캘린더 달력을 한 달로 펴 둠 (기기에만) — 처음 값은 오늘이 든 한 주
   bool calendarMonthOpen = false;
@@ -272,6 +275,9 @@ class UserStore extends ChangeNotifier
       ..clear()
       ..addAll(jList(local['card_owned']).whereType<String>());
     typeDirColumn = local['type_dir_column'] == true;
+    paneFull
+      ..clear()
+      ..addAll(jList(local['pane_full']).whereType<String>());
     calendarMonthOpen = local['calendar_month_open'] == true;
     final edge = jMap(local['tag_edge']);
     tagEdgeOn = edge['on'] == true;
@@ -342,6 +348,7 @@ class UserStore extends ChangeNotifier
       if (cardLiked.isNotEmpty) 'card_liked': cardLiked.toList()..sort(),
       if (cardOwned.isNotEmpty) 'card_owned': cardOwned.toList()..sort(),
       if (typeDirColumn) 'type_dir_column': true,
+      if (paneFull.isNotEmpty) 'pane_full': paneFull.toList()..sort(),
       if (calendarMonthOpen) 'calendar_month_open': true,
       if (tagEdgeOn || tagEdgeAsked)
         'tag_edge': {'on': tagEdgeOn, 'asked': tagEdgeAsked, 'y': tagEdgeY, if (tagEdgeLeft) 'left': true},
@@ -624,6 +631,11 @@ class UserStore extends ChangeNotifier
 
   void toggleGuideFlipped(String key) {
     if (!guideFlipped.remove(key)) guideFlipped.add(key);
+    _changed();
+  }
+
+  void togglePaneFull(String tab) {
+    if (!paneFull.remove(tab)) paneFull.add(tab);
     _changed();
   }
 
