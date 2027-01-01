@@ -370,7 +370,7 @@ class _SectionListViewState extends State<SectionListView> {
               children: [
                 if (widget.onBack case final back?)
                   IconButton(
-                    tooltip: tr('뒤로'),
+                    tooltip: tr('이전 화면'),
                     onPressed: back,
                     icon: const Icon(Icons.arrow_back_ios_new, size: Gp.iM),
                   )

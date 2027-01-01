@@ -46,14 +46,12 @@ final class QrByte implements QrDatum {
   final QrMode mode = QrMode.byte;
   final Uint8List _data;
 
-  factory QrByte(String input) =>
-      QrByte.fromUint8List(utf8.encoder.convert(input));
+  factory QrByte(String input) => QrByte.fromUint8List(utf8.encoder.convert(input));
 
   QrByte.fromUint8List(Uint8List input) : _data = input;
 
-  factory QrByte.fromByteData(TypedData input) => QrByte.fromUint8List(
-    input.buffer.asUint8List(input.offsetInBytes, input.lengthInBytes),
-  );
+  factory QrByte.fromByteData(TypedData input) =>
+      QrByte.fromUint8List(input.buffer.asUint8List(input.offsetInBytes, input.lengthInBytes));
 
   @override
   int get length => _data.length;
@@ -78,14 +76,8 @@ final class QrNumeric implements QrDatum {
 
   factory QrNumeric.fromString(String numberString) {
     if (!validationRegex.hasMatch(numberString)) {
-      final value = numberString.length > 10
-          ? '${numberString.substring(0, 10)}...'
-          : numberString;
-      throw ArgumentError.value(
-        value,
-        'numberString',
-        'string can only contain digits 0-9',
-      );
+      final value = numberString.length > 10 ? '${numberString.substring(0, 10)}...' : numberString;
+      throw ArgumentError.value(value, 'numberString', 'string can only contain digits 0-9');
     }
     final newList = Uint8List(numberString.length);
     var count = 0;
@@ -145,9 +137,7 @@ final class QrNumeric implements QrDatum {
 final class QrAlphaNumeric implements QrDatum {
   static const alphaNumTable = r'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
   // Note: '-' anywhere in this string is a range character.
-  static final validationRegex = RegExp(
-    r'^[-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+./:]+$',
-  );
+  static final validationRegex = RegExp(r'^[-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+./:]+$');
   static final encodeArray = () {
     final array = List<int?>.filled(91, null);
     for (var i = 0; i < alphaNumTable.length; i++) {
@@ -161,14 +151,8 @@ final class QrAlphaNumeric implements QrDatum {
 
   factory QrAlphaNumeric.fromString(String alphaNumeric) {
     if (!alphaNumeric.contains(validationRegex)) {
-      final value = alphaNumeric.length > 10
-          ? '${alphaNumeric.substring(0, 10)}...'
-          : alphaNumeric;
-      throw ArgumentError.value(
-        value,
-        'alphaNumeric',
-        'String does not contain valid ALPHA-NUM character set',
-      );
+      final value = alphaNumeric.length > 10 ? '${alphaNumeric.substring(0, 10)}...' : alphaNumeric;
+      throw ArgumentError.value(value, 'alphaNumeric', 'String does not contain valid ALPHA-NUM character set');
     }
     return QrAlphaNumeric._(alphaNumeric);
   }
@@ -186,9 +170,7 @@ final class QrAlphaNumeric implements QrDatum {
 
     final efficientGrab = _string.length - leftOver;
     for (var i = 0; i < efficientGrab; i += 2) {
-      final encoded =
-          encodeArray[_string.codeUnitAt(i)]! * 45 +
-          encodeArray[_string.codeUnitAt(i + 1)]!;
+      final encoded = encodeArray[_string.codeUnitAt(i)]! * 45 + encodeArray[_string.codeUnitAt(i + 1)]!;
       buffer.put(encoded, 11);
     }
     if (leftOver > 0) {

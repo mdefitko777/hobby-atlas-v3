@@ -666,7 +666,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
                     foregroundColor: Gp.danger,
                     side: BorderSide(color: _selected.isEmpty ? Gp.line : Gp.danger),
                   ),
-                  child: Text(trf('지우기 ({n})', {'n': _selected.length})),
+                  child: Text(trf('삭제 ({n})', {'n': _selected.length})),
                 ),
               ],
             ),
@@ -743,8 +743,8 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
     return Dismissible(
       key: ValueKey('swipe-${k.id}'),
       background: _ownedTab
-          ? bg(Gp.accent, Icons.favorite, tr('좋아요로'), Alignment.centerLeft)
-          : bg(Gp.own, Icons.bookmark, tr('구매함으로'), Alignment.centerLeft),
+          ? bg(Gp.accent, Icons.favorite, tr('좋아요 이동'), Alignment.centerLeft)
+          : bg(Gp.own, Icons.bookmark, tr('구매함 이동'), Alignment.centerLeft),
       secondaryBackground: bg(Gp.danger, Icons.delete_outline, tr('제외'), Alignment.centerRight),
       confirmDismiss: (dir) async {
         if (dir == DismissDirection.startToEnd && _tab == _Tab.preorder) {
@@ -775,7 +775,7 @@ class _CollectionScreenState extends State<CollectionScreen> with ChannelScope {
 
 String _sortLabel(CollectionSort s) => switch (s) {
   CollectionSort.newest => tr('최신순'),
-  CollectionSort.bought => tr('최근 산 순'),
+  CollectionSort.bought => tr('최근 구매순'),
   CollectionSort.paidHigh => tr('구매가 높은순'),
   CollectionSort.paidLow => tr('구매가 낮은순'),
   CollectionSort.arrival => tr('도착 빠른순'),

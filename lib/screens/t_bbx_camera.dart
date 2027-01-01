@@ -48,7 +48,7 @@ Future<bool> ensureVisualModel(BuildContext context) async {
     context: context,
     builder: (d) => AlertDialog(
       content: Text(
-        trf('생김새 모델 받기 ({size}, 와이파이 권장)', {
+        trf('생김새 모델 다운로드 ({size}, 와이파이 권장)', {
           'size': trf('약 {mb} MB', {'mb': 105}),
         }),
       ),
@@ -59,7 +59,7 @@ Future<bool> ensureVisualModel(BuildContext context) async {
     ),
   );
   if (ok != true || !context.mounted) return false;
-  showToast(context, tr('받는 중…'));
+  showToast(context, tr('다운로드 중…'));
   await vs.install();
   return vs.state == VisualState.ready;
 }
@@ -169,7 +169,7 @@ class _BbxBladeSheetState extends State<BbxBladeSheet> {
                     )
                   : g == null
                   ? LoadingView(
-                      label: total > 0 && done < total ? trf('그림 준비 {d}/{t}', {'d': done, 't': total}) : tr('맞혀 보는 중…'),
+                      label: total > 0 && done < total ? trf('그림 준비 {d}/{t}', {'d': done, 't': total}) : tr('추정 중…'),
                     )
                   : g.isEmpty
                   ? EmptyView(message: tr('찾는 부품이 없어요'), icon: Icons.search_off)

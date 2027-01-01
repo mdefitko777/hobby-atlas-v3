@@ -23,7 +23,7 @@ void main() {
     expect(account.friends.me?.displayName, '빵디');
     await account.friends.refresh();
     await Future<void>.delayed(Duration.zero);
-    expect(server.count('gunpula_v3_update_profile'), 1, reason: '한 번만');
+    expect(server.count('gunpula_v3_update_profile'), 1, reason: '1회 제한');
   });
 
   test('서버 이름이 이미 있으면 · 기기 이름이 없으면 올리지 않는다', () async {

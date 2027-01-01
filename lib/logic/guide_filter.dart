@@ -10,8 +10,8 @@ enum LitState { any, lit, unlit }
 extension LitStateLabel on LitState {
   String get label => switch (this) {
     LitState.any => tr('전체'),
-    LitState.lit => tr('켜진 것'),
-    LitState.unlit => tr('아직'),
+    LitState.lit => tr('수집 완료'),
+    LitState.unlit => tr('미수집'),
   };
 
   /// [lit] = 그 칸(작품이면 하나라도) 켜졌나

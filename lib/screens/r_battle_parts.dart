@@ -46,16 +46,16 @@ List<String> planGap(MzPlan a, MzPlan b) {
   final out = <String>[];
   if (a.winTurn > 0 && b.winTurn > 0 && a.winTurn != b.winTurn) {
     final d = (a.winTurn - b.winTurn).abs();
-    out.add(a.winTurn < b.winTurn ? trf('{n}턴 빠름', {'n': '$d'}) : trf('{n}턴 느림', {'n': '$d'}));
+    out.add(a.winTurn < b.winTurn ? trf('-{n}턴', {'n': '$d'}) : trf('+{n}턴', {'n': '$d'}));
   } else if (a.winTurn > 0 && b.winTurn == 0) {
-    out.add(tr('혼자 이김'));
+    out.add(tr('단독 승리'));
   } else if (a.winTurn == 0 && b.winTurn > 0) {
-    out.add(tr('못 이김'));
+    out.add(tr('승리 불가'));
   }
   final dd = a.total - b.total;
   if (dd != 0) out.add('${tr('총피해')} ${dd > 0 ? '+' : ''}$dd');
   final fd = a.oursDown - b.oursDown;
-  if (fd != 0) out.add(fd < 0 ? trf('기절 {n} 적음', {'n': '${-fd}'}) : trf('기절 {n} 많음', {'n': '$fd'}));
+  if (fd != 0) out.add(fd < 0 ? trf('기절 -{n}', {'n': '${-fd}'}) : trf('기절 +{n}', {'n': '$fd'}));
   return out;
 }
 
@@ -175,7 +175,7 @@ class TurnBadge extends StatelessWidget {
       if (turns.on.isNotEmpty && turns.spare.isNotEmpty) const SizedBox(width: 2),
       if (turns.spare.isNotEmpty)
         Semantics(
-          label: trf('못 끝내면 {n}턴', {'n': turns.spare.join('·')}),
+          label: trf('미완료 시 {n}턴', {'n': turns.spare.join('·')}),
           excludeSemantics: true,
           child: _box(turns.spare, spareColor),
         ),
@@ -567,10 +567,20 @@ class _StrikeLine extends StatelessWidget {
           children: [
             SizedBox.square(dimension: 34, child: AppImage(card.image, fit: BoxFit.contain)),
             const SizedBox(width: 8),
-            Expanded(child: CalcText(strike)),
+            Expanded(
+              child: Text(
+                moveLabel(by, strike.move),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+              ),
+            ),
             SizedBox(
               width: 52,
-              child: DamageText(hp: strike.damage, share: share, end: true),
+              child: CalcTip(
+                calcLines(strike),
+                child: DamageText(hp: strike.damage, share: share, end: true),
+              ),
             ),
           ],
         ),
@@ -693,8 +703,6 @@ class RankRow extends StatelessWidget {
                 ),
               ],
             ),
-            totalCalcText(plan),
-            const SizedBox(height: 6),
             // 펼친 줄은 아래에 크게 보이니 작은 그림은 뺀다
             if (detail == null)
               Row(
@@ -822,13 +830,6 @@ class PlanCard extends StatelessWidget {
                     ),
                   ],
                 ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                totalCalc(plan),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Gp.t11, color: Gp.muted, fontFeatures: const [FontFeature.tabularFigures()]),
               ),
             ],
           ),
@@ -966,7 +967,7 @@ class BattleCompareScreen extends StatelessWidget {
             Icons.local_fire_department_outlined,
             (a.total - b.total).sign,
             (i) => '${plans[i].total}',
-            under: (i) => totalCalcText(plans[i]),
+            tip: (i) => totalCalc(plans[i]),
           ),
           _line(
             Icons.heart_broken_outlined,
@@ -1016,7 +1017,7 @@ class BattleCompareScreen extends StatelessWidget {
                   won
                       ? trf('{n}턴', {'n': '${p.winTurn}'})
                       // 반올림해 0% 가 되면 이긴 것처럼 보이니 1% 부터
-                      : trf('{p}% 남음', {'p': '${math.max(1, (left * 100).round())}'}),
+                      : trf('잔여 {p}%', {'p': '${math.max(1, (left * 100).round())}'}),
                   style: TextStyle(fontSize: Gp.t24, fontWeight: FontWeight.w800, color: color),
                 ),
               ],
@@ -1051,22 +1052,18 @@ class BattleCompareScreen extends StatelessWidget {
   }
 
   /// 값 한 줄 — [better] 1 = A 가 나음, -1 = B, 0 = 같음
-  Widget _line(IconData icon, int better, String Function(int i) text, {Widget Function(int i)? under}) {
+  Widget _line(IconData icon, int better, String Function(int i) text, {String Function(int i)? tip}) {
     Widget side(int i) {
       final on = better == 0 || (better > 0) == (i == 0);
-      return Column(
-        children: [
-          Text(
-            text(i),
-            style: TextStyle(
-              fontSize: Gp.t16,
-              fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-              color: on ? Gp.ink : Gp.faint,
-            ),
-          ),
-          if (under != null) ...[const SizedBox(height: 4), under(i)],
-        ],
+      final label = Text(
+        text(i),
+        style: TextStyle(
+          fontSize: Gp.t16,
+          fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+          color: on ? Gp.ink : Gp.faint,
+        ),
       );
+      return tip == null ? label : CalcTip(tip(i), child: label);
     }
 
     return _row(side(0), Icon(icon, size: Gp.iM, color: Gp.muted), side(1));
@@ -1283,7 +1280,7 @@ class _RecordSheetState extends State<_RecordSheet> {
               OutlinedButton(
                 key: const Key('battle-record-down'),
                 onPressed: () => Navigator.pop(context, widget.before),
-                child: Text(tr('쓰러짐')),
+                child: Text(tr('기절')),
               ),
               const SizedBox(width: 8),
               FilledButton(
@@ -1506,7 +1503,7 @@ Future<void> showWhySheet(BuildContext context, List<String> lines, {String titl
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          title.isEmpty ? tr('왜 이 조합?') : title,
+          title.isEmpty ? tr('추천 이유') : title,
           style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.ink),
         ),
         const SizedBox(height: 8),

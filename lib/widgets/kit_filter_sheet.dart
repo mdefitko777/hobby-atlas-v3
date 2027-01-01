@@ -125,7 +125,7 @@ class MineStateLabel extends StatelessWidget {
     MineState.any => Text(tr('전체')),
     MineState.liked => Tooltip(message: tr('좋아요'), child: LikedIcon()),
     MineState.owned => Tooltip(message: tr('구매함'), child: OwnedIcon()),
-    MineState.none => Text(tr('아직 없음')),
+    MineState.none => Text(tr('미보유')),
   };
 }
 
@@ -288,7 +288,7 @@ class _FilterSheetState extends State<FilterSheet> {
     final rest = groups.remove('');
     return [
       for (final e in groups.entries) (tr(e.key), e.value),
-      if (rest != null) (groups.isEmpty ? '' : tr('그 밖'), rest),
+      if (rest != null) (groups.isEmpty ? '' : tr('기타'), rest),
     ];
   }
 
@@ -367,7 +367,7 @@ class _FilterSheetState extends State<FilterSheet> {
       // 작품 하나만 고른 채로 열면 어느 작품을 보는지 제목에 ("필터 · SEED")
       title: _draft.works.length == 1 ? joinDot([tr('필터'), _workName(_draft.works.first)]) : tr('필터'),
       hits: hits,
-      noHitLabel: tr('맞는 상품 없음'),
+      noHitLabel: tr('해당 상품 없음'),
       onApply: () => Navigator.pop(context, _draft..workNames.addAll(_workNames)),
       onReset: () => setState(() {
         _draft.clear();
@@ -641,7 +641,7 @@ class _MonthButton extends StatelessWidget {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(Gp.rSmall))),
     ),
     child: Text(
-      value.isEmpty ? trf('{label} · 정하지 않음', {'label': label}) : joinDot([label, monthDot(value)]),
+      value.isEmpty ? trf('{label} · 제한 없음', {'label': label}) : joinDot([label, monthDot(value)]),
       style: TextStyle(fontSize: Gp.t12, color: value.isEmpty ? Gp.muted : Gp.ink),
     ),
   );
@@ -732,7 +732,7 @@ class _MonthSheetState extends State<_MonthSheet> {
             ],
           ),
           const SizedBox(height: 8),
-          TextButton(onPressed: () => Navigator.pop(context, ''), child: Text(tr('정하지 않음'))),
+          TextButton(onPressed: () => Navigator.pop(context, ''), child: Text(tr('제한 없음'))),
         ],
       ),
     );

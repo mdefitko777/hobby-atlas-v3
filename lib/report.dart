@@ -149,7 +149,7 @@ class _ReportSheetState extends State<_ReportSheet> {
             controller: _detail,
             maxLines: 3,
             minLines: 1,
-            decoration: InputDecoration(hintText: tr('맞는 값 · 출처 (선택)'), border: const OutlineInputBorder()),
+            decoration: InputDecoration(hintText: tr('수정 값 · 출처 (선택)'), border: const OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           FilledButton.icon(

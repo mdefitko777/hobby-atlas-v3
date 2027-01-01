@@ -20,7 +20,11 @@ void main() {
         return http.Response(
           jsonEncode({
             'kits': [
-              {'kit_id': 'hg-001', 'franchise': 'gundam', 'names': {'ko': '건담'}},
+              {
+                'kit_id': 'hg-001',
+                'franchise': 'gundam',
+                'names': {'ko': '건담'},
+              },
             ],
           }),
           200,

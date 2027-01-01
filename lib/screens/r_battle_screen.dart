@@ -741,7 +741,7 @@ class _BattleScreenState extends State<BattleScreen> {
                 label: tr(switch (m) {
                   MzMode.wild => '3 대 3',
                   MzMode.boss => '보스',
-                  MzMode.duo => '둘이서',
+                  MzMode.duo => '2인',
                 }),
                 selected: _mode == m,
                 onTap: () => _change(data, () => _mode = m), // STATE: 판 종류
@@ -750,7 +750,7 @@ class _BattleScreenState extends State<BattleScreen> {
             if (_mode == MzMode.wild)
               IconButton(
                 key: const Key('battle-goal'),
-                tooltip: tr('★ 높은 쪽만'),
+                tooltip: tr('★ 최고 등급'),
                 isSelected: topOnly,
                 icon: Icon(topOnly ? Icons.star : Icons.star_border, color: topOnly ? Gp.star : Gp.muted),
                 onPressed: () => _change(
@@ -794,7 +794,7 @@ class _BattleScreenState extends State<BattleScreen> {
         }),
       ),
       if (_mode == MzMode.duo) ...[
-        SectionHeader(tr('같이 하는 사람'), padding: _headPad),
+        SectionHeader(tr('파트너'), padding: _headPad),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
           child: TileRow(
@@ -1160,9 +1160,9 @@ class _BattleScreenState extends State<BattleScreen> {
     final c = await pickMzTag(
       context,
       kr,
-      title: tr('같이 하는 사람'),
+      title: tr('파트너'),
       sets: data.kr.sets,
-      first: shared.isEmpty ? null : (label: tr('같이 쓰는 도감'), pool: shared),
+      first: shared.isEmpty ? null : (label: tr('공유 도감'), pool: shared),
     );
     if (c == null || !mounted) return;
     _change(data, () => _mate[i] = c); // STATE: 같이 하는 사람 칸
@@ -1289,7 +1289,7 @@ class _BattleScreenState extends State<BattleScreen> {
                       items.add(() => row(r, j));
                     }
                   }
-                  if (items.isEmpty) items.add(() => EmptyView(message: tr('맞는 태그 없음')));
+                  if (items.isEmpty) items.add(() => EmptyView(message: tr('해당 태그 없음')));
                   items.add(
                     () => ListTile(
                       key: const ValueKey('battle-slot-all'),
@@ -1337,7 +1337,7 @@ class _BattleScreenState extends State<BattleScreen> {
         context: context,
         builder: (d) => AlertDialog(
           content: Text(
-            trf('생김새 모델 받기 ({size}, 와이파이 권장)', {
+            trf('생김새 모델 다운로드 ({size}, 와이파이 권장)', {
               'size': trf('약 {mb} MB', {'mb': 105}),
             }),
           ),
@@ -1348,7 +1348,7 @@ class _BattleScreenState extends State<BattleScreen> {
         ),
       );
       if (ok != true || !mounted) return;
-      showToast(context, tr('받는 중…'));
+      showToast(context, tr('다운로드 중…'));
       await vs.install();
       if (!mounted || vs.state != VisualState.ready) return;
     }
@@ -1621,7 +1621,7 @@ class _BattleScreenState extends State<BattleScreen> {
       return [
         header,
         _pickRow(data),
-        EmptyView(message: _onlyMine && data.mine(owned).isEmpty ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('맞는 태그 없음')),
+        EmptyView(message: _onlyMine && data.mine(owned).isEmpty ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('해당 태그 없음')),
       ];
     }
     if (_foeFighters().isEmpty) return [header, _pickRow(data)];
@@ -1935,13 +1935,13 @@ class _BattleScreenState extends State<BattleScreen> {
             if (_touched)
               _HeadIcon(
                 key: const Key('battle-roulette-clear'),
-                tip: tr('처음 계획으로'),
+                tip: tr('초기 계획'),
                 icon: Icons.restart_alt,
                 onTap: () => setState(_forget), // STATE: 판 중에 넣은 것 지움 → 처음 계획
               ),
             _HeadIcon(
               key: const Key('battle-why'),
-              tip: tr('왜?'),
+              tip: tr('이유'),
               icon: Icons.help_outline,
               onTap: () =>
                   showWhySheet(context, planReasons(plan, _foeFighters(), missing: lacking.where((x) => x).length)),
@@ -2085,7 +2085,7 @@ class _BattleScreenState extends State<BattleScreen> {
   List<Widget> _upSection(MzData data, UserStore store) {
     if (_ups.isEmpty) return const [];
     return [
-      SectionHeader(tr('한 장만 더'), padding: _headPad),
+      SectionHeader(tr('추가 1장'), padding: _headPad),
       for (final u in _ups)
         if (data.byTag[u.tag.id] case final card?)
           _UpgradeRow(
@@ -2110,22 +2110,22 @@ class _BattleScreenState extends State<BattleScreen> {
     CoachStep(Icons.flag_outlined, tr('3 대 3'), tr('가장 높은 등급 상대가 쓰러지면 판이 끝나요.'), card: true),
     CoachStep(Icons.favorite, tr('남은 HP'), tr('하트 숫자는 못 이길 때 상대에게 남는 HP예요.'), card: true),
     CoachStep(Icons.star_border, tr('별'), tr('별을 켜면 등급이 가장 높은 상대만 노려요.')),
-    CoachStep(Icons.bar_chart, tr('총피해'), tr('총피해는 상대 셋에게 준 피해를 모두 더한 값이에요.'), card: true),
+    CoachStep(Icons.bar_chart, tr('총피해'), tr('빨간 숫자를 누르면 턴마다 준 피해가 나와요.'), card: true),
     CoachStep(Icons.bedtime, tr('턴 숫자'), tr('숫자는 그 태그가 치는 턴이고 달은 한 번도 치지 않는 태그예요.'), card: true),
     CoachStep(Icons.touch_app_outlined, tr('카드'), tr('카드를 누르면 도감 정보와 주는 피해를 보고 가진 장 수도 바꿀 수 있어요.'), card: true),
-    CoachStep(Icons.bolt_outlined, tr('쉬는 턴'), tr('친 태그는 다음 턴에 쉬고 그다음 턴에 다시 칠 수 있어요.'), card: true),
+    CoachStep(Icons.bolt_outlined, tr('휴식 턴'), tr('친 태그는 다음 턴에 쉬고 그다음 턴에 다시 칠 수 있어요.'), card: true),
     CoachStep(Icons.support_outlined, tr('서포트'), tr('서포트는 처음 한 번 그리고 상대를 쓰러뜨릴 때마다 다시 나와요.'), card: true),
-    CoachStep(Icons.people_outline, tr('둘이서'), tr('둘이 할 때는 왼쪽이 나이고 오른쪽이 같이 하는 사람이에요.'), card: true),
+    CoachStep(Icons.people_outline, tr('2인'), tr('2인으로 할 때는 왼쪽이 나이고 오른쪽이 파트너예요.'), card: true),
     CoachStep(Icons.swap_vert, tr('꺾은줄'), tr('파란 줄은 우리가 먼저 치고 빨간 줄은 상대가 먼저 쳐요.'), card: true),
     CoachStep(Icons.looks_3_outlined, tr('주황 숫자'), tr('앞 턴에 못 끝냈을 때 치는 태그예요.'), card: true),
-    CoachStep(Icons.gps_off, tr('빗나감 · 급소'), tr('누르면 남은 턴을 다시 짜 줘요.')),
+    CoachStep(Icons.gps_off, tr('명중 실패 · 급소'), tr('누르면 남은 턴을 다시 짜 줘요.')),
     CoachStep(Icons.casino_outlined, tr('룰렛 칸'), tr('판 중에 나온 룰렛 칸을 누르면 남은 턴을 다시 짜 줘요.'), card: true),
-    CoachStep(Icons.calculate_outlined, tr('깎인 숫자'), tr('숫자나 기술을 누르면 왜 이만큼 깎였는지 볼 수 있어요.'), card: true),
+    CoachStep(Icons.calculate_outlined, tr('피해 숫자'), tr('숫자나 기술을 누르면 왜 이만큼 깎였는지 볼 수 있어요.'), card: true),
     CoachStep(Icons.track_changes, tr('HP 막대'), tr('실제로 깎인 만큼 적으면 계산이 맞춰져요.'), card: true),
     CoachStep(Icons.check_box_outlined, tr('A · B 비교'), tr('네모 두 개를 고르면 두 조합을 나란히 비교할 수 있어요.')),
     CoachStep(Icons.bookmark_border, tr('리본'), tr('켜면 구매함에 있는 태그만으로 짜 줘요.')),
     CoachStep(Icons.push_pin_outlined, tr('이번 판'), tr('하트 태그를 누르면 이번 판 추천에 꼭 들어가고 직접 공격해요.'), card: true),
-    CoachStep(Icons.auto_awesome_outlined, tr('한 번만'), tr('메가진화와 다이맥스 그리고 Z기술은 한 판에 한 번만 쓸 수 있어요.'), card: true),
+    CoachStep(Icons.auto_awesome_outlined, tr('1회 제한'), tr('메가진화와 다이맥스 그리고 Z기술은 한 판에 한 번만 쓸 수 있어요.'), card: true),
     CoachStep(Icons.info_outline, tr('추정'), tr('피해 계산은 비공식 추정이라 실제와 조금 다를 수 있어요.'), card: true),
   ]);
 }
@@ -2135,15 +2135,15 @@ List<String> planReasons(MzPlan p, List<MzFighter> foes, {int missing = 0}) {
   final avg = p.dealt * 100;
   final strong = p.team.where((f) => foes.any((foe) => typeMult(f.main.type, foe.types) > 1.05)).length;
   return [
-    if (p.winTurn > 0) trf('{n}턴에 끝남', {'n': '${p.winTurn}'}),
-    if (p.sure) tr('룰렛이 작게 나와도 이김'),
+    if (p.winTurn > 0) trf('{n}턴 종료', {'n': '${p.winTurn}'}),
+    if (p.sure) tr('룰렛 최소 시 승리'),
     if (p.foesDown > 0)
-      trf('상대 {n}마리 쓰러뜨림', {'n': '${p.foesDown}'})
+      trf('상대 {n}마리 기절', {'n': '${p.foesDown}'})
     else
-      trf('상대 HP 평균 {p}% 깎음', {'p': '${avg.round()}'}),
+      trf('상대 HP 평균 {p}% 감소', {'p': '${avg.round()}'}),
     if (p.oursDown > 0) trf('우리 {n}마리 기절', {'n': '${p.oursDown}'}) else tr('우리 기절 없음'),
-    if (strong > 0) trf('상대에게 굉장한 타입 {n}장', {'n': '$strong'}),
-    if (missing > 0) trf('없는 태그 {n}장', {'n': '$missing'}),
+    if (strong > 0) trf('유리 타입 {n}장', {'n': '$strong'}),
+    if (missing > 0) trf('미보유 태그 {n}장', {'n': '$missing'}),
   ];
 }
 
@@ -2387,7 +2387,7 @@ class _FoeSlots extends StatelessWidget {
               ? null
               : PopupMenuButton<int>(
                   key: ValueKey('battle-foe-order-$i'),
-                  tooltip: tr('상대가 치는 순서'),
+                  tooltip: tr('상대 공격 순서'),
                   padding: EdgeInsets.zero,
                   onSelected: (k) => onOrder(i, k),
                   itemBuilder: (_) => [
@@ -2539,7 +2539,6 @@ class _MyRow extends StatelessWidget {
                 )
               else
                 const SizedBox(height: 6),
-              if (p != null) ...[totalCalcText(p), const SizedBox(height: 6)],
               Row(
                 children: [
                   if (p == null) ...[
@@ -2630,7 +2629,7 @@ class _UpgradeRow extends StatelessWidget {
           ),
           IconButton(
             key: ValueKey('battle-up-like-${card.tagId}'),
-            tooltip: tr('갖고 싶음'),
+            tooltip: tr('구매 희망'),
             icon: WantIcon(filled: liked, color: liked ? Gp.accent : Gp.muted),
             onPressed: onLike,
           ),

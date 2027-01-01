@@ -254,13 +254,13 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
             // 번역은 화면 언어로 (lib/data/page_translate.dart) — 중국어 화면이면 일본어 · 중국어 모델
             content: Text(tr('일본어 · 한국어 번역 모델(약 60 MB)을 한 번 받아요. 그다음부터는 인터넷 없이도 이 기기 안에서 번역해요. 와이파이에서 받는 것을 권해요.')),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('나중에'))),
+              TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('보류'))),
               TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('다운로드'))),
             ],
           ),
         );
         if (ok != true || !mounted) return;
-        setState(() => _translateBusy = tr('모델 받는 중')); // STATE: 모델 받는 중 → 버튼 옆 글
+        setState(() => _translateBusy = tr('모델 다운로드 중')); // STATE: 모델 받는 중 → 버튼 옆 글
         final done = await translator.download(); // 멈춘 받기는 5분 뒤 false
         if (!mounted) return;
         setState(() => _translateBusy = '');
@@ -447,7 +447,7 @@ class _AnnouncementScreenState extends State<AnnouncementScreen> {
                 return Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    tr('이어진 상품 아직 없음 · 상품화되면 여기에'), // P09
+                    tr('연결 상품 없음 · 상품화 후 표시'), // P09
                     style: TextStyle(color: Gp.muted, fontSize: Gp.t12),
                   ),
                 );
@@ -517,7 +517,7 @@ class _TopBar extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: tr('뒤로'),
+            tooltip: tr('이전 화면'),
             onPressed: onBack,
             icon: Icon(Icons.arrow_back_ios_new, size: Gp.iM, color: Gp.ink),
           ),
@@ -595,7 +595,7 @@ class _BottomBar extends StatelessWidget {
             children: [
               Expanded(
                 child: TogglePill(
-                  label: on ? tr('알림 받는 중') : tr('알림 신청'),
+                  label: on ? tr('알림 신청 완료') : tr('알림 신청'),
                   icon: Icons.notifications_none,
                   activeIcon: Icons.notifications_active,
                   active: on,
@@ -635,7 +635,7 @@ class _BottomBar extends StatelessWidget {
                       )
                     : IconButton(
                         key: const ValueKey('translate'),
-                        tooltip: translateOn ? tr('원문으로') : tr('한국어로 번역'),
+                        tooltip: translateOn ? tr('원문') : tr('한국어 번역'),
                         onPressed: onTranslate,
                         icon: Icon(Icons.translate, size: Gp.iM, color: translateOn ? Gp.accent : Gp.muted),
                       ),

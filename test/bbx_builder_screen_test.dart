@@ -114,7 +114,7 @@ void main() {
     expect(find.byKey(const Key('bbx-legal')), findsOneWidget);
     expect(find.byKey(const Key('bbx-issue-simpleOnlyNeedsSimpleRatchet')), findsNothing);
     // 래칫 · 비트는 없으니 "없는 부품"
-    expect(find.textContaining('없는 부품:'), findsOneWidget);
+    expect(find.textContaining('부족 부품:'), findsOneWidget);
     final weight = comboStats(combo, cat).weightG;
     if (weight != null) expect(find.textContaining('${weight.toStringAsFixed(1)}g'), findsOneWidget);
   });

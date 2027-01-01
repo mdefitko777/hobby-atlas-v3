@@ -71,13 +71,13 @@ class _SavedRow extends StatelessWidget {
               ),
             ),
             Tooltip(
-              message: legal ? tr('규칙에 맞음') : tr('규칙에 안 맞음'),
+              message: legal ? tr('규칙 통과') : tr('규칙 위반'),
               child: Icon(legal ? Icons.check_circle : Icons.block, size: Gp.iS, color: legal ? Gp.own : Gp.danger),
             ),
             if (buildable)
               Padding(
                 padding: const EdgeInsets.only(left: 4),
-                child: Tooltip(message: tr('내 부품으로 만들 수 있음'), child: OwnedIcon()),
+                child: Tooltip(message: tr('조립 가능'), child: OwnedIcon()),
               ),
             IconButton(
               tooltip: tr('이름 변경'),
@@ -116,7 +116,7 @@ class _DeckTab extends StatelessWidget {
     if (store.bbxDecks.isEmpty) {
       return EmptyView(
         message: tr('덱이 없어요'),
-        detail: tr('저장한 조합 3개로 3on3 덱을 짜요 · 같은 부품은 한 번만'),
+        detail: tr('저장한 조합 3개로 3on3 덱을 짜요. 같은 부품은 한 번만 쓸 수 있어요.'),
         icon: Icons.layers_outlined,
         action: add,
       );
@@ -126,7 +126,7 @@ class _DeckTab extends StatelessWidget {
       children: [
         SectionHeader(
           tr('덱'),
-          subtitle: tr('조합 3개 · 같은 부품은 한 번만'),
+          subtitle: tr('조합 3개 · 부품 중복 불가'),
           trailing: add,
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 0),
         ),

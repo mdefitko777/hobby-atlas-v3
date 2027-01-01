@@ -299,7 +299,11 @@ void main() {
       expect(wins, contains(true));
       expect(!wins.contains(false) || wins.lastIndexOf(true) < wins.indexOf(false), isTrue);
       // 하트를 써도 이길 수 있으면 하트가 치는 조합이 앞
-      final easy = MzSetup(foes: [_f('boss', ['Fire'], hp: 150)]);
+      final easy = MzSetup(
+        foes: [
+          _f('boss', ['Fire'], hp: 150),
+        ],
+      );
       final soft = heartPlans(pool, {'bug1': 3}, easy).first;
       expect(soft.winTurn, greaterThan(0));
       expect(soft.attackers.map((i) => soft.team[i].id), contains('bug1'));
@@ -771,7 +775,9 @@ void main() {
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('battle-slot-all')),
         200,
-        scrollable: find.ancestor(of: find.byKey(const ValueKey('battle-slot-0')), matching: find.byType(Scrollable)).first,
+        scrollable: find
+            .ancestor(of: find.byKey(const ValueKey('battle-slot-0')), matching: find.byType(Scrollable))
+            .first,
       );
       await tester.tap(find.byKey(const ValueKey('battle-slot-all')));
       await _settle(tester);
@@ -842,7 +848,7 @@ void main() {
       expect(find.byKey(const ValueKey('battle-team-0')), findsOneWidget);
 
       // 둘이서: 보스 1칸 · 같이 하는 사람 3칸 · 서포트 없음
-      await tester.tap(find.text('둘이서'));
+      await tester.tap(find.text('2인'));
       await _settle(tester);
       expect(store.mzBattle['mode'], 'duo');
       expect(find.byKey(const ValueKey('battle-foe-1')), findsNothing);
@@ -1479,7 +1485,7 @@ void main() {
         teamLeft: const [0.0],
         winTurn: 3,
       );
-      expect(planGap(a, b), ['1턴 빠름', '기절 1 적음']);
+      expect(planGap(a, b), ['-1턴', '기절 -1']);
       final foe = [
         _f('foe', ['Normal'], hp: 5000, atk: 10),
       ];
@@ -1942,12 +1948,12 @@ void main() {
       expect(find.text('3,000원'), findsWidgets);
       expect(find.byKey(const ValueKey('stats-ball-great')), findsOneWidget);
       expect(find.byKey(const ValueKey('stats-grade-6')), findsOneWidget);
-      expect(find.text('나옴 100%'), findsNothing);
+      expect(find.text('출현 100%'), findsNothing);
       await tester.ensureVisible(find.byKey(const ValueKey('stats-grade-6')));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('stats-grade-6')));
       await _settle(tester);
-      expect(find.text('나옴 100%'), findsOneWidget); // 누르면 나온 비율
+      expect(find.text('출현 100%'), findsOneWidget); // 누르면 나온 비율
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('stats-target-mz-intl:1-1-001')),
         200,

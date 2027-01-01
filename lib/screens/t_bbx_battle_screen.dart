@@ -62,7 +62,11 @@ class _BbxBattleScreenState extends State<BbxBattleScreen> {
     final store = Marks.read(context).store;
     final b = BbxBattle(id: bbxNewId('b'), at: DateTime.now().toUtc(), comboId: comboId, win: win, finish: f);
     store.saveBbxBattle(b);
-    showToast(context, '${win ? tr('이김') : tr('짐')} · ${bbxFinishLabel(f)}', onUndo: () => store.deleteBbxBattle(b.id));
+    showToast(
+      context,
+      '${win ? tr('승리') : tr('패배')} · ${bbxFinishLabel(f)}',
+      onUndo: () => store.deleteBbxBattle(b.id),
+    );
   }
 
   @override
@@ -84,7 +88,7 @@ class _BbxBattleScreenState extends State<BbxBattleScreen> {
       body: FutureBuilder<BbxBuilderData>(
         future: _future,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return LoadingView(label: tr('베이 부품 불러오는 중…'));
+          if (snap.connectionState != ConnectionState.done) return LoadingView(label: tr('베이 부품 로딩 중…'));
           if (snap.hasError) {
             return ErrorView(
               message: '${snap.error}',
@@ -231,7 +235,7 @@ class _FinishRow extends StatelessWidget {
         SizedBox(
           width: 36,
           child: Text(
-            win ? tr('이김') : tr('짐'),
+            win ? tr('승리') : tr('패배'),
             style: TextStyle(fontWeight: FontWeight.w700, color: win ? Gp.ink : Gp.muted),
           ),
         ),
@@ -306,7 +310,7 @@ class _BattleRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              c == null ? tr('지운 조합') : bbxComboTitle(c, catalog),
+              c == null ? tr('삭제 조합') : bbxComboTitle(c, catalog),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: c == null ? Gp.faint : Gp.ink),
@@ -320,7 +324,7 @@ class _BattleRow extends StatelessWidget {
           SizedBox(
             width: 28,
             child: Text(
-              b.win ? tr('이김') : tr('짐'),
+              b.win ? tr('승리') : tr('패배'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700, color: b.win ? Gp.own : Gp.faint),
             ),
@@ -374,7 +378,7 @@ class _BbxStatsScreenState extends State<BbxStatsScreen> {
           : FutureBuilder<BbxBuilderData>(
               future: _future,
               builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) return LoadingView(label: tr('베이 부품 불러오는 중…'));
+                if (snap.connectionState != ConnectionState.done) return LoadingView(label: tr('베이 부품 로딩 중…'));
                 final cat = snap.data?.catalog;
                 return ListView(
                   padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 32),
@@ -497,7 +501,7 @@ class _TallyCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    c == null || cat == null ? tr('지운 조합') : bbxComboTitle(c, cat),
+                    c == null || cat == null ? tr('삭제 조합') : bbxComboTitle(c, cat),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -534,7 +538,7 @@ class _TallyCard extends StatelessWidget {
               children: [
                 big(t.avgPoints.toStringAsFixed(1), tr('한 판 평균')),
                 const SizedBox(width: 28),
-                big('${t.wins}/${t.games}', tr('이긴 판')),
+                big('${t.wins}/${t.games}', tr('승리 판')),
               ],
             ),
             const SizedBox(height: 10),

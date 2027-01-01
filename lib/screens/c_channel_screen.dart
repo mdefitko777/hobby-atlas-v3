@@ -274,7 +274,7 @@ class _ChannelManagerScreenState extends State<ChannelManagerScreen> {
                   ],
                 ),
               const SizedBox(height: 20),
-              _GroupTitle(title: tr('더 많은 채널')),
+              _GroupTitle(title: tr('추가 채널')),
               _Grid(
                 cols: cols,
                 children: [

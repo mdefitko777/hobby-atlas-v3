@@ -416,12 +416,12 @@ void main() {
       await tester.tap(find.descendant(of: find.byType(TagCell), matching: find.text('뮤츠')));
       await _settle(tester);
       expect(store.tagOwned, isEmpty);
-      expect(find.widgetWithText(TogglePill, '갖고 싶음'), findsOneWidget);
+      expect(find.widgetWithText(TogglePill, '구매 희망'), findsOneWidget);
       expect(find.widgetWithText(TogglePill, '구매함'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TogglePill, '갖고 싶음')); // R-6a
+      await tester.tap(find.widgetWithText(TogglePill, '구매 희망')); // R-6a
       await _settle(tester);
       expect(store.tagStatus('mz-intl:1-1-001@KR'), CollectStatus.wanted);
-      expect(tester.widget<TogglePill>(find.widgetWithText(TogglePill, '갖고 싶음')).active, isTrue);
+      expect(tester.widget<TogglePill>(find.widgetWithText(TogglePill, '구매 희망')).active, isTrue);
       await tester.tapAt(const Offset(195, 40)); // 시트 닫기
       await _settle(tester);
       expect(cell().liked, isTrue);
@@ -439,7 +439,7 @@ void main() {
       await tester.tap(quick.last); // ♡ → 구매함에서 좋아요로 옮김
       await _settle(tester);
       expect(store.tagStatus('mz-intl:1-1-001@KR'), CollectStatus.wanted);
-      expect(find.text('「뮤츠」 구매함 → 갖고 싶음으로 옮겼어요'), findsOneWidget);
+      expect(find.text('「뮤츠」 구매함 → 구매 희망으로 옮겼어요'), findsOneWidget);
       await tester.tap(find.text('실행 취소'));
       await _settle(tester);
       expect(store.tagStatus('mz-intl:1-1-001@KR'), CollectStatus.owned);
@@ -623,15 +623,15 @@ void main() {
       await tester.tap(find.byTooltip('필터'));
       await _settle(tester);
       expect(find.byType(MineStateLabel), findsNWidgets(4)); // 상품 필터와 같은 상태 줄
-      await tester.tap(find.text('아직 없음'));
+      await tester.tap(find.text('미보유'));
       await _settle(tester);
-      await tester.tap(find.text('1개 보기'));
+      await tester.tap(find.text('결과 1개'));
       await _settle(tester);
       expect(find.text('아르세우스'), findsNothing);
       expect(find.text('디아루가'), findsOneWidget);
       // 목록 줄 오른쪽 ♡ · 리본 (상품 줄과 같음)
       final row = find.ancestor(of: find.text('디아루가'), matching: find.byType(TagRow));
-      await tester.tap(find.descendant(of: row, matching: find.byTooltip('갖고 싶음')));
+      await tester.tap(find.descendant(of: row, matching: find.byTooltip('구매 희망')));
       await _settle(tester);
       expect(store.tagStatus('frienda:3-2-002'), CollectStatus.wanted);
       expect(find.text('디아루가'), findsNothing); // 아직 필터에서 빠진다
@@ -640,7 +640,7 @@ void main() {
       await _settle(tester);
       await tester.tap(find.byTooltip('좋아요').last);
       await _settle(tester);
-      await tester.tap(find.text('1개 보기'));
+      await tester.tap(find.text('결과 1개'));
       await _settle(tester);
       expect(find.text('디아루가'), findsOneWidget);
       expect(find.text('아르세우스'), findsNothing);
@@ -656,7 +656,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('tag-gone')));
       await tester.tap(find.byKey(const ValueKey('tag-gone')));
       await _settle(tester);
-      await tester.tap(find.text('이 태그만'));
+      await tester.tap(find.text('이 태그'));
       await _settle(tester);
       expect(store.tagGone, {'frienda:3-2-002'});
       Navigator.of(tester.element(find.byKey(const ValueKey('tag-gone')))).pop();
@@ -717,7 +717,7 @@ void main() {
       await tap('S2'); // 두 탄이 다 꺼지면 겹치는 태그도
       expect(store.tagGone, {'mz-intl:a', 'mz-intl:b', 'mz-intl:r', 'mz-intl:d'});
       await tap('A');
-      await tap('이 태그만'); // 탄 전체가 켜져 있어도 한 장만 풀 수 있다
+      await tap('이 태그'); // 탄 전체가 켜져 있어도 한 장만 풀 수 있다
       expect(store.isTagGone('mz-intl:a'), isFalse);
       expect(isSetGone(store, book, 's1'), isFalse);
       await tap('S2');
@@ -791,7 +791,7 @@ void main() {
       expect(find.text('아르세우스  3-2-001'), findsOneWidget);
       expect(find.text('뮤츠  1-1-001'), findsNothing);
       // 줄의 ♡ → 구매함에서 좋아요로 옮기면 구매함 탭에서 빠진다
-      await tester.tap(find.descendant(of: find.byType(TagRow), matching: find.byTooltip('갖고 싶음')));
+      await tester.tap(find.descendant(of: find.byType(TagRow), matching: find.byTooltip('구매 희망')));
       await _settle(tester);
       expect(store.tagStatus('frienda:3-2-001'), CollectStatus.wanted);
       expect(find.byType(TagRow), findsNothing);
@@ -881,7 +881,7 @@ void main() {
       expect(find.text('뮤츠  1-1-001'), findsNWidgets(3)); // KR · HK · TW
       // 줄 오른쪽 ♡ · 리본 (상품 줄과 같음)
       final rows = find.byType(TagRow);
-      await tester.tap(find.descendant(of: rows.at(1), matching: find.byTooltip('갖고 싶음')));
+      await tester.tap(find.descendant(of: rows.at(1), matching: find.byTooltip('구매 희망')));
       await _settle(tester);
       expect(store.tagLiked, {'mz-intl:1-1-001@EN'});
       await tester.tap(find.text('뮤츠  1-1-001').first);

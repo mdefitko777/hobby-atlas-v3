@@ -1125,7 +1125,7 @@ CoachTour get calendarTour => CoachTour('calendar', tr('캘린더'), [
   CoachStep.dot(_Mark.pbClose.color, tr('PB 마감'), tr('프리미엄 반다이 예약이 끝나는 날은 이 색이에요.')),
   CoachStep.dot(_Mark.preorder.color, tr('예약 도착'), tr('예약한 상품이 도착하는 날은 이 색이에요.')),
   CoachStep.dot(_Mark.resale.color, tr('재판매'), tr('다시 파는 날은 이 색이에요.')),
-  CoachStep.dot(_Mark.bought.color, tr('구매한 날'), tr('상품을 산 날은 이 색이에요.')),
-  CoachStep.dot(_Mark.other.color, tr('그 밖의 발매'), tr('내 것이 아닌 상품의 발매는 회색이에요.')),
+  CoachStep.dot(_Mark.bought.color, tr('구매일'), tr('상품을 산 날은 이 색이에요.')),
+  CoachStep.dot(_Mark.other.color, tr('기타 발매'), tr('내 것이 아닌 상품의 발매는 회색이에요.')),
   CoachStep(Icons.touch_app_outlined, tr('날짜'), tr('날짜를 누르면 그날 나오는 상품을 볼 수 있어요.'), card: true),
 ]);

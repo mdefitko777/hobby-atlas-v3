@@ -325,7 +325,7 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
                                           MiniSpinner(size: 16, color: Gp.accent),
                                           const SizedBox(width: 8),
                                           Text(
-                                            tr('찾는 중…'),
+                                            tr('검색 중…'),
                                             style: const TextStyle(fontWeight: FontWeight.w600),
                                           ), // E-4 P01
                                         ],

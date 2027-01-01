@@ -125,7 +125,7 @@ void main() {
     expect(find.text('MG 건담 아스트레이 느와르'), findsOneWidget);
     expect(find.text('A3 포스터'), findsOneWidget); // 좋아요는 채널 밖이어도
     expect(find.text('미라지 C02'), findsNothing); // 채널 밖
-    await tester.tap(find.text('모두 읽음'));
+    await tester.tap(find.text('전체 읽음'));
     await tester.pump();
     expect(store.unreadCount(mine), 0);
     expect(store.isRead('feed-2026-10-25-mg-noir'), isTrue);
@@ -160,22 +160,22 @@ void main() {
     expect(placed, hasLength(notifyRuleDefaults.length), reason: '두 곳에 있으면 한쪽만 바뀌어 보인다');
   });
 
-  test('요약: 설정 줄 "켜짐 · 규칙 n개" · 채널 줄 "전체 · SEED / 00 · PB … · 끔"', () {
+  test('요약: 설정 줄 "사용 중 · 규칙 n개" · 채널 줄 "전체 · SEED / 00 · PB … · 끔"', () {
     final c = NotifyConfig();
-    expect(notifySummary(c), '켜짐 · 규칙 10개'); // 처음 켜져 있는 규칙 10개 (예약 시작 전 · 라이브 시작 전 포함)
-    expect(notifySummary(c, permitted: false), '꺼짐');
+    expect(notifySummary(c), '사용 중 · 규칙 10개'); // 처음 켜져 있는 규칙 10개 (예약 시작 전 · 라이브 시작 전 포함)
+    expect(notifySummary(c, permitted: false), '미사용');
     expect(channelNotifySummary(c, 'gundam', mine: true), 'SEED / 00 · PB · PB 예약');
     expect(channelNotifySummary(c, 'beyblade', mine: true), 'BBX');
-    expect(channelNotifySummary(c, 'fate', mine: true), '끔');
+    expect(channelNotifySummary(c, 'fate', mine: true), '미사용');
     c.rules['gundam'] = true;
     expect(channelNotifySummary(c, 'gundam', mine: true), '전체');
     // 내 채널 소식만 + 내 채널 밖: 규칙은 걸리지 않는다 (PB 예약 기간 · 내가 만든 조건만)
     expect(channelNotifySummary(c, 'gundam', mine: false), 'PB 예약');
     c.conditions.add(const NotifyCondition(franchise: 'fate', scope: 'group:saber', scopeLabel: '세이버'));
     expect(channelNotifySummary(c, 'fate', mine: false), '조건 1개');
-    expect(notifySummary(c), '켜짐 · 규칙 12개');
+    expect(notifySummary(c), '사용 중 · 규칙 12개');
     c.enabled = false;
-    expect(notifySummary(c), '꺼짐');
+    expect(notifySummary(c), '미사용');
   });
 
   Finder inRow(Key row, String text) => find.descendant(of: find.byKey(row), matching: find.text(text));
@@ -211,14 +211,14 @@ void main() {
     final store = NotifyStore.memory();
     await pumpApp(tester, SettingsScreen(notify: store), size: const Size(390, 1400));
     const row = Key('settings-prefetch');
-    expect(inRow(row, tr('모바일 데이터도')), findsOneWidget);
+    expect(inRow(row, tr('모바일 데이터 포함')), findsOneWidget);
     await tester.tap(find.byKey(row));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(tr('와이파이만')).last);
+    await tester.tap(find.text(tr('와이파이 전용')).last);
     await tester.pumpAndSettle();
     expect(store.config.prefetchWifiOnly, isTrue);
     expect(store.config.toJson()['prefetch_wifi_only'], isTrue);
-    expect(inRow(row, tr('와이파이만')), findsOneWidget);
+    expect(inRow(row, tr('와이파이 전용')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -322,7 +322,7 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
-    await tester.tap(find.text('모두 읽음'));
+    await tester.tap(find.text('전체 읽음'));
     await tester.pump();
     expect(store.unreadCount(mine), 0); // 위쪽 한 벌에 적혔다
     await tester.pump(const Duration(seconds: 5)); // 토스트가 닫힐 때까지

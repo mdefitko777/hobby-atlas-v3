@@ -323,7 +323,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ? Center(
                   child: RaisedCircleButton(
                     // 사진 위에서도 보이게 흰 원
-                    tooltip: tr('뒤로'),
+                    tooltip: tr('이전 화면'),
                     onTap: () => Navigator.maybePop(context),
                     child: Icon(Icons.arrow_back, size: Gp.iM, color: Gp.ink),
                   ),
@@ -479,7 +479,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             badge: account.friendsBadge,
             extra: [
               IconButton(
-                tooltip: tr('아이디로 친구 추가'),
+                tooltip: tr('아이디 친구 추가'),
                 visualDensity: VisualDensity.compact,
                 onPressed: () => showAddFriend(context),
                 icon: Icon(Icons.person_add_alt_1_outlined, size: Gp.iM, color: Gp.ink),
@@ -1068,7 +1068,13 @@ CoachTour get profileTour => CoachTour('profile', tr('내 정보'), [
   CoachStep(Icons.add_a_photo_outlined, tr('내 사진'), tr('직접 찍은 사진을 넣어 사진 벽을 꾸며 보세요.')),
   CoachStep(Icons.group_outlined, tr('공개 범위'), tr('사진을 볼 수 있는 친구를 정할 수 있어요.')),
   CoachStep(Icons.lock_outline, tr('공개 끔'), tr('이 표시가 있으면 사진이 아무에게도 보이지 않아요.'), card: true),
-  CoachStep(Icons.warning_amber_rounded, tr('못 올린 사진'), tr('이 표시가 있으면 다시 올려야 할 사진이 있어요.'), color: Gp.star, card: true),
+  CoachStep(
+    Icons.warning_amber_rounded,
+    tr('업로드 실패 사진'),
+    tr('이 표시가 있으면 다시 올려야 할 사진이 있어요.'),
+    color: Gp.star,
+    card: true,
+  ),
 ]);
 
 /// I-15 친구 보기 안내 (친구 화면의 친구 컬렉션 안내와 같이 — 서랍 › 사용법)

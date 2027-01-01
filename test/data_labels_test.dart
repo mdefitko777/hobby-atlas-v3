@@ -59,7 +59,7 @@ void main() {
     expect(f.labels, ['이치방쿠지', '무등급', '3천엔 이하']);
     expect(PriceBand.high.shortIn(PriceCurrency.jpy), '¥1만 이상');
     expect(SaleState.base.label, '건담베이스 · 이벤트');
-    expect((periodLabel('2023-01', ''), periodLabel('', '2024-06')), ('2023.01부터', '2024.06까지'));
+    expect((periodLabel('2023-01', ''), periodLabel('', '2024-06')), ('2023.01 이후', '2024.06 이전'));
     L10n.debugSet(AppLang.zh);
     expect(f.labels, ['一番赏', '无等级', '3千日元以下']);
     expect((periodLabel('2023-01', ''), periodLabel('', '2024-06')), ('2023.01 起', '截至 2024.06'));

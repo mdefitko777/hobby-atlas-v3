@@ -329,7 +329,7 @@ class _KitDetailScreenState extends State<KitDetailScreen> {
                   padding: const EdgeInsets.all(4),
                   child: IconButton(
                     // D-1 P03 — 떠 있는 원 없이 납작하게 (2026-12-23 주인)
-                    tooltip: tr('뒤로'),
+                    tooltip: tr('이전 화면'),
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: Icon(Icons.arrow_back_ios_new, size: Gp.iM, color: Gp.ink),
                   ),
@@ -828,7 +828,7 @@ class _QtyStepper extends StatelessWidget {
             style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w600),
           ),
         ),
-        step(Icons.add, tr('하나 더'), qty + 1),
+        step(Icons.add, tr('하나 추가'), qty + 1),
       ],
     );
   }
@@ -853,7 +853,7 @@ class _QtyRow extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            owned ? tr('보유 수') : tr('갖고 싶은 수'),
+            owned ? tr('보유 수') : tr('희망 수량'),
             style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
           ),
           const Spacer(),
@@ -879,7 +879,7 @@ class _QtySheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SectionHeader(owned ? tr('보유 수') : tr('갖고 싶은 수'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 8)),
+          SectionHeader(owned ? tr('보유 수') : tr('희망 수량'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 8)),
           _QtyStepper(qty: Marks.of(context).store.quantityOf(kitId), onChanged: onChanged),
         ],
       ),
@@ -1066,12 +1066,12 @@ class _FriendsWithKit extends StatelessWidget {
         children: [
           if (f.owned.isNotEmpty)
             Tooltip(
-              message: tr('구매함에 있는 친구'),
+              message: tr('보유 친구'),
               child: line(OwnedIcon(size: Gp.iS, filled: true), f.owned),
             ),
           if (f.liked.isNotEmpty)
             Tooltip(
-              message: tr('좋아요한 친구'),
+              message: tr('좋아요 친구'),
               child: line(LikedIcon(size: Gp.iS, filled: true), f.liked),
             ),
         ],

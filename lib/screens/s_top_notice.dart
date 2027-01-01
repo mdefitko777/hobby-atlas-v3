@@ -313,7 +313,7 @@ class _FriendStripState extends State<_FriendStrip> {
           ? tr('요청을 거절했어요')
           : b == null
           ? trf('{name}님과 친구가 됐어요', name)
-          : trf('{name}님과 같이 쓰기 시작했어요', name),
+          : trf('{name}님과 공유를 시작했어요', name),
     );
   }
 

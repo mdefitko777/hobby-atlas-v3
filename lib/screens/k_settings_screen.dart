@@ -122,7 +122,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  static String _prefetchLabel(bool wifiOnly) => wifiOnly ? tr('와이파이만') : tr('모바일 데이터도');
+  static String _prefetchLabel(bool wifiOnly) => wifiOnly ? tr('와이파이 전용') : tr('모바일 데이터 포함');
 
   /// K-4b 미리 받기 — 주인은 거의 모바일 데이터라 기본은 「모바일 데이터도」 (하루 15 MB 안에서)
   Future<void> _pickPrefetch() async {
@@ -208,7 +208,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SyncPhase.error => Icons.error_outline,
                 _ => Icons.cloud_done_outlined,
               }, color: sync.phase == SyncPhase.error ? Gp.danger : null),
-              title: Text(a.email.isEmpty ? tr('로그인됨') : a.email),
+              title: Text(a.email.isEmpty ? tr('로그인 완료') : a.email),
               // 설명 줄은 뺐다 (2026-11-22 주인: 상품 데이터 · 버전 말고는 작은 글씨 없이).
               // 동기화가 틀어졌을 때만 남긴다 — 그때는 설명이 아니라 알려야 할 일이라서
               subtitle: sync.phase == SyncPhase.error ? Text(syncLine) : null,
@@ -301,7 +301,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   trailing: _refreshing
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : TextButton(onPressed: _refresh, child: Text(tr('지금 받기'))),
+                      : TextButton(onPressed: _refresh, child: Text(tr('지금 다운로드'))),
                 ),
               ],
             ),
@@ -435,7 +435,7 @@ class HelpScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    cell(CellTier.none, Icons.image_outlined, tr('아직')),
+                    cell(CellTier.none, Icons.image_outlined, tr('미수집')),
                     cell(CellTier.liked, Icons.image_outlined, tr('♡ 좋아요')),
                     cell(CellTier.owned, Icons.image_outlined, tr('리본 구매함')),
                     cell(CellTier.photo, Icons.photo_camera_outlined, tr('내 사진')),
@@ -477,7 +477,7 @@ class HelpScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionHeader(tr('알림')),
-                tip(Icons.schedule, tr('3시간마다 확인'), tr('앱을 열 때도 한 번 더')),
+                tip(Icons.schedule, tr('3시간마다 확인'), tr('앱 실행 시 추가 확인')),
                 tip(Icons.today_outlined, tr('좋아요한 상품'), tr('발매 이번 달 · D-7 · D-1 · 당일')),
                 tip(Icons.notifications_none, tr('새 상품 (채널별)'), tr('설정 › 알림 › 채널에서 전체 · 규칙 · 조건 알림을 고를 수 있어요.')),
               ],
@@ -489,8 +489,8 @@ class HelpScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionHeader(tr('앱 업데이트')),
-                tip(Icons.system_update_outlined, tr('위 줄 ⬇ · 설정 › 앱 › 버전'), tr('새 버전을 받아 설치 창으로')),
-                tip(Icons.download_done, tr('작은 업데이트 (패치)'), tr('뒤에서 받아 두고 앱을 다시 열면 적용 · 설치 창 없음')),
+                tip(Icons.system_update_outlined, tr('위 줄 ⬇ · 설정 › 앱 › 버전'), tr('새 버전 다운로드 · 설치')),
+                tip(Icons.download_done, tr('작은 업데이트 (패치)'), tr('뒤에서 받아 두고 앱을 다시 열면 적용돼요. 설치 창은 나오지 않아요.')),
               ],
             ),
           ),

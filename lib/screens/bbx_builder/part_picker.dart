@@ -194,7 +194,7 @@ class _PartPickerSheetState extends State<_PartPickerSheet> {
               trailing: ToolIcon(
                 // T-5a P07
                 icon: _ownedOnly ? Icons.bookmark : Icons.bookmark_border,
-                tip: tr('보유 부품만'),
+                tip: tr('보유 부품'),
                 on: _ownedOnly,
                 color: _ownedOnly ? Gp.own : null,
                 onTap: () {
@@ -210,9 +210,7 @@ class _PartPickerSheetState extends State<_PartPickerSheet> {
             Expanded(
               child: molds.isEmpty
                   ? EmptyView(
-                      message: _ownedOnly
-                          ? trf('보유한 {slot} 없음', {'slot': bbxSlotLabel(widget.slot)})
-                          : tr('찾는 부품이 없어요'),
+                      message: _ownedOnly ? trf('보유 {slot} 없음', {'slot': bbxSlotLabel(widget.slot)}) : tr('찾는 부품이 없어요'),
                       detail: _ownedOnly ? tr('도감에서 보유 부품을 켜면 여기 보여요') : '',
                       icon: Icons.search_off,
                     )

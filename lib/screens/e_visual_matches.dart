@@ -144,7 +144,7 @@ class _VisualMatchesState extends State<VisualMatches> {
   @override
   Widget build(BuildContext context) {
     final head = SectionHeader(
-      tr('생김새가 비슷한 상품'),
+      tr('유사 외형 상품'),
       subtitle: _vs.state == VisualState.ready && _hits != null ? tr('후보') : '',
       padding: const EdgeInsets.fromLTRB(Gp.gutter, 18, 4, 8),
       trailing: _vs.state == VisualState.ready
@@ -161,19 +161,19 @@ class _VisualMatchesState extends State<VisualMatches> {
       VisualState.unsupported => null,
       VisualState.absent => _Offer(
         key: const ValueKey('visual-install'),
-        text: trf('사진 속 생김새로도 찾기 · 처음 한 번 모델 받기 ({size}, 와이파이 권장)', {'size': _size}),
+        text: trf('생김새 검색 · 최초 1회 모델 다운로드 ({size}, 와이파이 권장)', {'size': _size}),
         onTap: _vs.install,
       ),
       VisualState.downloading => _Progress(value: _vs.progress),
       VisualState.failed => _Note(
         icon: Icons.cloud_off,
         text: trf('모델을 받지 못했어요 · {error}', {'error': _vs.error}),
-        action: TextButton(onPressed: _vs.install, child: Text(tr('다시 시도'))),
+        action: TextButton(onPressed: _vs.install, child: Text(tr('재시도'))),
       ),
       VisualState.ready when _error.isNotEmpty => _Note(
         icon: Icons.error_outline,
         text: tr('생김새를 비교하지 못했어요'),
-        action: TextButton(onPressed: _run, child: Text(tr('다시 시도'))),
+        action: TextButton(onPressed: _run, child: Text(tr('재시도'))),
       ),
       VisualState.ready when _hits == null => _Note(icon: null, text: tr('생김새 비교 중…')),
       VisualState.ready => _grid(context, _hits!),
@@ -322,7 +322,7 @@ class _Progress extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          trf('모델 받는 중… {p}%', {'p': (value * 100).round()}),
+          trf('모델 다운로드 중… {p}%', {'p': (value * 100).round()}),
           style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
         ),
       ],

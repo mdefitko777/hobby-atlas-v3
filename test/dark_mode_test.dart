@@ -110,7 +110,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildGpTheme(),
-        home: MarksHost(child: PaneHost(child: AppShell(loaders: fakeLoaders))),
+        home: MarksHost(
+          child: PaneHost(child: AppShell(loaders: fakeLoaders)),
+        ),
       ),
     );
     await _frames(tester);

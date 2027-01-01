@@ -409,12 +409,20 @@ class TurnCalc extends StatelessWidget {
                   SizedBox(width: 46, height: 34, child: AppImage(t.card.image, fit: BoxFit.contain)),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: CalcText(t.strike, scale: h.view.scale, bonus: h.view.bonus),
+                    child: Text(
+                      moveLabel(h.view.card, t.strike.move),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    '${t.strike.missed ? '' : '-'}${(t.strike.damage * h.view.scale).round()}',
-                    style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.ink),
+                  CalcTip(
+                    calcLines(t.strike, scale: h.view.scale, bonus: h.view.bonus),
+                    child: Text(
+                      '${t.strike.missed ? '' : '-'}${(t.strike.damage * h.view.scale).round()}',
+                      style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Gp.danger),
+                    ),
                   ),
                 ],
               ),

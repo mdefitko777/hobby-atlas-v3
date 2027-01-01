@@ -1242,7 +1242,7 @@ class AddSheet extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
               title: Text(tr('앨범')),
-              subtitle: Text(tr('저장한 사진 · 캡처 검색')),
+              subtitle: Text(tr('저장 사진 · 캡처 검색')),
               onTap: () => onPick('album'),
             ),
           ],

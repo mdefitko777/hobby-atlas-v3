@@ -206,9 +206,9 @@ class BooksService extends ChangeNotifier {
 
   static String _friendly(RpcException e) {
     final m = e.message.toLowerCase();
-    if (e.isMissingFunction) return tr('서버 설정이 아직 없어 같이 쓰기를 할 수 없어요');
+    if (e.isMissingFunction) return tr('서버 설정이 아직 없어 도감 공유를 할 수 없어요');
     if (m.contains('waiting for you')) return tr('친구가 보낸 요청이 이미 와 있어요 — 친구 화면에서 수락해 주세요');
-    if (m.contains('book exists')) return tr('이 친구와 이미 같이 쓰고 있거나 요청을 보냈어요');
+    if (m.contains('book exists')) return tr('이 친구와 이미 공유 중이거나 요청을 보냈어요');
     if (m.contains('not friends')) return tr('친구가 아니라서 같이 쓸 수 없어요');
     if (m.contains('book not')) return tr('이미 끝났거나 없는 요청이에요');
     return e.message;

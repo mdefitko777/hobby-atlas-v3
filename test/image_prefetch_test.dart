@@ -434,7 +434,7 @@ void main() {
     });
   });
 
-  group('와이파이만', () {
+  group('와이파이 전용', () {
     test('와이파이만이면 요금이 붙지 않는 망에서만 · 늘 배터리 부족이 아닐 때', () {
       final wifi = prefetchConstraints(wifiOnly: true);
       expect(wifi.networkType, NetworkType.unmetered);

@@ -122,7 +122,7 @@ void main() {
   });
 
   group('상세', () {
-    testWidgets('좋아요 상품: 예약 적기 → 도착 → 구매함으로 (예약 총액 = 내 구매가)', (tester) async {
+    testWidgets('좋아요한 상품: 예약 적기 → 도착 → 구매함으로 (예약 총액 = 내 구매가)', (tester) async {
       final store = UserStore.memory();
       final k = _kit('gu03');
       await _pump(tester, store, KitDetailScreen(kit: k, loaders: _loaders()));

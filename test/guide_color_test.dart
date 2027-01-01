@@ -294,25 +294,25 @@ void main() {
         );
         expect(find.byType(GpPickSheet), findsOneWidget);
         expect(t.widgetList<MineStateLabel>(find.byType(MineStateLabel)).map((l) => l.state), MineState.values);
-        expect(find.text('아직 없음'), findsOneWidget);
+        expect(find.text('미보유'), findsOneWidget);
         expect(find.byTooltip('좋아요'), findsOneWidget);
         expect(find.byTooltip('구매함'), findsOneWidget);
         expect(find.byTooltip('내 사진'), findsOneWidget);
         expect(find.text('단계'), findsNothing);
         expect(find.text('등급 · 라인'), findsNothing);
         double y(String s) => t.getTopLeft(find.text(s)).dy;
-        final order = ['라인', '기체 종류', '시대', '상품 있는 것만', '정렬'];
+        final order = ['라인', '기체 종류', '시대', '상품 등록 칸', '정렬'];
         for (var i = 1; i < order.length; i++) {
           expect(y(order[i - 1]), lessThan(y(order[i])), reason: '${order[i - 1]} → ${order[i]}');
         }
-        expect(y('아직 없음'), lessThan(y('라인'))); // 상태가 맨 위
-        expect(find.text('3개 보기'), findsOneWidget);
-        await t.tap(find.text('아직 없음'));
+        expect(y('미보유'), lessThan(y('라인'))); // 상태가 맨 위
+        expect(find.text('결과 3개'), findsOneWidget);
+        await t.tap(find.text('미보유'));
         await _settle(t, 2);
-        expect(find.text('1개 보기'), findsOneWidget);
+        expect(find.text('결과 1개'), findsOneWidget);
         await t.tap(find.text('초기화'));
         await _settle(t, 2);
-        expect(find.text('3개 보기'), findsOneWidget);
+        expect(find.text('결과 3개'), findsOneWidget);
         expect(t.takeException(), isNull);
       });
     }

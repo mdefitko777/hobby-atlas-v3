@@ -129,7 +129,7 @@ extension ReleaseStateLabel on ReleaseState {
     ReleaseState.any => tr('전체'),
     ReleaseState.upcoming => tr('발매 예정'),
     ReleaseState.thisMonth => tr('이번 달'),
-    ReleaseState.released => tr('발매됨'),
+    ReleaseState.released => tr('발매 완료'),
   };
 }
 
@@ -203,8 +203,8 @@ String monthDot(String ym) => ym.replaceAll('-', '.');
 /// 기간 한 줄: 2023.01–2024.06 · 2023.01부터 · 2024.06까지 · 빈 글자
 String periodLabel(String from, String to) => switch ((from.isEmpty, to.isEmpty)) {
   (true, true) => '',
-  (false, true) => trf('{from}부터', {'from': monthDot(from)}),
-  (true, false) => trf('{to}까지', {'to': monthDot(to)}),
+  (false, true) => trf('{from} 이후', {'from': monthDot(from)}),
+  (true, false) => trf('{to} 이전', {'to': monthDot(to)}),
   _ => from == to ? monthDot(from) : '${monthDot(from)}–${monthDot(to)}',
 };
 
@@ -419,7 +419,7 @@ class KitFilter {
       switch (mine) {
         MineState.liked => tr('좋아요'),
         MineState.owned => tr('구매함'),
-        _ => tr('아직 없음'),
+        _ => tr('미보유'),
       },
     if (release != ReleaseState.any) release.label,
     if (from.isNotEmpty || to.isNotEmpty) periodLabel(from, to),

@@ -115,7 +115,7 @@ class _GundamGuideState extends State<GundamGuide> {
   }
 }
 
-/// 작품 → 도감 필터 재료 (구매가 없으면 '아직', 좋아요 · 구매가 있으면 그 단계)
+/// 작품 → 도감 필터 재료 (구매가 없으면 '미수집', 좋아요 · 구매가 있으면 그 단계)
 GuideFacet _workFacet(GuideWork w) => GuideFacet(
   name: w.name,
   tiers: {if (w.owned == 0) GuideTier.none, if (w.liked > 0) GuideTier.liked, if (w.owned > 0) GuideTier.owned},

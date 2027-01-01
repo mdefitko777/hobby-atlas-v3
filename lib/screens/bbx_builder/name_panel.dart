@@ -119,7 +119,7 @@ class _NamePanel extends StatelessWidget {
               line(
                 Icons.bookmark_border,
                 Gp.muted,
-                trf('없는 부품: {parts}', {'parts': short.map((m) => cat.molds[m.moldKey]!.name(bbxNameLang)).join(' · ')}),
+                trf('부족 부품: {parts}', {'parts': short.map((m) => cat.molds[m.moldKey]!.name(bbxNameLang)).join(' · ')}),
               ),
           ],
         ],

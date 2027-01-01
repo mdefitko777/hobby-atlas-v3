@@ -262,7 +262,7 @@ class CarryNote extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Text(
-              trf('이어 씀 {n}', {'n': c.count}),
+              trf('유지 {n}', {'n': c.count}),
               style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w600, color: Gp.accent),
             ),
           ),
@@ -334,7 +334,7 @@ class _CarrySheetState extends State<_CarrySheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(tr('이어 쓴 필터'), padding: const EdgeInsets.fromLTRB(20, 0, 20, 4)),
+          SectionHeader(tr('유지 필터'), padding: const EdgeInsets.fromLTRB(20, 0, 20, 4)),
           for (final c in _carry.carried)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),

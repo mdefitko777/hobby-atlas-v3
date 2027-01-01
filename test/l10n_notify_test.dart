@@ -94,7 +94,7 @@ void main() {
     expect(find.text('通知'), findsOneWidget);
     expect(find.text('全部已读'), findsOneWidget);
     expect(find.text('今天'), findsOneWidget);
-    expect(find.text('모두 읽음'), findsNothing);
+    expect(find.text('전체 읽음'), findsNothing);
   });
 
   group('알림함 줄은 보일 때 화면 언어로 (만들 때 언어에 묶이지 않는다)', () {

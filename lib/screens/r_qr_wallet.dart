@@ -395,7 +395,7 @@ class _TicketFullScreenState extends State<TicketFullScreen> {
           if (box != null)
             IconButton(
               key: const Key('ticket-whole'),
-              tooltip: _whole ? tr('QR 만') : tr('티켓 전체'),
+              tooltip: _whole ? tr('QR 단독') : tr('티켓 전체'),
               icon: Icon(_whole ? Icons.qr_code_2 : Icons.crop_free),
               onPressed: () => setState(() => _whole = !_whole), // STATE: QR 만 ↔ 티켓 전체
             ),

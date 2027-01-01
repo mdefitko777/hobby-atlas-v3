@@ -41,17 +41,8 @@ const List<List<int>> _patternPositionTable = [
   [6, 30, 58, 86, 114, 142, 170],
 ];
 
-const int _g15 =
-    (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
-const int _g18 =
-    (1 << 12) |
-    (1 << 11) |
-    (1 << 10) |
-    (1 << 9) |
-    (1 << 8) |
-    (1 << 5) |
-    (1 << 2) |
-    (1 << 0);
+const int _g15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+const int _g18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
 const _g15Mask = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
 
 int bchTypeInfo(int data) {
@@ -70,5 +61,4 @@ int bchTypeNumber(int data) {
   return (data << 12) | d;
 }
 
-List<int> patternPosition(int typeNumber) =>
-    _patternPositionTable[typeNumber - 1];
+List<int> patternPosition(int typeNumber) => _patternPositionTable[typeNumber - 1];

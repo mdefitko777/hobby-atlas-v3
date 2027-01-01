@@ -449,7 +449,7 @@ class Catalog extends ChangeNotifier {
 
       final aux = <String, String>{};
       for (final f in auxFilesFor(want)) {
-        _step(tr('도감 · 예고 데이터 받는 중')); // 안의 파일 이름(atlas-groups.json …)은 보여 주지 않는다
+        _step(tr('도감 · 예고 데이터 다운로드 중')); // 안의 파일 이름(atlas-groups.json …)은 보여 주지 않는다
         final t = await _get('data/$f', count: true);
         if (t != null) aux[f] = t;
         // 못 받았거나 받은 내용이 지문과 다른 파일은 지문을 적지 않는다 → 다음 확인에서 그 파일만 다시
@@ -466,13 +466,13 @@ class Catalog extends ChangeNotifier {
           _fileDone();
           continue;
         }
-        _step(trf('{channel} 상품 받는 중', {'channel': _label(f)}));
+        _step(trf('{channel} 상품 다운로드 중', {'channel': _label(f)}));
         final raw = await _get('data/split/kits-$f.json', count: true);
         if (raw == null) throw CatalogException(trf('{channel} 상품을 받지 못했어요', {'channel': _label(f)}));
         _fileDone();
         slim.addAll(await compute(mapKitsJob, _mapMsg(f, raw, aux)));
       }
-      _step(tr('정리하는 중'));
+      _step(tr('정리 중'));
       final slimText = await compute(jsonEncode, slim);
       // 등급 · first-seen 은 상품에 녹였어도 기기에 둔다 — 나중에 채널을 더할 때 다시 받지 않게 (메모리에는 두지 않는다)
       for (final e in aux.entries) {
@@ -657,7 +657,7 @@ class Catalog extends ChangeNotifier {
         shared[file] ??= await BlobStore.read(auxKey(file)) ?? await _get('data/$file') ?? '';
     try {
       for (final f in add) {
-        channelStep = trf('{channel} 상품 받는 중', {'channel': _label(f)});
+        channelStep = trf('{channel} 상품 다운로드 중', {'channel': _label(f)});
         channelBytes = 0;
         notifyListeners();
         final aux = <String, String>{

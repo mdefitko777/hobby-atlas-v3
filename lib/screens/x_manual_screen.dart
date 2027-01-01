@@ -102,7 +102,7 @@ class _ManualScreenState extends State<ManualScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: tr('뒤로'),
+                    tooltip: tr('이전 화면'),
                     icon: const Icon(Icons.arrow_back_ios_new, size: Gp.iM),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
@@ -127,7 +127,7 @@ class _ManualScreenState extends State<ManualScreen> {
                   // X-4 브라우저로 — 아래 띠에서 오른쪽 위로 (2026-12-28 대개편 §15)
                   IconButton(
                     key: const ValueKey('manual-browser'),
-                    tooltip: tr('브라우저로'),
+                    tooltip: tr('브라우저'),
                     icon: const Icon(Icons.north_east, size: Gp.iM),
                     onPressed: _openOutside,
                   ),

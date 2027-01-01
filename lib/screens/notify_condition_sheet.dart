@@ -207,7 +207,7 @@ class _ConditionSheetState extends State<_ConditionSheet> {
                   if (_lines.length > _lineFold)
                     ExpandRow(
                       key: const Key('condition-more-lines'),
-                      title: tr('더 많은 라인'),
+                      title: tr('추가 라인'),
                       summary: trf('{n}개', {'n': _lines.length - _lineFold}),
                       open: _moreLines,
                       onTap: () => setState(() => _moreLines = !_moreLines), // STATE: 더 많은 라인

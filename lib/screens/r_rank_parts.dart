@@ -23,6 +23,7 @@ import 'r_battle_parts.dart' show BattlePic, RankNum, RankPic, WinTag, turnsOf;
 
 export 'r_battle_parts.dart' show RankPic;
 import 'r_battle_rules.dart';
+import 'r_battle_why.dart' show moveLabel;
 import 'r_mezastar_screen.dart' show TagFilter, showTagFilter, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_tag_facts.dart';
@@ -206,7 +207,7 @@ class RankDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: ready ? tr('지금 내 태그로 이겨요') : tr('없는 태그'),
+    message: ready ? tr('지금 내 태그로 이겨요') : tr('미보유 태그'),
     child: Container(
       width: 18,
       height: 18,
@@ -265,7 +266,10 @@ class RankCut extends StatelessWidget {
 
 /// 빨간 피해 숫자 — 누르면 한 방 풀이
 class RankHit extends StatelessWidget {
-  const RankHit(this.damage, {super.key, this.size = Gp.t19, this.color, this.onTap});
+  const RankHit(this.damage, {super.key, this.size = Gp.t19, this.color, this.onTap, this.calc});
+
+  /// 누르면 말풍선으로 나오는 계산식 ([calcLines]) — 작은 글로 늘어놓지 않는다 (2027-01-02 주인)
+  final String? calc;
   final Color? color;
   final double damage;
   final double size;
@@ -284,6 +288,7 @@ class RankHit extends StatelessWidget {
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
+    if (calc case final c?) return CalcTip(c, child: text);
     if (onTap == null) return text;
     return InkWell(
       borderRadius: BorderRadius.circular(Gp.rSmall),
@@ -353,7 +358,7 @@ class RankMineButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ToolIcon(
     icon: on ? Icons.bookmark : Icons.bookmark_border,
-    tip: tr('내 태그만'),
+    tip: tr('보유 태그'),
     color: on ? Gp.own : null,
     onTap: onTap,
   );
@@ -526,7 +531,7 @@ class _FoeDetailState extends State<FoeDetail> {
           ),
         ),
       ),
-      if (shown.isEmpty) SliverToBoxAdapter(child: EmptyView(message: tr('맞는 태그 없음'))),
+      if (shown.isEmpty) SliverToBoxAdapter(child: EmptyView(message: tr('해당 태그 없음'))),
       SliverList.builder(itemCount: shown.length, itemBuilder: (context, i) => _counter(context, shown[i])),
     ];
   }
@@ -560,11 +565,10 @@ class _FoeDetailState extends State<FoeDetail> {
                         typeIcon(b.strike.move.type, size: 20),
                         const SizedBox(width: 6),
                         Expanded(child: rankName(c)),
-                        RankHit(b.damage),
+                        RankHit(b.damage, calc: calcLines(b.strike, scale: b.scale)),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    CalcText(b.strike, scale: b.scale),
                   ],
                 ),
               ),
@@ -604,7 +608,7 @@ class _FoeDetailState extends State<FoeDetail> {
           ),
           if (plans.isEmpty)
             SliverToBoxAdapter(
-              child: EmptyView(message: _mine && pool.mine.isEmpty ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('맞는 태그 없음')),
+              child: EmptyView(message: _mine && pool.mine.isEmpty ? tr('구매함에 메자스타 태그를 넣으면 추천해 드려요') : tr('해당 태그 없음')),
             ),
           SliverList.builder(
             itemCount: plans.length,
@@ -627,7 +631,7 @@ class _FoeDetailState extends State<FoeDetail> {
                 card: c,
                 ready: x.ready,
                 left: x.wins ? 0 : x.plan.topHp,
-                below: _planSum(x.plan),
+                below: TotalHit(x.plan, size: Gp.t16),
                 onTap: () => showOrderSheet(context, pool, foe: widget.card, plan: x.plan, plus: c),
               );
             },
@@ -642,16 +646,7 @@ class _FoeDetailState extends State<FoeDetail> {
       SharedPoolFilter(key: const Key('rank-team-filter'), data: pool.data, filter: pool.filter, onlyMine: _mine);
 }
 
-/// 총피해 + 턴마다 나눈 것
-Widget _planSum(MzPlan p) => Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    TotalHit(p, size: Gp.t16),
-    totalCalcText(p),
-  ],
-);
-
-/// 조합 한 줄 (배틀 추천의 순위 줄과 같은 모양) — 순위 · 깃발 · 총피해, 태그 3장과 치는 턴, 턴마다 계산식. 누르면 순서
+/// 조합 한 줄 (배틀 추천의 순위 줄과 같은 모양) — 순위 · 깃발 · 총피해, 태그 3장과 치는 턴, 턴마다 기술 · 피해. 누르면 순서
 class RankPlanRow extends StatelessWidget {
   const RankPlanRow({super.key, required this.pool, required this.rank, required this.plan, required this.onTap});
   final RankPool pool;
@@ -705,7 +700,7 @@ class RankPlanRow extends StatelessWidget {
     );
   }
 
-  /// 한 턴의 계산식 한 줄. [spare] = 앞 턴에 못 끝냈을 때 — 주황
+  /// 한 턴 한 줄 — 기술 이름 · 피해 (누르면 계산식). [spare] = 앞 턴에 못 끝냈을 때 — 주황
   Widget? _turn(MzTurn t, {bool spare = false}) {
     final h = t.ours, s = h?.strikes.first;
     if (h == null || s == null) return null;
@@ -723,9 +718,19 @@ class RankPlanRow extends StatelessWidget {
           typeIcon(h.move.type, size: 18),
           const SizedBox(width: 8),
           Expanded(
-            child: CalcText(s, scale: h.scale, bonus: h.bonus),
+            child: Text(
+              moveLabel(pool.cardOf(plan.team[h.attacker]), h.move),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: rankSmall,
+            ),
           ),
-          RankHit(h.raw(0), size: Gp.t14, color: spare ? spareColor : null),
+          RankHit(
+            h.raw(0),
+            size: Gp.t14,
+            color: spare ? spareColor : null,
+            calc: calcLines(s, scale: h.scale, bonus: h.bonus),
+          ),
         ],
       ),
     );

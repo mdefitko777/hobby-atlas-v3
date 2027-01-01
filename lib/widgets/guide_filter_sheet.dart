@@ -152,7 +152,7 @@ class _GuideFilterSheetState extends State<GuideFilterSheet> {
     return GpPickSheet(
       title: tr('도감 필터'),
       hits: hits,
-      noHitLabel: tr('맞는 칸 없음'),
+      noHitLabel: tr('해당 칸 없음'),
       onApply: () => Navigator.pop(context, _draft),
       onReset: () => setState(() {
         _draft.clear();
@@ -205,8 +205,8 @@ class _GuideFilterSheetState extends State<GuideFilterSheet> {
           ),
         CheckGrid(
           columns: 1,
-          values: [tr('상품 있는 것만')],
-          selected: {if (_draft.withKits) tr('상품 있는 것만')},
+          values: [tr('상품 등록 칸')],
+          selected: {if (_draft.withKits) tr('상품 등록 칸')},
           countOf: (_) => _with((f) => f.withKits = true),
           onToggle: (_) => setState(() => _draft.withKits = !_draft.withKits),
         ),

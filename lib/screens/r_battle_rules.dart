@@ -91,21 +91,21 @@ class MzRuleRows extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ruleLabel(tr('먼저 치는 쪽')),
+        ruleLabel(tr('선공')),
         SquareSegments<MzFirst>(
           key: const Key('battle-first-side'),
           values: MzFirst.values,
           current: rules.first,
           child: (f) => Text(
             tr(switch (f) {
-              MzFirst.speed => '스피드로',
-              MzFirst.us => '우리 먼저',
-              MzFirst.them => '상대 먼저',
+              MzFirst.speed => '스피드순',
+              MzFirst.us => '우리 선공',
+              MzFirst.them => '상대 선공',
             }),
           ),
           onPick: (f) => onChange(rules.copyWith(first: f)), // STATE: 선공
         ),
-        ruleLabel(tr('없는 태그 등급 상한')),
+        ruleLabel(tr('미보유 태그 등급 상한')),
         SquareSegments<int>(
           key: const Key('battle-max-star'),
           values: const [0, 5, 4, 3],
@@ -121,7 +121,7 @@ class MzRuleRows extends StatelessWidget {
           child: (n) => Text(trf('{n}마리', {'n': '$n'})),
           onPick: (n) => onChange(rules.copyWith(maxSame: n)), // STATE: 같은 포켓몬 최대
         ),
-        ruleLabel(tr('상대와 같은 태그')),
+        ruleLabel(tr('상대 동일 태그')),
         SquareSegments<bool>(
           key: const Key('battle-self'),
           values: const [true, false],
@@ -129,7 +129,7 @@ class MzRuleRows extends StatelessWidget {
           child: (on) => Text(on ? tr('표시') : tr('숨김')),
           onPick: (on) => onChange(rules.copyWith(self: on)), // STATE: 상대와 같은 태그를 쓸까
         ),
-        ruleLabel(tr('지금 못 구하는 태그')),
+        ruleLabel(tr('입수 불가 태그')),
         SquareSegments<bool>(
           key: const Key('battle-gone'),
           values: const [true, false],
@@ -165,7 +165,7 @@ Future<void> openSharedRules(BuildContext context, MzData data) => showGpSheet<v
           MzRuleRows(rules: rules, onChange: (r) => store.setMzBattle(r.into(store.mzBattle))),
           Row(
             children: [
-              Expanded(child: ruleLabel(tr('추천에 쓸 태그'))),
+              Expanded(child: ruleLabel(tr('추천 대상'))),
               SharedPoolFilter(data: data, filter: filter, onlyMine: false),
             ],
           ),

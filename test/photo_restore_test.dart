@@ -27,7 +27,13 @@ void main() {
     account = Account(auth: FakeAuth(signedIn: true), rpc: server, storage: storage, store: store);
     // 다른 기기에서 올려 둔 사진 두 장
     for (final (id, at) in [('pold', '2026-10-01T00:00:00Z'), ('pnew', '2026-10-05T00:00:00Z')]) {
-      server.myPhotos[id] = {'p_photo_id': id, 'p_kit_id': 'kit-$id', 'p_unit_id': '', 'p_watermark': true, 'p_created_at': at};
+      server.myPhotos[id] = {
+        'p_photo_id': id,
+        'p_kit_id': 'kit-$id',
+        'p_unit_id': '',
+        'p_watermark': true,
+        'p_created_at': at,
+      };
       storage.objects['$uid/$id.jpg'] = _jpeg;
     }
   });

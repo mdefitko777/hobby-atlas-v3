@@ -214,7 +214,7 @@ void main() {
     final kit = (db['kits']! as List).map(Kit.fromJson).nonNulls.firstWhere((k) => k.id == 'gu02');
     await _show(tester, KitDetailScreen(kit: kit, loaders: fakeLoaders));
     final help = tester.getCenter(find.byTooltip('도움말'));
-    final back = tester.getCenter(find.byTooltip('뒤로'));
+    final back = tester.getCenter(find.byTooltip('이전 화면'));
     expect(help.dy, closeTo(back.dy, 1));
     expect(help.dx, greaterThan(300));
     expect(detailTour.steps, hasLength(13));

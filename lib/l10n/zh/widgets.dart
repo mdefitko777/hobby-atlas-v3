@@ -3,14 +3,14 @@ const Map<String, String> zhWidgets = {
   // 검색창 줄 (toolbar.dart)
   '이름 · 번호 · 생김새 검색': '名称 · 编号 · 外观搜索',
   // 작품을 바꿀 때 이어 쓴 조건 (toolbar.dart CarryNote · logic/filter_carryover.dart)
-  '이어 씀 {n}': '沿用 {n}',
-  '이어 쓴 필터': '沿用的筛选',
+  '유지 {n}': '沿用 {n}',
+  '유지 필터': '沿用的筛选',
   '{work} 에 없어요': '{work} 里没有',
   // 시트 (sheets.dart)
   '초기화': '重置',
   '{first} 외 {n}': '{first} 和另外 {n} 个',
   // 불러오기 · 오류 · 빈 목록 (states.dart)
-  '불러오는 중…': '正在加载…',
+  '로딩 중…': '正在加载…',
   '정보를 불러오지 못했어요': '没能加载信息',
   '표시할 항목이 없어요': '没有可显示的内容',
   // 토스트 (feedback.dart)

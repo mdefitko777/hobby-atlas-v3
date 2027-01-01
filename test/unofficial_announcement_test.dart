@@ -209,9 +209,9 @@ void main() {
         {},
         now,
       );
-      expect(buildAlerts(records({})).single.title, '알림 받는 공식 예고 4개가 다음 단계로');
-      expect(buildAlerts(records({'a', 'b', 'c', 'd'})).single.title, '알림 받는 비공식 예고 4개가 다음 단계로');
-      expect(buildAlerts(records({'a'})).single.title, '알림 받는 예고 4개가 다음 단계로');
+      expect(buildAlerts(records({})).single.title, '알림 신청 공식 예고 4개 단계 변경');
+      expect(buildAlerts(records({'a', 'b', 'c', 'd'})).single.title, '알림 신청 비공식 예고 4개 단계 변경');
+      expect(buildAlerts(records({'a'})).single.title, '알림 신청 예고 4개 단계 변경');
       L10n.debugSet(AppLang.zh);
       for (final set in [
         <String>{},

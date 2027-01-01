@@ -19,11 +19,7 @@ final class QrValidationResult {
   /// and the requested type number.
   final List<QrErrorCorrectLevel> validErrorCorrectLevels;
 
-  const QrValidationResult._({
-    this.qrCode,
-    required this.validTypeNumbers,
-    required this.validErrorCorrectLevels,
-  });
+  const QrValidationResult._({this.qrCode, required this.validTypeNumbers, required this.validErrorCorrectLevels});
 
   /// Validates [payload] against the requested [typeNumber] and
   /// [errorCorrectLevel], returning a [QrValidationResult].
@@ -70,13 +66,8 @@ final class QrValidationResult {
 
     // 3. Generate Code if valid
     QrCode? code;
-    if (validTypes.contains(typeNumber) &&
-        validErrorLevels.contains(errorCorrectLevel)) {
-      code = QrCode(
-        payload: payload,
-        errorCorrectLevel: errorCorrectLevel,
-        minTypeNumber: typeNumber,
-      );
+    if (validTypes.contains(typeNumber) && validErrorLevels.contains(errorCorrectLevel)) {
+      code = QrCode(payload: payload, errorCorrectLevel: errorCorrectLevel, minTypeNumber: typeNumber);
     }
 
     return QrValidationResult._(

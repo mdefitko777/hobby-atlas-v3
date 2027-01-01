@@ -26,10 +26,10 @@ String bookKindLabel(String kind) => tr('메자스타 도감');
 
 /// 줄 둘째 줄 — 지금 상태 한 마디
 String bookStatusLine(SharedBook b) => switch (b.status) {
-  'pending' when b.incoming => tr('같이 쓰자는 요청이 왔어요'),
-  'pending' => tr('답을 기다리는 중'),
-  'active' when b.notice && b.mineRequest => trf('{name}님이 수락했어요 · 같이 쓰는 중', {'name': b.friend.name}),
-  'active' => trf('같이 쓰는 중 · {n}칸', {'n': b.marked}),
+  'pending' when b.incoming => tr('도감 공유 요청이 왔어요'),
+  'pending' => tr('응답 대기 중'),
+  'active' when b.notice && b.mineRequest => trf('{name}님이 수락했어요 · 공유 중', {'name': b.friend.name}),
+  'active' => trf('공유 중 · {n}칸', {'n': b.marked}),
   'declined' => trf('{name}님이 거절했어요', {'name': b.friend.name}),
   'ended' when b.endedByMe => tr('공유 종료'),
   'ended' => trf('{name}님이 그만 썼어요', {'name': b.friend.name}),
@@ -183,7 +183,7 @@ class _BookCardState extends State<_BookCard> {
           key: const ValueKey('book-accept'),
           onPressed: _busy
               ? null
-              : () => _do((s) => s.respond(b, accept: true), trf('{name}님과 같이 쓰기 시작했어요', {'name': name})),
+              : () => _do((s) => s.respond(b, accept: true), trf('{name}님과 공유를 시작했어요', {'name': name})),
           child: Text(tr('공유')),
         ),
       ] else if (b.pending)
@@ -197,7 +197,7 @@ class _BookCardState extends State<_BookCard> {
         OutlinedButton(
           key: const ValueKey('book-end'),
           style: _btn.copyWith(foregroundColor: WidgetStatePropertyAll(Gp.danger)),
-          onPressed: _busy ? null : () => _do((s) => s.end(b), tr('같이 쓰기를 그만뒀어요 · 표시는 그대로예요')),
+          onPressed: _busy ? null : () => _do((s) => s.end(b), tr('공유를 끝냈어요 · 표시는 그대로예요')),
           child: Text(tr('공유 중지')),
         )
       else

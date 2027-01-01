@@ -495,7 +495,7 @@ void main() {
       await openFriendsPage(tester);
       expect(find.byKey(const ValueKey('suggestions')), findsOneWidget);
       expect(find.text('사촌'), findsOneWidget);
-      expect(find.text('함께 아는 친구 1명'), findsNWidgets(2));
+      expect(find.text('공통 친구 1명'), findsNWidgets(2));
       await tester.tap(find.byKey(const ValueKey('suggest-add-cousin')));
       await settle(tester);
       expect(server.outgoing, contains('cousin'));

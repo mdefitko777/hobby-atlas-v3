@@ -91,7 +91,7 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
           ToolIcon(
             // T-1 P07
             icon: _ownedOnly ? Icons.bookmark : Icons.bookmark_border,
-            tip: tr('보유 부품만'),
+            tip: tr('보유 부품'),
             on: _ownedOnly,
             color: _ownedOnly ? Gp.own : null,
             onTap: () => setState(() => _ownedOnly = !_ownedOnly),
@@ -103,7 +103,7 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
       body: FutureBuilder<BbxBuilderData>(
         future: _future,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return LoadingView(label: tr('베이 부품 불러오는 중…'));
+          if (snap.connectionState != ConnectionState.done) return LoadingView(label: tr('베이 부품 로딩 중…'));
           if (snap.hasError) {
             return ErrorView(
               message: '${snap.error}',
@@ -128,7 +128,7 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
                   children: [
                     const SizedBox(width: 8),
                     for (final (i, (label, count)) in [
-                      (tr('만들기'), null), // 베이_도구.png: 만들기 · 저장 n · 덱 n
+                      (tr('조립'), null), // 베이_도구.png: 만들기 · 저장 n · 덱 n
                       (tr('저장'), store.bbxCombos.length),
                       (tr('덱'), store.bbxDecks.length),
                     ].indexed)
@@ -388,12 +388,12 @@ class _BbxBuilderScreenState extends State<BbxBuilderScreen> {
 /// T-11 베이 조합 안내
 CoachTour bbxBuilderTour() => CoachTour('bbx-builder', tr('베이 조합'), [
   CoachStep(Icons.build_outlined, tr('조합'), tr('블레이드와 라쳇 그리고 비트를 골라 나만의 조합을 만들어 보세요.'), card: true),
-  CoachStep(Icons.bookmark_border, tr('보유 부품만'), tr('켜면 가진 부품만 고를 수 있어요.')),
+  CoachStep(Icons.bookmark_border, tr('보유 부품'), tr('켜면 가진 부품만 고를 수 있어요.')),
   CoachStep(Icons.restart_alt, tr('새 조합'), tr('빈 조합을 새로 만들 수 있어요.')),
-  CoachStep(Icons.link, tr('붙어 있는 칸'), tr('한 몸으로 나온 부품은 따로 고를 수 없어요.'), card: true),
-  CoachStep(Icons.block, tr('안 맞음'), tr('지금 조합과 맞지 않는 부품은 흐리게 보여요.'), color: Gp.danger, card: true),
-  CoachStep(Icons.check_circle, tr('규칙에 맞음'), tr('공식 규칙에 맞는 조합에는 이 표시가 붙어요.'), color: Gp.own, card: true),
-  CoachStep(Icons.bookmark, tr('내 부품으로'), tr('가진 부품만으로 만들 수 있는 조합에는 이 표시가 붙어요.'), color: Gp.own, card: true),
+  CoachStep(Icons.link, tr('일체형 칸'), tr('한 몸으로 나온 부품은 따로 고를 수 없어요.'), card: true),
+  CoachStep(Icons.block, tr('조합 불가'), tr('지금 조합과 맞지 않는 부품은 흐리게 보여요.'), color: Gp.danger, card: true),
+  CoachStep(Icons.check_circle, tr('규칙 통과'), tr('공식 규칙에 맞는 조합에는 이 표시가 붙어요.'), color: Gp.own, card: true),
+  CoachStep(Icons.bookmark, tr('조립 가능'), tr('가진 부품만으로 만들 수 있는 조합에는 이 표시가 붙어요.'), color: Gp.own, card: true),
   CoachStep(Icons.edit_outlined, tr('이름 변경'), tr('조합 이름을 바꿀 수 있어요.')),
   CoachStep(Icons.delete_outline, tr('삭제'), tr('지운 조합은 바로 되돌릴 수 있어요.')),
   CoachStep(Icons.add, tr('덱'), tr('조합 세 개를 묶어 3on3 덱을 만들 수 있어요.')),

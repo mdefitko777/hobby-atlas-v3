@@ -66,14 +66,14 @@ void main() {
         home: FirstRunGate(catalog: c, builder: (_) => const Text('셸')),
       ),
     );
-    expect(find.text('데이터 받는 중'), findsOneWidget);
+    expect(find.text('데이터 다운로드 중'), findsOneWidget);
     expect(find.text('4 / ${c.filesTotal} · 3.0 MB'), findsOneWidget);
     expect(find.text('건담 상품 받는 중'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
 
     c.debugFirstRun(on: true, error: '인터넷에 연결하지 못했어요');
     await tester.pump();
-    expect(find.text('다시 시도'), findsOneWidget);
+    expect(find.text('재시도'), findsOneWidget);
     expect(find.text('인터넷에 연결하지 못했어요'), findsOneWidget);
 
     c.debugFirstRun(on: false);
@@ -114,7 +114,7 @@ void main() {
     await tester.tap(find.byKey(const Key('first-run-start')));
     await tester.pump();
     expect(saved, ['gundam', 'pokemon', 'lego']); // 채널 목록 순서
-    expect(find.text('데이터 받는 중'), findsOneWidget);
+    expect(find.text('데이터 다운로드 중'), findsOneWidget);
 
     c.debugFirstRun(on: false);
     await tester.pump();

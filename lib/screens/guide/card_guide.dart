@@ -180,14 +180,14 @@ class _CardGuideState extends State<CardGuide> {
                   key: const ValueKey('card-owned-only'),
                   icon: _ownedOnly ? Icons.bookmark : Icons.bookmark_border,
                   color: _ownedOnly ? Gp.own : null,
-                  tip: tr('구매함만'),
+                  tip: tr('구매함 카드'),
                   onTap: () => setState(() => _ownedOnly = !_ownedOnly), // STATE: 구매함만
                 ),
                 ToolIcon(
                   key: const ValueKey('card-liked-only'),
                   icon: _likedOnly ? Icons.favorite : Icons.favorite_border,
                   color: _likedOnly ? Gp.accent : null,
-                  tip: tr('좋아요만'),
+                  tip: tr('좋아요 카드'),
                   onTap: () => setState(() => _likedOnly = !_likedOnly), // STATE: ♡ 만
                 ),
               ],

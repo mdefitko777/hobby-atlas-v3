@@ -18,8 +18,12 @@ import 'photo_share.dart';
 import 'rpc.dart';
 
 class PhotoRestoreService {
-  PhotoRestoreService({required RpcClient Function() rpc, required this.storage, required this.auth, required this.store})
-    : _rpc = rpc;
+  PhotoRestoreService({
+    required RpcClient Function() rpc,
+    required this.storage,
+    required this.auth,
+    required this.store,
+  }) : _rpc = rpc;
 
   final RpcClient Function() _rpc;
   final PhotoStorage storage;

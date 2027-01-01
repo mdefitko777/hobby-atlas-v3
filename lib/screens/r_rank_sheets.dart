@@ -100,13 +100,7 @@ Future<void> showOrderSheet(
     ),
     Padding(
       padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 10),
-      child: Row(
-        children: [
-          TotalHit(plan, size: 22),
-          const SizedBox(width: 12),
-          Expanded(child: totalCalcText(plan)),
-        ],
-      ),
+      child: Align(alignment: Alignment.centerLeft, child: TotalHit(plan, size: 22)),
     ),
     for (final (i, h) in hits.indexed)
       _Step(
@@ -219,7 +213,7 @@ class _Step extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (s != null) CalcText(s, scale: hit.scale, bonus: hit.bonus),
+                  // 계산식은 빨간 숫자를 눌러 여는 풀이에
                   const SizedBox(height: 4),
                   _hpBar(before, after, height: 14),
                   const SizedBox(height: 4),

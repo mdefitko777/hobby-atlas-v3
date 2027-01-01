@@ -5,7 +5,9 @@ import 'package:hobby_atlas/sync/friends_service.dart';
 
 FriendCollection _c(String h, Map<String, String> status) => FriendCollection(
   profile: PublicProfile(handle: h, name: h.toUpperCase()),
-  items: {for (final e in status.entries) e.key: {'status': e.value, 'updated_at': '2026-11-01'}},
+  items: {
+    for (final e in status.entries) e.key: {'status': e.value, 'updated_at': '2026-11-01'},
+  },
   updatedAt: '2026-11-01',
 );
 

@@ -137,7 +137,7 @@ void main() {
       await tester.tap(find.byKey(const Key('top-update')));
       await settle(tester);
       expect(find.text('새 버전이 있어요'), findsOneWidget);
-      await tester.tap(find.text('나중에'));
+      await tester.tap(find.text('보류'));
       await settle(tester);
       await tester.tap(find.byKey(const Key('top-update-close')));
       await tester.pump();

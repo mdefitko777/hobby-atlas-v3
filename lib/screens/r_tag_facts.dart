@@ -7,7 +7,7 @@
 // │ R-6d │ TagWheels       │ 룰렛: 보통 · 기믹마다 나오는 칸과 더하는 공격 (쓴 칸은 파란 테)     │ P01 · P10 │
 // │ R-6e │ MoveMatch       │ 기술 타입이 잘 통하는 · 안 통하는 타입 (배율마다)               │ P01 · P10 │
 // │ R-6f │ TypeMatch       │ 이 태그가 약한 · 버티는 타입 (배율마다)                       │ P01 · P10 │
-// │ R-6g │ CalcText · CritText │ 피해 계산식 한 줄 — 20 × (공격 + 룰렛) ÷ 방어 × 배율 · 급소면 얼마 │ P10     │
+// │ R-6g │ CalcTip · CritText │ 피해 숫자를 누르면 계산식 — 20 × (공격 + 룰렛) ÷ 방어 × 배율 · 급소면 얼마 │ P10     │
 // └──────────────────────────────────────────────────────────────────────────────────┘
 import 'package:flutter/material.dart';
 
@@ -27,7 +27,7 @@ String calcNum(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toString
 
 /// 「20 × (143 + 20) ÷ 95 × 1.2 × 1.2」 — 크기 × (공격 + 기믹 + 룰렛 + 서포트) ÷ 방어 × 위력 × 같은 타입 × 타입 배율 × 실제 기록
 String calcOf(MzStrike s, {double scale = 1, int bonus = 0}) {
-  if (s.missed) return tr('빗나감');
+  if (s.missed) return tr('명중 실패');
   final add = [
     calcNum(s.off - s.extra),
     if (s.extra > 0) '${s.extra}',
@@ -69,32 +69,13 @@ class CritText extends StatelessWidget {
   );
 }
 
-/// 피해 숫자 아래에 놓는 계산식. 태그 기술이면 두 줄 (각각의 피해까지)
-class CalcText extends StatelessWidget {
-  const CalcText(this.strike, {super.key, this.scale = 1, this.bonus = 0, this.align = TextAlign.start, this.size});
-  final MzStrike strike;
-  final double scale;
-  final int bonus;
-  final TextAlign align;
-  final double? size;
+/// 피해 숫자를 누르면 나오는 계산식. 태그 기술이면 두 줄 (각각의 피해까지)
+String calcLines(MzStrike strike, {double scale = 1, int bonus = 0}) => [
+  for (final x in [strike, ?strike.second])
+    '${calcOf(x, scale: scale, bonus: bonus)}${strike.second == null ? '' : ' = ${(x.own * scale).round()}'}',
+].join('\n');
 
-  @override
-  Widget build(BuildContext context) => Text(
-    [
-      for (final x in [strike, ?strike.second])
-        '${calcOf(x, scale: scale, bonus: bonus)}${strike.second == null ? '' : ' = ${(x.own * scale).round()}'}',
-    ].join('\n'),
-    textAlign: align,
-    style: TextStyle(
-      fontSize: size ?? Gp.t12,
-      height: 1.3,
-      color: Gp.muted,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    ),
-  );
-}
-
-/// 총피해 — 큰 숫자. 아래 [TotalCalc] 와 짝
+/// 총피해 — 큰 빨간 숫자. 누르면 턴마다 나눈 것 ([totalCalc]) 이 말풍선으로 (2027-01-02 주인: 작은 글은 숨긴다)
 class TotalHit extends StatelessWidget {
   const TotalHit(this.plan, {super.key, this.size = Gp.t19});
   final MzPlan plan;
@@ -108,13 +89,22 @@ class TotalHit extends StatelessWidget {
           text: '${tr('총피해')} ',
           style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w600, color: Gp.muted),
         ),
-        TextSpan(
-          text: '${plan.total}',
-          style: TextStyle(
-            fontSize: size,
-            fontWeight: FontWeight.w800,
-            color: Gp.danger,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        // 누르는 곳은 빨간 숫자만 — 줄 전체를 잡으면 카드(순서 · 상세)를 누르려다 말풍선이 뜬다
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: CalcTip(
+            totalCalc(plan),
+            child: Text(
+              '${plan.total}',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: size,
+                fontWeight: FontWeight.w800,
+                color: Gp.danger,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         ),
       ],
@@ -123,15 +113,33 @@ class TotalHit extends StatelessWidget {
   );
 }
 
+/// 누르면 계산식이 숫자 위에 말풍선으로 — 밖을 누르거나 조금 지나면 닫힌다
+class CalcTip extends StatelessWidget {
+  const CalcTip(this.message, {super.key, required this.child});
+  final String message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: message,
+    triggerMode: TooltipTriggerMode.tap,
+    showDuration: const Duration(seconds: 6),
+    preferBelow: false,
+    decoration: BoxDecoration(color: Gp.ink, borderRadius: BorderRadius.circular(Gp.rSmall)),
+    textStyle: TextStyle(
+      fontSize: Gp.t14,
+      height: 1.35,
+      color: Gp.bg,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    ),
+    child: Padding(padding: const EdgeInsets.fromLTRB(2, 6, 10, 6), child: child),
+  );
+}
+
 /// 「1턴 120 + 2턴 92」 — 총피해가 어디서 왔나
 String totalCalc(MzPlan plan) => [
   for (final (turn, d) in plan.hitTotals) '${trf('{n}턴', {'n': '$turn'})} $d',
 ].join(' + ');
-
-Widget totalCalcText(MzPlan plan) => Text(
-  totalCalc(plan),
-  style: TextStyle(fontSize: Gp.t12, color: Gp.muted, fontFeatures: const [FontFeature.tabularFigures()]),
-);
 
 // ── R-6d 룰렛 ─────────────────────────────────────────────────────────────────────
 

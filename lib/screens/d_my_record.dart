@@ -249,7 +249,7 @@ class _MyRecordSheetState extends State<_MyRecordSheet> {
                 end: places.isEmpty
                     ? null
                     : PopupMenuButton<String>(
-                        tooltip: tr('전에 적은 장소'),
+                        tooltip: tr('이전 장소'),
                         icon: Icon(Icons.expand_more, size: Gp.iM, color: Gp.muted),
                         onSelected: (v) => _storage.text = v,
                         itemBuilder: (_) => [for (final p in places) PopupMenuItem(value: p, child: Text(p))],

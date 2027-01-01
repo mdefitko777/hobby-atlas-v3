@@ -403,7 +403,7 @@ Future<void> showTagEdgeIntro(BuildContext context, UserStore store) async {
                   key: const Key('tag-edge-off'),
                   onPressed: () => Navigator.pop(sheet, false),
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                  child: Text(tr('끔')),
+                  child: Text(tr('미사용')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -411,7 +411,7 @@ Future<void> showTagEdgeIntro(BuildContext context, UserStore store) async {
                 // 앱의 주 단추와 같은 모양 (내 기록 시트의 저장과 같다)
                 child: GradientButton(
                   key: const Key('tag-edge-on'),
-                  label: tr('켬'),
+                  label: tr('사용'),
                   onPressed: () => Navigator.pop(sheet, true),
                 ),
               ),

@@ -36,7 +36,7 @@ String bbxProfileLabel(String id) => switch (id) {
 };
 
 String bbxProfileHint(String id) => switch (id) {
-  'wbo' => tr('같은 부품은 덱에 한 번만 (락 칩 포함)'),
+  'wbo' => tr('덱 내 부품 중복 불가 (락 칩 포함)'),
   'free' => tr('부품이 겹쳐도 돼요'),
   _ => tr('같은 부품은 덱에 한 번만 · 플라스틱 락 칩은 겹쳐도 돼요'),
 };
@@ -195,7 +195,7 @@ class DeckCheck {
         false,
         short.isEmpty
             ? tr('내 부품으로 셋 다 만들 수 있어요')
-            : trf('동시에 만들려면 모자라요: {parts}', {
+            : trf('동시 조립 시 부족: {parts}', {
                 'parts': short.map((m) => '${cat.molds[m.moldKey]!.name(bbxNameLang)} ${m.have}/${m.need}').join(' · '),
               }),
       ));

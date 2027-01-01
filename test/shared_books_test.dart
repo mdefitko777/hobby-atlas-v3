@@ -63,7 +63,7 @@ void main() {
     final b = books().activeOf(bookKindMezastar)!;
     expect(b.notice, isTrue, reason: '수락 = 빨간 점');
     expect(account.friendsBadge, 1);
-    expect(bookStatusLine(b), '곰돌님이 수락했어요 · 같이 쓰는 중');
+    expect(bookStatusLine(b), '곰돌님이 수락했어요 · 공유 중');
     expect(store.tagStatus(_b), CollectStatus.owned);
     expect(store.tagStatus(_c), CollectStatus.wanted);
     expect(b.byFriend(_c), isTrue);
@@ -270,7 +270,7 @@ void main() {
       await tester.runAsync(books().refresh);
       await show(tester, const Scaffold(body: BooksPanel()));
       expect(find.text('메자스타 도감 · 곰돌'), findsOneWidget);
-      expect(find.text('같이 쓰자는 요청이 왔어요'), findsOneWidget);
+      expect(find.text('도감 공유 요청이 왔어요'), findsOneWidget);
       await tester.tap(find.text('메자스타 도감 · 곰돌'));
       await settle(tester);
       expect(find.byKey(const ValueKey('book-status')), findsOneWidget);
@@ -280,7 +280,7 @@ void main() {
       await settle(tester);
       expect(server.books.single['status'], 'active');
       expect(store.tagStatus(_a), CollectStatus.owned);
-      expect(find.text('곰돌님과 같이 쓰기 시작했어요'), findsOneWidget);
+      expect(find.text('곰돌님과 공유를 시작했어요'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -298,7 +298,7 @@ void main() {
       await settle(tester);
       expect(server.books.single['partner'], 'gomdol');
       expect(find.text('곰돌님에게 요청을 보냈어요'), findsOneWidget);
-      expect(find.text('답을 기다리는 중'), findsOneWidget);
+      expect(find.text('응답 대기 중'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -89,7 +89,7 @@ class _TextAskDialogState extends State<_TextAskDialog> {
   Widget build(BuildContext context) {
     final h = widget.handle;
     return AlertDialog(
-      title: Text(tr(h ? (_account.handle.isEmpty ? '내 아이디 정하기' : '아이디 바꾸기') : '이름 바꾸기')),
+      title: Text(tr(h ? (_account.handle.isEmpty ? '내 아이디 설정' : '아이디 변경') : '이름 변경')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,7 +194,7 @@ class _AddFriendSheetState extends State<_AddFriendSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionHeader(tr('아이디로 친구 추가'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 10)),
+            SectionHeader(tr('아이디 친구 추가'), padding: const EdgeInsets.fromLTRB(0, 0, 0, 10)),
             Container(
               // Q-1
               padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),

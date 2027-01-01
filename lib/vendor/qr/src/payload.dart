@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-
 import 'byte.dart';
 import 'eci.dart';
 import 'ecivalue.dart';
@@ -21,8 +20,7 @@ final class QrPayload {
   factory QrPayload.fromString(String data) => QrPayload()..addString(data);
 
   /// Creates a payload from binary [data].
-  factory QrPayload.fromTypedData(TypedData data) =>
-      QrPayload().._addToList(QrByte.fromByteData(data));
+  factory QrPayload.fromTypedData(TypedData data) => QrPayload().._addToList(QrByte.fromByteData(data));
 
   /// Adds [data] to the payload, automatically splitting it into optimal
   /// segments.
@@ -39,12 +37,10 @@ final class QrPayload {
   ///
   /// It is an error if [numberString] contains anything other than digits 0
   /// through 9.
-  void addNumeric(String numberString) =>
-      _addToList(QrNumeric.fromString(numberString));
+  void addNumeric(String numberString) => _addToList(QrNumeric.fromString(numberString));
 
   /// Adds QR Alphanumeric Mode data.
-  void addAlphaNumeric(String alphaNumeric) =>
-      _addToList(QrAlphaNumeric.fromString(alphaNumeric));
+  void addAlphaNumeric(String alphaNumeric) => _addToList(QrAlphaNumeric.fromString(alphaNumeric));
 
   /// Adds an Extended Channel Interpretation (ECI) mode header.
   ///

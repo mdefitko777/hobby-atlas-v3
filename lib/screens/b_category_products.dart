@@ -73,7 +73,7 @@ void openCategoryProducts(
   final heads = <String, Widget>{};
   Widget head(World? w) {
     final key = w?.id ?? '';
-    final label = w?.label ?? tr('그 밖');
+    final label = w?.label ?? tr('기타');
     return InkWell(
       key: ValueKey('blader-more-$key'),
       onTap: () => openCategoryProducts(

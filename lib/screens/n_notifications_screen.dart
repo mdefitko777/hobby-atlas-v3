@@ -343,7 +343,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             actions: [
               TextButton(
                 onPressed: list.any((n) => !_isRead(n)) ? () => _readAll(list) : null, // N-6
-                child: Text(tr('모두 읽음')),
+                child: Text(tr('전체 읽음')),
               ),
               IconButton(
                 tooltip: tr('알림 설정'),

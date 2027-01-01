@@ -322,7 +322,7 @@ class SuggestionsPanel extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
                 child: Tooltip(
-                  message: tr('알 수도 있는 사람'),
+                  message: tr('추천 친구'),
                   child: Icon(Icons.person_search_outlined, size: Gp.iM, color: Gp.ink),
                 ),
               ),
@@ -332,7 +332,7 @@ class SuggestionsPanel extends StatelessWidget {
                   leading: CircleThumb(image: '', label: s.profile.name, size: 40),
                   title: Text(s.profile.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(
-                    trf('함께 아는 친구 {n}명', {'n': s.mutual}),
+                    trf('공통 친구 {n}명', {'n': s.mutual}),
                     style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
                   ),
                   trailing: Row(

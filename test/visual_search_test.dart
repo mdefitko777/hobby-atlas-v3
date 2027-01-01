@@ -284,20 +284,20 @@ void main() {
 
     testWidgets('이 기기에서 못 하면 아무것도 없다', (tester) async {
       await pump(tester);
-      expect(find.text('생김새가 비슷한 상품'), findsNothing);
+      expect(find.text('유사 외형 상품'), findsNothing);
     });
 
     testWidgets('아직 안 받음 → 받기 · 받는 중 → 진행 막대', (tester) async {
       VisualSearch.instance.debugSet(VisualState.absent);
       await pump(tester);
-      expect(find.text('생김새가 비슷한 상품'), findsOneWidget);
+      expect(find.text('유사 외형 상품'), findsOneWidget);
       expect(find.byKey(const ValueKey('visual-install')), findsOneWidget);
       VisualSearch.instance
         ..progress = 0.42
         ..debugSet(VisualState.downloading);
       await tester.pump();
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(find.text('모델 받는 중… 42%'), findsOneWidget);
+      expect(find.text('모델 다운로드 중… 42%'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

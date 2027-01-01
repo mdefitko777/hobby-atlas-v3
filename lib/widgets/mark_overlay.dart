@@ -91,7 +91,7 @@ class _HeartButton extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: liked,
-        label: want ? tr('갖고 싶음') : tr('좋아요'),
+        label: want ? tr('구매 희망') : tr('좋아요'),
         child: GestureDetector(
           onTap: onLike,
           behavior: HitTestBehavior.opaque,
@@ -137,7 +137,7 @@ class StatusMarks extends StatelessWidget {
               left: inset,
               bottom: inset,
               child: Semantics(
-                label: want ? tr('갖고 싶음') : tr('좋아요'),
+                label: want ? tr('구매 희망') : tr('좋아요'),
                 child: _Heart(on: true, size: size, want: want),
               ),
             ),

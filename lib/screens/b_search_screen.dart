@@ -312,7 +312,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                 key: const ValueKey('search-close'),
                 // 아이콘 칸(40)과 같은 너비 — 320dp 폰에서 글자를 넣으면(ⓧ 가 붙어) 줄이 넘쳤다
                 visualDensity: VisualDensity.compact,
-                tooltip: tr('뒤로'),
+                tooltip: tr('이전 화면'),
                 onPressed: () => Navigator.maybePop(context),
                 icon: Icon(Icons.arrow_back, color: Gp.ink),
               ),
@@ -551,7 +551,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                 subtitle: Text(
                   v == LegoScope.all
                       ? tr('Rebrickable의 레고 전부 (굿즈 · 도서 · 옛 세트까지)')
-                      : trf('{year}년부터 나온 정식 세트 · 미니피겨', {'year': legoRecentFromYear}),
+                      : trf('{year}년 이후 정식 세트 · 미니피겨', {'year': legoRecentFromYear}),
                 ),
                 trailing: v == me.legoScope ? Icon(Icons.check, color: Gp.accent) : null,
                 onTap: () => Navigator.pop(sheet, v),
@@ -692,7 +692,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
           ]),
         ],
         if (frequent.isNotEmpty) ...[
-          SectionHeader(tr('자주 찾은 검색어'), padding: const EdgeInsets.fromLTRB(16, 24, 12, 10)), // B-4 내 검색 횟수
+          SectionHeader(tr('주요 검색어'), padding: const EdgeInsets.fromLTRB(16, 24, 12, 10)), // B-4 내 검색 횟수
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
             child: Row(
@@ -800,7 +800,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                 ),
                 onPressed: () => setState(() => _grouped = !_grouped), // STATE: 결과 묶기
                 icon: Icon(_grouped ? Icons.account_tree : Icons.account_tree_outlined, size: Gp.iS),
-                label: Text(_grouped ? tr('기체별로 묶는 중') : tr('기체별 묶음'), style: const TextStyle(fontSize: Gp.t12)),
+                label: Text(_grouped ? tr('기체별 묶음 적용') : tr('기체별 묶음'), style: const TextStyle(fontSize: Gp.t12)),
               ),
             ),
           ),
@@ -903,7 +903,7 @@ class SentenceCandidates extends StatelessWidget {
             children: [
               Icon(Icons.manage_search, size: Gp.iM, color: Gp.accent),
               const SizedBox(width: 6),
-              Text(tr('설명에 맞는 상품'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(tr('설명 일치 상품'), style: const TextStyle(fontWeight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 6),

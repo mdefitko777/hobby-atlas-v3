@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-
 import 'error_correct_level.dart';
 import 'qr_code.dart';
 import 'util.dart' as qr_util;
@@ -185,8 +184,7 @@ final class QrImage {
 
         for (var r = -2; r <= 2; r++) {
           for (var c = -2; c <= 2; c++) {
-            final isDark =
-                r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0);
+            final isDark = r == -2 || r == 2 || c == -2 || c == 2 || (r == 0 && c == 0);
             _set(row + r, col + c, isDark);
           }
         }
@@ -262,9 +260,7 @@ final class QrImage {
   }
 
   void _mapData(List<int> data, [int? maskPattern]) {
-    final maskFunction = maskPattern == null
-        ? null
-        : _getMaskFunction(maskPattern);
+    final maskFunction = maskPattern == null ? null : _getMaskFunction(maskPattern);
     var inc = -1;
     var row = moduleCount - 1;
     var bitOffset = 0;
@@ -281,9 +277,7 @@ final class QrImage {
           final bitIndex = 7 - (bitOffset & 7);
           bitOffset++;
 
-          final dark =
-              byteIndex < data.length &&
-              ((data[byteIndex] >> bitIndex) & 1) == 1;
+          final dark = byteIndex < data.length && ((data[byteIndex] >> bitIndex) & 1) == 1;
           final masked = maskFunction?.call(row, cCol) ?? false;
           _set(row, cCol, dark ^ masked);
         }
@@ -395,19 +389,14 @@ double _lostPoint(QrImage qrImage) {
   return lostPoint + ratio * 10;
 }
 
-bool Function(int r, int c) _getMaskFunction(int maskPattern) =>
-    switch (maskPattern) {
-      0 => (int r, int c) => (r + c).isEven,
-      1 => (int r, int c) => r.isEven,
-      2 => (int r, int c) => c % 3 == 0,
-      3 => (int r, int c) => (r + c) % 3 == 0,
-      4 => (int r, int c) => ((r ~/ 2) + (c ~/ 3)).isEven,
-      5 => (int r, int c) => ((r * c) % 2 + (r * c) % 3) == 0,
-      6 => (int r, int c) => (((r * c) % 2) + ((r * c) % 3)).isEven,
-      7 => (int r, int c) => (((r * c) % 3) + ((r + c) % 2)).isEven,
-      _ => throw ArgumentError.value(
-        maskPattern,
-        'maskPattern',
-        'Invalid mask pattern',
-      ),
-    };
+bool Function(int r, int c) _getMaskFunction(int maskPattern) => switch (maskPattern) {
+  0 => (int r, int c) => (r + c).isEven,
+  1 => (int r, int c) => r.isEven,
+  2 => (int r, int c) => c % 3 == 0,
+  3 => (int r, int c) => (r + c) % 3 == 0,
+  4 => (int r, int c) => ((r ~/ 2) + (c ~/ 3)).isEven,
+  5 => (int r, int c) => ((r * c) % 2 + (r * c) % 3) == 0,
+  6 => (int r, int c) => (((r * c) % 2) + ((r * c) % 3)).isEven,
+  7 => (int r, int c) => (((r * c) % 3) + ((r + c) % 2)).isEven,
+  _ => throw ArgumentError.value(maskPattern, 'maskPattern', 'Invalid mask pattern'),
+};

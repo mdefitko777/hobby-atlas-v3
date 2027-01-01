@@ -198,7 +198,7 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   IconButton(
-                    tooltip: tr('아이디로 친구 추가'),
+                    tooltip: tr('아이디 친구 추가'),
                     onPressed: () => showAddFriend(context),
                     icon: Icon(Icons.person_add_alt_1_outlined, color: Gp.ink),
                   ),
@@ -453,7 +453,7 @@ class _FriendsDrawerState extends State<FriendsDrawer> {
               builder: (context, dark, _) => ToolIcon(
                 key: const ValueKey('drawer-night'),
                 icon: dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                tip: dark ? tr('밝은 화면으로') : tr('밤 모드'),
+                tip: dark ? tr('낮 모드') : tr('밤 모드'),
                 // 서랍은 닫지 않는다 — 켜 보고 바로 되돌릴 수 있게
                 onTap: () => GpMode.set(!dark),
               ),
@@ -560,7 +560,7 @@ class _FriendsPageState extends State<FriendsPage> {
                 icon: Icon(Icons.search, color: Gp.ink),
               ),
             IconButton(
-              tooltip: tr('아이디로 친구 추가'),
+              tooltip: tr('아이디 친구 추가'),
               onPressed: () => showAddFriend(context),
               icon: Icon(Icons.person_add_alt_1_outlined, color: Gp.ink),
             ),

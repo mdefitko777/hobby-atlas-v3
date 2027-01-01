@@ -379,7 +379,7 @@ class _RankScreenState extends State<RankScreen> {
           ];
     return Column(
       children: [
-        EmptyView(message: tr('맞는 태그 없음'), icon: Icons.search_off),
+        EmptyView(message: tr('해당 태그 없음'), icon: Icons.search_off),
         if (there.isNotEmpty) _SetLogos(sets: there, on: const {}, onTap: (id) => _change(() => _off.remove(id))),
       ],
     );
@@ -565,7 +565,7 @@ class _RankScreenState extends State<RankScreen> {
           if (v == null)
             _box(rankBusy())
           else if (rows.isEmpty)
-            _box(EmptyView(message: v.isEmpty ? tr('더 뽑지 않아도 이겨요') : tr('맞는 태그 없음'), icon: Icons.flag_outlined)),
+            _box(EmptyView(message: v.isEmpty ? tr('더 뽑지 않아도 이겨요') : tr('해당 태그 없음'), icon: Icons.flag_outlined)),
           SliverList.builder(itemCount: shown, itemBuilder: (context, i) => row(i)),
           if (shown < wins)
             _box(
@@ -1010,13 +1010,11 @@ class _Podium extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              RankHit(b.damage, size: 26),
+              RankHit(b.damage, size: 26, calc: calcLines(b.strike, scale: b.scale)),
               if (hp > 0) Text(' ${(b.damage / hp * 100).round()}%', style: rankSmall),
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        CalcText(b.strike, scale: b.scale, align: TextAlign.center, size: Gp.t11),
         const SizedBox(height: 4),
         Wrap(
           spacing: 5,
@@ -1085,17 +1083,14 @@ class _BlowRow extends StatelessWidget {
                         ),
                         for (final w in _blowMarks(blow, c)) Padding(padding: const EdgeInsets.only(left: 3), child: w),
                         const SizedBox(width: 10),
-                        RankHit(blow.damage),
+                        RankHit(blow.damage, calc: calcLines(blow.strike, scale: blow.scale)),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(child: CalcText(blow.strike, scale: blow.scale)),
-                        if (hp > 0) Text('${(blow.damage / hp * 100).round()}%', style: rankSmall),
-                      ],
-                    ),
+                    if (hp > 0)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text('${(blow.damage / hp * 100).round()}%', style: rankSmall),
+                      ),
                   ],
                 ),
               ),
@@ -1158,7 +1153,7 @@ class _WallRow extends StatelessWidget {
     );
   }
 
-  /// 한 턴 — 치는 태그 · 기술 · 계산식 · 피해
+  /// 한 턴 — 치는 태그 · 기술 · 피해 (누르면 계산식)
   Widget? _hit(MzPlan p, MzTurn t) {
     final h = t.ours, s = h?.strikes.first;
     if (h == null || s == null) return null;
@@ -1172,10 +1167,19 @@ class _WallRow extends StatelessWidget {
           typeIcon(h.move.type, size: 16),
           const SizedBox(width: 6),
           Expanded(
-            child: CalcText(s, scale: h.scale, bonus: h.bonus, size: Gp.t11),
+            child: Text(
+              moveLabel(pool.cardOf(by), h.move),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: rankSmall,
+            ),
           ),
           const SizedBox(width: 4),
-          RankHit(h.raw(0), size: Gp.t14),
+          RankHit(
+            h.raw(0),
+            size: Gp.t14,
+            calc: calcLines(s, scale: h.scale, bonus: h.bonus),
+          ),
         ],
       ),
     );
@@ -1304,7 +1308,7 @@ class _GoalRow extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    if (goal.now case final p?) ...[TotalHit(p, size: Gp.t16), totalCalcText(p)],
+                    if (goal.now case final p?) TotalHit(p, size: Gp.t16),
                     if (best != null) ...[
                       const SizedBox(height: 7),
                       Row(

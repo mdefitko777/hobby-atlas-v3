@@ -137,7 +137,7 @@ void main() {
     await tester.pump();
     expect(notify.isFollowing(_ann.id), isTrue);
     expect(notify.config.followed[_ann.id]?.stage, 'product_confirmed');
-    expect(find.text('알림 받는 중'), findsOneWidget);
+    expect(find.text('알림 신청 완료'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
 
     await tester.tap(find.text('이 예고 · 상품 1'));

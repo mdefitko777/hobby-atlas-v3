@@ -133,7 +133,7 @@ Future<void> showUpdateSheet(BuildContext context, UpdateInfo info, {AppUpdate? 
                                 borderRadius: BorderRadius.all(Radius.circular(Gp.radius)),
                               ),
                             ),
-                            child: Text(tr('나중에')),
+                            child: Text(tr('보류')),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -185,7 +185,7 @@ List<Widget> _changeNotes(List<String> notes) => [
   if (notes.isNotEmpty) ...[
     const SizedBox(height: 14),
     Text(
-      tr('바뀐 점'),
+      tr('변경 내용'),
       style: const TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w700),
     ),
     const SizedBox(height: 6),
@@ -322,7 +322,7 @@ class _VersionTileState extends State<VersionTile> {
             ? Text(trf('새 버전 {next} ›', {'next': u.available!.versionLabel}), style: TextStyle(color: Gp.accent))
             : p.waiting
             ? Text(
-                tr('다시 열면 적용 ›'),
+                tr('재실행 후 적용 ›'),
                 key: const Key('patch-waiting'),
                 style: TextStyle(color: Gp.accent),
               )

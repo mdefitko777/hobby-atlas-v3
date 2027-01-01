@@ -453,10 +453,10 @@ class _UnitSheet extends StatelessWidget {
     final tier = tierOf(m);
     final manual = unit.ggetIds.any(m.store.guideManualLit.contains);
     final status = switch (tier) {
-      CellTier.photo => tr('구매함 · 내 사진으로 인증됨'),
-      CellTier.owned => manual ? tr('구매함 · 손으로 켬') : tr('구매함'),
+      CellTier.photo => tr('구매함 · 내 사진 인증'),
+      CellTier.owned => manual ? tr('구매함 · 직접 표시') : tr('구매함'),
       CellTier.liked => tr('좋아요'),
-      CellTier.none => tr('아직 없음'),
+      CellTier.none => tr('미보유'),
     };
     final lit = [
       for (final k in kits)
@@ -573,7 +573,7 @@ class _UnitSheet extends StatelessWidget {
               // G-5d 없는 상품 제보 → Gunpula 이슈 (lib/report.dart)
               trailing: ToolIcon(
                 icon: Icons.flag_outlined,
-                tip: tr('없는 상품 제보'),
+                tip: tr('미등록 상품 제보'),
                 onTap: () => reportDataIssue(context, unitName: unit.name, kind: ReportKind.missingKit),
               ),
             ),
@@ -637,6 +637,6 @@ CoachTour get workGuideTour => CoachTour('work-guide', tr('작품 도감'), [
   CoachStep(Icons.format_list_numbered, tr('화수별'), tr('애니메이션 화수 순서로 기체를 볼 수 있어요.')),
   CoachStep(Icons.bookmark_add_outlined, tr('직접 표시'), tr('상품이 없어도 가진 칸으로 직접 켤 수 있어요.'), color: Gp.own),
   CoachStep(Icons.add_a_photo_outlined, tr('내 사진'), tr('직접 찍은 사진으로 사진 인증을 해 보세요.'), color: Gp.own),
-  CoachStep(Icons.flag_outlined, tr('없는 상품 제보'), tr('빠진 상품이 있으면 제보해 주세요.')),
+  CoachStep(Icons.flag_outlined, tr('미등록 상품 제보'), tr('빠진 상품이 있으면 제보해 주세요.')),
   CoachStep(Icons.touch_app_outlined, tr('칸'), tr('칸을 누르면 같은 종류의 상품을 모두 볼 수 있어요.'), card: true),
 ]);

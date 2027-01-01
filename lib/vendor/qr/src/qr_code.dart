@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-
 import 'bit_buffer.dart';
 import 'byte.dart';
 import 'error_correct_level.dart';
@@ -29,16 +28,11 @@ final class QrCode {
     QrErrorCorrectLevel errorCorrectLevel = QrErrorCorrectLevel.medium,
     int minTypeNumber = 1,
   }) {
-    final typeNumber = _calculateTypeNumberFromPayload(
-      errorCorrectLevel,
-      payload,
-      minTypeNumber,
-    );
+    final typeNumber = _calculateTypeNumberFromPayload(errorCorrectLevel, payload, minTypeNumber);
     return QrCode._(typeNumber, errorCorrectLevel, payload);
   }
 
-  QrCode._(this.typeNumber, this.errorCorrectLevel, this.payload)
-    : moduleCount = typeNumber * 4 + 17;
+  QrCode._(this.typeNumber, this.errorCorrectLevel, this.payload) : moduleCount = typeNumber * 4 + 17;
 
   static int _calculateTypeNumberFromPayload(
     QrErrorCorrectLevel errorCorrectLevel,
@@ -52,10 +46,7 @@ final class QrCode {
     final requiredBitsFor27 = payload.calculateRequiredBits(27);
 
     for (var typeNumber = minTypeNumber; typeNumber <= 40; typeNumber++) {
-      final totalDataBits = QrRsBlock.getTotalDataBits(
-        typeNumber,
-        errorCorrectLevel,
-      );
+      final totalDataBits = QrRsBlock.getTotalDataBits(typeNumber, errorCorrectLevel);
 
       final requiredBits = switch (typeNumber) {
         < 10 => requiredBitsFor1,
@@ -71,20 +62,13 @@ final class QrCode {
   }
 }
 
-List<int> getDataCache(QrCode code) => code._dataCache ??= _createData(
-  code.typeNumber,
-  code.errorCorrectLevel,
-  code.payload.dataList,
-);
+List<int> getDataCache(QrCode code) =>
+    code._dataCache ??= _createData(code.typeNumber, code.errorCorrectLevel, code.payload.dataList);
 
 const int _pad0 = 0xEC;
 const int _pad1 = 0x11;
 
-List<int> _createData(
-  int typeNumber,
-  QrErrorCorrectLevel errorCorrectLevel,
-  List<QrDatum> dataList,
-) {
+List<int> _createData(int typeNumber, QrErrorCorrectLevel errorCorrectLevel, List<QrDatum> dataList) {
   final rsBlocks = QrRsBlock.getRSBlocks(typeNumber, errorCorrectLevel);
 
   // Calculate maximum data bits

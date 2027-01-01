@@ -158,11 +158,11 @@ class _PlayStatsScreenState extends State<PlayStatsScreen> {
     final total = balls.values.fold(0, (a, v) => a + v.count);
     return [
       SectionHeader(
-        tr('나온 볼'),
+        tr('출현 볼'),
         padding: _pad,
         trailing: _Counts([
-          (Icons.catching_pokemon, '${t.caught}/${t.tries}', tr('잡음'), Gp.muted),
-          (Icons.bookmark, '${t.bought}', tr('산 것'), Gp.own),
+          (Icons.catching_pokemon, '${t.caught}/${t.tries}', tr('포획'), Gp.muted),
+          (Icons.bookmark, '${t.bought}', tr('구매'), Gp.own),
         ]),
       ),
       _rings([
@@ -173,7 +173,7 @@ class _PlayStatsScreenState extends State<PlayStatsScreen> {
             caught: balls[b]!.caught,
             tries: balls[b]!.tries,
             color: Gp.own,
-            extra: _open == b.name && total > 0 ? trf('나옴 {p}', {'p': _pct(balls[b]!.count / total)}) : '',
+            extra: _open == b.name && total > 0 ? trf('출현 {p}', {'p': _pct(balls[b]!.count / total)}) : '',
             onTap: () => _tap(b.name),
             child: SizedBox.square(dimension: 26, child: AppImage(b.icon, fit: BoxFit.contain)),
           ),
@@ -202,7 +202,7 @@ class _PlayStatsScreenState extends State<PlayStatsScreen> {
     caught: r.caught,
     tries: r.tries,
     color: Gp.star,
-    extra: _open == 'g${r.grade}' && r.appearRate != null ? trf('나옴 {p}', {'p': _pct(r.appearRate!)}) : '',
+    extra: _open == 'g${r.grade}' && r.appearRate != null ? trf('출현 {p}', {'p': _pct(r.appearRate!)}) : '',
     onTap: () => _tap('g${r.grade}'),
     child: Text(
       '★${r.grade}',
@@ -231,9 +231,9 @@ class _PlayStatsScreenState extends State<PlayStatsScreen> {
         key: const Key('stats-trade'),
         padding: _pad,
         trailing: _Counts([
-          if (t.up > 0) (Icons.arrow_upward, '${t.up}', tr('더 높은 등급'), Gp.star),
+          if (t.up > 0) (Icons.arrow_upward, '${t.up}', tr('상위 등급'), Gp.star),
           if (t.same > 0) (Icons.drag_handle, '${t.same}', tr('같은 등급'), Gp.muted),
-          (Icons.swap_horiz, '${t.seen}/${t.chances}', tr('뜬 비율'), Gp.muted),
+          (Icons.swap_horiz, '${t.seen}/${t.chances}', tr('출현율'), Gp.muted),
         ]),
       ),
       for (final x in mzTradeList(plays).take(10))
@@ -258,7 +258,7 @@ class _PlayStatsScreenState extends State<PlayStatsScreen> {
     final rows = mzByTarget(plays);
     if (rows.isEmpty) return const [];
     return [
-      SectionHeader(tr('노린 포켓몬'), padding: _pad),
+      SectionHeader(tr('목표 포켓몬'), padding: _pad),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
         child: TileRow(

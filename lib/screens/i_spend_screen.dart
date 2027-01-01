@@ -92,7 +92,7 @@ class _SpendScreenState extends State<SpendScreen> {
                 ),
                 if (bought.isNotEmpty)
                   SectionHeader(
-                    trf('{m}월에 산 것', {'m': int.parse(_month.substring(5, 7))}),
+                    trf('{m}월 구매 상품', {'m': int.parse(_month.substring(5, 7))}),
                     padding: const EdgeInsets.fromLTRB(Gp.gutter, 18, Gp.gutter, 6),
                   )
                 else

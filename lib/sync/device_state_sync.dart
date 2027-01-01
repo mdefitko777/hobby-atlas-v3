@@ -270,7 +270,7 @@ class DeviceStateSync extends ChangeNotifier {
 
   /// 설정 화면 한 줄 (없으면 '')
   String get statusLine => switch (phase) {
-    DeviceSyncPhase.syncing => tr('기기 기록 맞추는 중…'),
+    DeviceSyncPhase.syncing => tr('기기 기록 동기화 중…'),
     DeviceSyncPhase.synced => '',
     DeviceSyncPhase.offline => tr('오프라인 — 베이 · 도감 기록은 연결되면 맞춰요'),
     DeviceSyncPhase.missing => tr('서버 설정이 아직 없어 베이 · 도감 기록은 이 기기에만 있어요'),

@@ -420,7 +420,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
                   const SizedBox(width: 10),
                   // 산 태그를 구매함에 한 장씩 더할지 (초록 = 넣음)
                   Tooltip(
-                    message: tr('산 태그 → 구매함'),
+                    message: tr('구매 태그 → 구매함'),
                     child: Semantics(
                       toggled: _toOwned,
                       child: Material(
@@ -543,7 +543,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
             ),
             IconButton(
               key: const Key('play-near'),
-              tooltip: tr('가장 가까운 가게로'),
+              tooltip: tr('가까운 가게'),
               icon: _locating ? MiniSpinner() : Icon(Icons.my_location, color: Gp.accent),
               onPressed: _locating ? null : () => _nearest(field),
             ),
@@ -581,7 +581,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
       corner: c == null
           ? null
           : Tooltip(
-              message: tr('노린 포켓몬'),
+              message: tr('목표 포켓몬'),
               child: InkWell(
                 key: ValueKey('play-target-$i'),
                 customBorder: const CircleBorder(),
@@ -661,7 +661,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
         ),
       ),
       if (picks.isNotEmpty && (d.ball != null || caught.isNotEmpty)) ...[
-        _step(tr('잡음')),
+        _step(tr('포획')),
         TileRow(children: [for (final i in picks) _catchSlot(n, d, i, caught)]),
       ],
       if (caught.isNotEmpty) ..._tradeRow(data, n, d, bought),
@@ -818,7 +818,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
     final c = await pickMzTag(context, [
       for (final c in data.foePool)
         if ((c.grade ?? 0) >= min) c,
-    ], title: tr('교환으로 받은 태그'));
+    ], title: tr('교환 태그'));
     if (c == null || !mounted) return;
     setState(() {
       d

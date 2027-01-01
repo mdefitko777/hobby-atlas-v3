@@ -113,7 +113,7 @@ class _SignInScreenState extends State<SignInScreen> {
             FilledButton(
               onPressed: _busy ? null : _send,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-              child: Text(_busy ? tr('보내는 중…') : tr('코드 요청')),
+              child: Text(_busy ? tr('전송 중…') : tr('코드 요청')),
             )
           else ...[
             TextField(
@@ -127,11 +127,7 @@ class _SignInScreenState extends State<SignInScreen> {
               maxLength: 10,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _verify(),
-              decoration: InputDecoration(
-                labelText: tr('이메일로 온 코드'),
-                border: const OutlineInputBorder(),
-                counterText: '',
-              ),
+              decoration: InputDecoration(labelText: tr('이메일 코드'), border: const OutlineInputBorder(), counterText: ''),
             ),
             const SizedBox(height: 10),
             FilledButton(
@@ -157,7 +153,7 @@ class _SignInScreenState extends State<SignInScreen> {
             ),
           const SizedBox(height: 24),
           Text(
-            tr('이메일이 안 오면 스팸함 · 1분 뒤 다시 · 처음 쓰는 이메일은 새 계정 (같이 쓰는 사람 · 친구는 각자 이메일)'),
+            tr('이메일이 안 오면 스팸함 · 1분 뒤 다시 · 처음 쓰는 이메일은 새 계정 (친구는 각자 이메일)'),
             style: TextStyle(fontSize: Gp.t12, color: Gp.faint, height: 1.45),
           ),
         ],

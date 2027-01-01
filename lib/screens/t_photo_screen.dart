@@ -90,7 +90,7 @@ Future<PhotoChoice?> askPhotoSource(BuildContext context, {bool remove = false})
           for (final (c, icon, label) in [
             (PhotoChoice.camera, Icons.photo_camera_outlined, '카메라'),
             (PhotoChoice.gallery, Icons.photo_library_outlined, '갤러리'),
-            if (remove) (PhotoChoice.remove, Icons.delete_outline, '지우기'),
+            if (remove) (PhotoChoice.remove, Icons.delete_outline, '삭제'),
           ]) ...[
             if (c != PhotoChoice.camera) const SizedBox(width: 10),
             Expanded(

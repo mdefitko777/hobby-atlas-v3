@@ -29,8 +29,8 @@ void main() {
     expect(PeriodPreset.lastYearSpan.range('2026-12-01'), ('2026-01', '2026-12'));
     expect(PeriodPreset.any.range(today), ('', ''));
     expect(periodLabel('2023-01', '2024-06'), '2023.01–2024.06');
-    expect(periodLabel('2023-01', ''), '2023.01부터');
-    expect(periodLabel('', '2024-06'), '2024.06까지');
+    expect(periodLabel('2023-01', ''), '2023.01 이후');
+    expect(periodLabel('', '2024-06'), '2024.06 이전');
     expect(periodLabel('2024-06', '2024-06'), '2024.06');
   });
 
@@ -87,7 +87,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('올해'));
     await t.pumpAndSettle();
-    expect(find.text('${hits('2026-01', '2026-12')}개 보기'), findsOneWidget);
+    expect(find.text('결과 ${hits('2026-01', '2026-12')}개'), findsOneWidget);
 
     await t.ensureVisible(find.byKey(const ValueKey('period-from')));
     await t.pumpAndSettle();
@@ -101,7 +101,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('month-1')));
     await t.pumpAndSettle();
     expect(find.text('시작 · 2025.01'), findsOneWidget);
-    expect(find.text('${hits('2025-01', '2026-12')}개 보기'), findsOneWidget);
+    expect(find.text('결과 ${hits('2025-01', '2026-12')}개'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -147,7 +147,7 @@ void main() {
     expect(find.text('1949'), findsOneWidget);
     expect(canGoBack(), isFalse);
     // 맨 아래 「정하지 않음」도 밀어서 누를 수 있다
-    final open = find.text('정하지 않음');
+    final open = find.text('제한 없음');
     final sheet = find.ancestor(of: find.byKey(const ValueKey('month-sheet-year')), matching: find.byType(Scrollable));
     await t.scrollUntilVisible(open, 100, scrollable: sheet.first);
     await t.tap(open);

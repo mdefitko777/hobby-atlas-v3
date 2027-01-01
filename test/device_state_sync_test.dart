@@ -70,7 +70,16 @@ void main() {
     test('오래된 지움 표시는 버린다', () {
       final now = DateTime.utc(2026, 11, 1).millisecondsSinceEpoch;
       final old = now - (tombstoneDays + 1) * Duration.millisecondsPerDay;
-      expect(mergeSection({'a': {'t': old, 'd': 1}}, null, now), isEmpty);
+      expect(
+        mergeSection(
+          {
+            'a': {'t': old, 'd': 1},
+          },
+          null,
+          now,
+        ),
+        isEmpty,
+      );
     });
 
     test('적기: 처음은 시각 0, 그 뒤 바뀐 것 = 지금, 없어진 것 = 지움', () {

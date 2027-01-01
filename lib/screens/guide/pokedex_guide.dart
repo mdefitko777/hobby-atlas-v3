@@ -1305,7 +1305,7 @@ class _BattleTab extends StatelessWidget {
     return ListView(
       shrinkWrap: true,
       children: [
-        _sheetTitle(tr('받는 피해')),
+        _sheetTitle(tr('피해 배율')),
         for (final x in order)
           if (groups[x] case final list? when list.isNotEmpty)
             Padding(
@@ -1359,7 +1359,7 @@ class _BattleTab extends StatelessWidget {
         ),
       ),
       _kvWidget(
-        tr('굉장함'),
+        tr('공격 유리'),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -2001,7 +2001,7 @@ class _CollectTabState extends State<_CollectTab> {
                 const SizedBox(width: 8),
               ],
               Text(
-                tr('한국에 아직 없음'),
+                tr('한국 미출시'),
                 style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
               ),
             ],
@@ -2009,7 +2009,7 @@ class _CollectTabState extends State<_CollectTab> {
               key: const ValueKey('dex-collect-wait'),
               icon: waiting ? Icons.notifications_active : Icons.notifications_none,
               color: waiting ? Gp.accent : null,
-              tip: tr('한국에 나오면 알림'),
+              tip: tr('한국 출시 알림'),
               onTap: () => store.toggleDexLiked(widget.mon.id), // STATE: ♡ = 기다리기 (도감 위 ♡ 와 같은 값)
             ),
             child: row(
@@ -2368,7 +2368,7 @@ Widget _shinySheet() => ListView(
   shrinkWrap: true,
   children: [
     _sheetTitle(tr('이로치')),
-    _kv(tr('6세대부터'), '1 / 4096'),
+    _kv(tr('6세대 이후'), '1 / 4096'),
     _kv(tr('빛나는부적'), '1 / 1365'),
     _kv(tr('국제 교배'), '1 / 683'),
     _kv(tr('국제 교배 · 빛나는부적'), '1 / 512'),
@@ -2604,7 +2604,7 @@ class _IvSheetState extends State<_IvSheet> {
                   switch (_stats[i]) {
                     null => '—',
                     final s => switch (dexIvRange(i, base[i], s, level: _level, nature: i == 0 ? 1 : mult(i))) {
-                      null => tr('맞는 값 없음'),
+                      null => tr('해당 값 없음'),
                       (final a, final b) when a == b => '$a',
                       (final a, final b) => '$a–$b',
                     },
@@ -2983,7 +2983,7 @@ class _OtherGamesSheet extends StatelessWidget {
           ),
         ),
         if (versions.isNotEmpty) ...[
-          _sheetTitle(tr('나오는 게임')),
+          _sheetTitle(tr('등장 게임')),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
             child: Wrap(

@@ -1,4 +1,3 @@
-
 import 'error_correct_level.dart';
 import 'qr_code.dart';
 
@@ -15,12 +14,10 @@ final class InputTooLongException implements Exception {
   /// QR code at the requested error correction level.
   final int inputLimit;
 
-  InputTooLongException._(this.inputBits, this.inputLimit)
-    : assert(inputBits > inputLimit);
+  InputTooLongException._(this.inputBits, this.inputLimit) : assert(inputBits > inputLimit);
 
   @override
   String toString() => 'Input too long. $inputBits > $inputLimit';
 }
 
-InputTooLongException createExp(int inputBits, int inputLimit) =>
-    InputTooLongException._(inputBits, inputLimit);
+InputTooLongException createExp(int inputBits, int inputLimit) => InputTooLongException._(inputBits, inputLimit);

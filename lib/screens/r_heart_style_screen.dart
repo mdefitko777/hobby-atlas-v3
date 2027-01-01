@@ -378,7 +378,7 @@ class _ArtPicker extends StatelessWidget {
     PokeArt.shiny => (Icons.auto_awesome_outlined, tr('이로치')),
     PokeArt.home => (Icons.view_in_ar_outlined, 'HOME'),
     PokeArt.art => (Icons.brush_outlined, tr('공식 그림')),
-    PokeArt.anim => (Icons.animation_outlined, tr('움직이는 도트')),
+    PokeArt.anim => (Icons.animation_outlined, tr('애니메이션 도트')),
     PokeArt.shadow => (Icons.contrast_outlined, tr('그림자')),
   };
 

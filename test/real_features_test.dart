@@ -379,7 +379,7 @@ void main() {
       final rs = releaseRecords(c, const {}, now); // 11월 2일
       expect(rs.map((r) => r.id), ['rel-a-2026-11-m']);
       expect(rs.single.body, contains('이번 달 발매'));
-      expect(releaseRecords(c, {rs.single.id}, now), isEmpty, reason: '한 번만');
+      expect(releaseRecords(c, {rs.single.id}, now), isEmpty, reason: '1회 제한');
       expect(releaseRecords(c, const {}, DateTime.utc(2026, 11, 8, 3)), isEmpty, reason: '달 중간에 좋아요해도 조용히');
     });
   });
@@ -404,7 +404,7 @@ void main() {
     );
     // 열자마자 검색어 없음 = 최근 · 자주 찾은 · 설명으로 찾기 (누르지 않아도)
     expect(find.text('사자비'), findsOneWidget);
-    expect(find.text('자주 찾은 검색어'), findsOneWidget);
+    expect(find.text('주요 검색어'), findsOneWidget);
     expect(find.text('×2'), findsOneWidget);
     expect(find.text('설명 검색'), findsOneWidget);
     expect(find.textContaining('AI'), findsNothing);
@@ -428,11 +428,8 @@ void main() {
     expect(find.byKey(const ValueKey('qty-row')), findsNothing);
     await tester.longPress(find.byKey(const ValueKey('detail-like')));
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: find.byKey(const ValueKey('qty-sheet')), matching: find.text('갖고 싶은 수')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byTooltip('하나 더'));
+    expect(find.descendant(of: find.byKey(const ValueKey('qty-sheet')), matching: find.text('희망 수량')), findsOneWidget);
+    await tester.tap(find.byTooltip('하나 추가'));
     await tester.pump();
     expect(me.quantityOf('q1'), 2);
     expect(find.descendant(of: find.byKey(const ValueKey('qty-sheet')), matching: find.text('2')), findsOneWidget);

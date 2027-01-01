@@ -12,8 +12,7 @@ final class QrBitBuffer {
   int getByte(int index) => _buffer[index];
 
   /// Returns a new [Uint8List] containing [length] bytes starting at [offset].
-  Uint8List getBytes(int offset, int length) =>
-      _buffer.sublist(offset, offset + length);
+  Uint8List getBytes(int offset, int length) => _buffer.sublist(offset, offset + length);
 
   /// Appends [length] bits from [number] to the buffer.
   ///
@@ -95,8 +94,7 @@ final class QrBitBuffer {
       while (newLength < neededBytes) {
         newLength *= 2;
       }
-      final newBuffer = Uint8List(newLength)
-        ..setRange(0, _buffer.length, _buffer);
+      final newBuffer = Uint8List(newLength)..setRange(0, _buffer.length, _buffer);
       _buffer = newBuffer;
     }
   }

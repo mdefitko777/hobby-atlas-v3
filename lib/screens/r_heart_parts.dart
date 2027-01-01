@@ -105,7 +105,7 @@ class HeartWhoTabs extends StatelessWidget {
               ],
             ),
           ),
-          tr('둘 다'),
+          tr('공동'),
         ),
       ],
     );
@@ -125,7 +125,9 @@ class HeartBulkBar extends StatelessWidget {
     child: SafeArea(
       top: false,
       child: Container(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: Gp.line))),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: Gp.line)),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(
           children: [

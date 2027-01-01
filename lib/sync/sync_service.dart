@@ -443,10 +443,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   String get statusLine {
     final dirty = store.cloudDirty;
     return switch (phase) {
-      SyncPhase.off => tr(auth.signedIn ? '곧 동기화해요' : '로그인하지 않음'),
+      SyncPhase.off => tr(auth.signedIn ? '곧 동기화해요' : '비로그인'),
       SyncPhase.syncing => tr('동기화 중…'),
       SyncPhase.synced => [
-        '${tr('동기화됨')}${lastSyncedAt == null ? '' : ' · ${_ago(lastSyncedAt!)}'}',
+        '${tr('동기화 완료')}${lastSyncedAt == null ? '' : ' · ${_ago(lastSyncedAt!)}'}',
         if (workspace case final w?)
           '${trf('공유 공간 「{name}」', {'name': w.name})} · $selfName${w.canEdit ? '' : ' (${tr('읽기 전용')})'}'
         else

@@ -13,11 +13,11 @@ class _StatsPanel extends StatelessWidget {
     final weight = w != null
         ? trf('무게 {g}', {'g': bbxGrams(w)})
         : stats.unknownWeightSlots.isNotEmpty
-        ? trf('무게 {g}+ (무게를 모르는 칸: {slots})', {
+        ? trf('무게 {g}+ (무게 미확인 칸: {slots})', {
             'g': bbxGrams(stats.knownWeightG),
             'slots': stats.unknownWeightSlots.map(bbxSlotLabel).join(' · '),
           })
-        : trf('무게 {g} (아직 덜 고름)', {'g': bbxGrams(stats.knownWeightG)});
+        : trf('무게 {g} (선택 중)', {'g': bbxGrams(stats.knownWeightG)});
     return SectionPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

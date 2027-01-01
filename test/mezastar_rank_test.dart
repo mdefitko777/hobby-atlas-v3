@@ -407,8 +407,25 @@ void main() {
       await _settle(tester);
       await _tap(tester, find.byKey(const Key('rank-detail-mine')));
       expect(_k('rank-plan-0'), findsOneWidget);
-      // 그림은 도감으로, 나머지(총피해 · 계산)는 순서로
-      await _tap(tester, find.descendant(of: _k('rank-plan-0'), matching: find.byType(TotalHit)));
+      // 턴마다 계산식도 숨어 있다 — 빨간 숫자를 눌러야 나온다
+      expect(find.textContaining(' ÷ '), findsNothing);
+      await _tap(tester, find.descendant(of: _k('rank-plan-0'), matching: find.byType(RankHit)).first);
+      expect(find.textContaining(' ÷ '), findsOneWidget);
+      await tester.pump(const Duration(seconds: 8));
+      await _settle(tester);
+      // 총피해 = 계산식 말풍선만 (작은 글은 숨어 있다, 2027-01-02). 순서는 줄의 나머지를 눌러서
+      final total = find.descendant(of: _k('rank-plan-0'), matching: find.byType(TotalHit));
+      final calc = totalCalc(tester.widget<TotalHit>(total).plan);
+      expect(find.text(calc), findsNothing);
+      await _tap(tester, find.descendant(of: total, matching: find.byType(CalcTip)));
+      expect(find.text(calc), findsOneWidget);
+      expect(find.byKey(const Key('rank-order')), findsNothing);
+      await tester.pump(const Duration(seconds: 8));
+      await _settle(tester);
+      expect(find.text(calc), findsNothing);
+      final row = tester.getRect(_k('rank-plan-0'));
+      await tester.tapAt(Offset(row.right - 24, tester.getCenter(total).dy));
+      await _settle(tester);
       // 한 장뿐이면 잇달아 못 친다 → 1턴 · 3턴
       expect(find.byKey(const Key('rank-order')), findsOneWidget);
       expect(_k('rank-step-1'), findsOneWidget);
@@ -423,7 +440,10 @@ void main() {
         ..setTagStatus('mz-intl:1-3-001@KR', CollectStatus.wanted);
       await _pump(tester, store);
       await _tap(tester, _k('rank-tab-goal'));
-      await _tap(tester, _k('rank-goal-row-mz-intl:1-3-001'));
+      await _tap(
+        tester,
+        find.descendant(of: _k('rank-goal-row-mz-intl:1-3-001'), matching: find.byType(RankLeft)).first,
+      ); // 가운데는 총피해 숫자
       Set<String> team() => {
         for (final w in tester.widgetList<RankPlanRow>(find.byType(RankPlanRow))) ...w.plan.team.map((f) => f.id),
       };
@@ -453,7 +473,10 @@ void main() {
       await _settle(tester);
       expect(_k('rank-goal-row-mz-intl:1-3-001'), findsOneWidget);
 
-      await _tap(tester, _k('rank-goal-row-mz-intl:1-3-001'));
+      await _tap(
+        tester,
+        find.descendant(of: _k('rank-goal-row-mz-intl:1-3-001'), matching: find.byType(RankLeft)).first,
+      ); // 가운데는 총피해 숫자
       double left() => tester.widget<RankPlanRow>(_k('rank-plan-0')).plan.topHp;
       final before = left();
       expect(_k('rank-more-mz-intl:1-1-003'), findsOneWidget);

@@ -395,7 +395,7 @@ class _Arena extends StatelessWidget {
       container: true,
       label: joinDot([
         trf('{n}턴', {'n': '${t.turn}'}),
-        t.usFirst ? tr('우리 먼저') : tr('상대 먼저'),
+        t.usFirst ? tr('우리 선공') : tr('상대 선공'),
       ]),
       child: Stack(
         key: ValueKey('battle-arena-${t.turn}'),
@@ -680,7 +680,7 @@ class _Pic extends StatelessWidget {
                   Icons.close,
                   size: math.min(size.shortestSide, 56),
                   color: Gp.hpLow,
-                  semanticLabel: tr('쓰러짐'),
+                  semanticLabel: tr('기절'),
                 ),
               ),
             ),
@@ -857,7 +857,7 @@ class _DuoArena extends StatelessWidget {
                 const SizedBox(width: 3),
                 Expanded(
                   child: widget.mateCards.isEmpty
-                      ? Icon(Icons.person_add_alt, size: Gp.iXL, color: Gp.star, semanticLabel: tr('같이 하는 사람'))
+                      ? Icon(Icons.person_add_alt, size: Gp.iXL, color: Gp.star, semanticLabel: tr('파트너'))
                       : _side(
                           context,
                           widget.mateCards,
@@ -879,7 +879,7 @@ class _DuoArena extends StatelessWidget {
       container: true,
       label: joinDot([
         trf('{n}턴', {'n': '${t.turn}'}),
-        t.usFirst ? tr('우리 먼저') : tr('상대 먼저'),
+        t.usFirst ? tr('우리 선공') : tr('상대 선공'),
       ]),
       child: ColoredBox(
         color: Gp.bg,
@@ -1021,7 +1021,7 @@ class _HitBadge extends StatelessWidget {
           const SizedBox(width: 6),
           if (missed)
             Text(
-              tr('빗나감'),
+              tr('명중 실패'),
               textScaler: TextScaler.noScaling,
               style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Colors.white),
             )
@@ -1174,7 +1174,7 @@ class RouletteBar extends StatelessWidget {
           if (support.isNotEmpty) ...[
             const SizedBox(width: 10),
             Tooltip(
-              message: trf('서포트가 나올 확률 {p}', {'p': support}),
+              message: trf('서포트 출현 확률 {p}', {'p': support}),
               triggerMode: TooltipTriggerMode.tap,
               showDuration: const Duration(seconds: 3),
               child: SizedBox(
@@ -1294,7 +1294,7 @@ class LuckBar extends StatelessWidget {
       decoration: BoxDecoration(color: Gp.soft, borderRadius: BorderRadius.circular(Gp.radius)),
       child: Row(
         children: [
-          Expanded(child: _cell('miss', tr('빗나감'), missed, 0)),
+          Expanded(child: _cell('miss', tr('명중 실패'), missed, 0)),
           Expanded(child: _cell('crit', '${tr('급소')} ×${mzCrit.round()}', crit, mzCrit)),
         ],
       ),

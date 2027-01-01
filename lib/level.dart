@@ -163,7 +163,7 @@ Widget tierHelpCell(CellTier t) => tierSample(t);
 
 /// 도감 칸 표시 + 경험치 — 레벨 ? 안내
 List<CoachStep> tierCoachSteps() => [
-  CoachStep.widget(tierHelpCell(CellTier.none), tr('그림 그대로'), tr('아직 모으지 않은 칸도 그림은 컬러로 보여요.')),
+  CoachStep.widget(tierHelpCell(CellTier.none), tr('원본 그림'), tr('아직 모으지 않은 칸도 그림은 컬러로 보여요.')),
   CoachStep.widget(tierHelpCell(CellTier.liked), tr('좋아요'), tr('하트는 레벨 점수에 들어가지 않아요.')),
   CoachStep.widget(tierHelpCell(CellTier.owned), tr('구매함'), tr('리본 하나마다 10점이 올라가요.')),
   CoachStep(Icons.grid_view_rounded, tr('새 칸'), tr('도감에 새 칸이 켜지면 5점이 올라가요.'), color: Gp.own, card: true),

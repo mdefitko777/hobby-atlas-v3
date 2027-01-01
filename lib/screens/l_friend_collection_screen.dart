@@ -181,7 +181,7 @@ class _FriendCollectionScreenState extends State<FriendCollectionScreen> {
     }
     final m = Marks.of(context); // 앱 전체 한 벌 — 방금 누른 ♡ 도 반영
     _askWorks(kits);
-    String mark(Kit k) => m.owned(k) ? '나도 구매함' : (m.liked(k) ? '내 좋아요' : '');
+    String mark(Kit k) => m.owned(k) ? '공통 보유' : (m.liked(k) ? '내 좋아요' : '');
 
     return ListView(
       padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
@@ -242,7 +242,7 @@ class _FriendCollectionScreenState extends State<FriendCollectionScreen> {
               child: Text(
                 '  ${joinDot([
                   if (f.verified > 0) trf('사진 {n}장', {'n': f.verified}),
-                  trf('켜진 칸 {n}개 (구매함 기준)', {'n': f.lit}),
+                  trf('수집 칸 {n}개 (구매함 기준)', {'n': f.lit}),
                 ])}',
                 style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
               ),
@@ -319,7 +319,7 @@ class _FriendCollectionScreenState extends State<FriendCollectionScreen> {
 /// L-6 친구 컬렉션 안내 — 줄 앞 꼬리표 (겹침 표시) + 친구 보기
 CoachTour friendCollectionTour() => CoachTour('friend-collection', tr('친구 컬렉션'), [
   ...friendProfileSteps().take(4),
-  CoachStep.widget(TagPill(tr('나도 구매함')), tr('나도 구매함'), tr('이 표시는 나도 가진 상품이에요.')),
+  CoachStep.widget(TagPill(tr('공통 보유')), tr('공통 보유'), tr('이 표시는 나도 가진 상품이에요.')),
   CoachStep.widget(TagPill(tr('내 좋아요')), tr('내 좋아요'), tr('이 표시는 내가 갖고 싶은 상품이라 선물할 때 참고해 보세요.')),
   CoachStep.widget(TagPill(tr('내 좋아요'), strong: true), tr('중복 주의'), tr('친구가 이미 산 내 좋아요 상품은 중복 구매에 주의하세요.')),
   friendProfileSteps().last,

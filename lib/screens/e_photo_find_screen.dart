@@ -300,7 +300,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
   /// E-11 · E-14 상태 한 줄 ([found] = 주소로 이미 찾음)
   Widget _status({bool found = false}) {
     final (icon, text) = switch (_read) {
-      _Read.reading => (null, tr('글자 읽는 중…')),
+      _Read.reading => (null, tr('글자 인식 중…')),
       _Read.failed => (Icons.text_fields, tr('글자를 읽지 못했어요. 이름으로 찾아 주세요.')),
       _Read.done when _tokens.isEmpty && !found => (Icons.text_fields, tr('글자를 찾지 못했어요. 이름으로 찾아 주세요.')),
       _Read.done => (null, ''),
@@ -436,7 +436,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
               if (loading || preparing)
                 _read == _Read.reading
                     ? const SizedBox(height: 120)
-                    : SizedBox(height: 120, child: LoadingView(label: tr('찾는 중…'))) // E-10
+                    : SizedBox(height: 120, child: LoadingView(label: tr('검색 중…'))) // E-10
               else if (snap.hasError)
                 ErrorView(message: '${snap.error}', onRetry: () => setState(() => _future = _load()))
               else ...[
@@ -511,7 +511,7 @@ class _PhotoFindScreenState extends State<PhotoFindScreen> {
                     action: OutlinedButton.icon(
                       onPressed: () => reportDataIssue(context, kind: ReportKind.missingKit, unitName: _query),
                       icon: const Icon(Icons.flag_outlined, size: Gp.iM),
-                      label: Text(tr('없는 상품 제보')),
+                      label: Text(tr('미등록 상품 제보')),
                     ),
                   ),
               ],
@@ -528,7 +528,7 @@ CoachTour photoFindTour() => CoachTour('photo-find', tr('사진 검색'), [
   CoachStep(Icons.touch_app_outlined, tr('글자 조각'), tr('사진에서 읽은 글자를 누르면 끄고 길게 누르면 그 이름으로 찾아요.'), card: true),
   CoachStep(Icons.link, tr('공유 주소'), tr('공유로 받은 주소는 그 상품을 바로 찾아 줘요.'), card: true),
   CoachStep(Icons.image_search, tr('비슷한 상품'), tr('생김새가 비슷한 상품을 기기 안에서 찾아 주고 사진은 밖으로 나가지 않아요.')),
-  CoachStep(Icons.crop, tr('찾을 부분'), tr('물건만 틀에 넣으면 생김새를 더 잘 찾을 수 있어요.')),
+  CoachStep(Icons.crop, tr('검색 영역'), tr('물건만 틀에 넣으면 생김새를 더 잘 찾을 수 있어요.')),
   CoachStep(Icons.add_photo_alternate_outlined, tr('사진 추가'), tr('이 사진을 구매함 상품의 내 사진으로 넣을 수 있어요.')),
   CoachStep.widget(
     OwnedIcon(size: Gp.iL, filled: false, color: Gp.muted),

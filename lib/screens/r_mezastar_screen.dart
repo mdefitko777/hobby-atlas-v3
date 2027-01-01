@@ -90,10 +90,10 @@ void toggleTagLike(BuildContext context, TagCard c) {
   showToast(
     context,
     before == CollectStatus.wanted
-        ? tr('갖고 싶음에서 뺐어요')
+        ? tr('구매 희망에서 뺐어요')
         : before == CollectStatus.owned
-        ? trf('「{name}」 구매함 → 갖고 싶음으로 옮겼어요', {'name': c.name})
-        : trf('「{name}」 갖고 싶음', {'name': c.name}),
+        ? trf('「{name}」 구매함 → 구매 희망으로 옮겼어요', {'name': c.name})
+        : trf('「{name}」 구매 희망', {'name': c.name}),
     onUndo: () => store.setTagStatus(c.id, before),
   );
 }
@@ -163,7 +163,7 @@ void toggleSetGone(BuildContext context, TagBook b, TagSet set) {
   final now = {...store.tagGone};
   showToast(
     context,
-    on ? trf('「{name}」 지금 못 구함', {'name': set.name}) : tr('지금 못 구함을 껐어요'),
+    on ? trf('「{name}」 입수 불가', {'name': set.name}) : tr('입수 불가 표시를 껐어요'),
     onUndo: () =>
         on ? store.setTagsGone(now.difference(before), false) : store.setTagsGone(before.difference(now), true),
   );
@@ -181,10 +181,10 @@ Future<void> pickTagGone(BuildContext context, TagCard c, TagBook? b) async {
   if (sets.isEmpty) return toggleTagGone(context, c);
   final pick = await showPickSheet<int>(
     context,
-    title: tr('지금 못 구함'),
+    title: tr('입수 불가'),
     values: [-1, for (final (i, _) in sets.indexed) i],
     current: -2,
-    label: (i) => i < 0 ? tr('이 태그만') : trf('{name} 전체', {'name': sets[i].name}),
+    label: (i) => i < 0 ? tr('이 태그') : trf('{name} 전체', {'name': sets[i].name}),
   );
   if (pick == null || !context.mounted) return;
   pick < 0 ? toggleTagGone(context, c) : toggleSetGone(context, b!, sets[pick]);
@@ -197,7 +197,7 @@ void toggleTagGone(BuildContext context, TagCard c) {
   store.setTagGone(c.id, on); // STATE: 지금 못 구함 → 칸 자물쇠 · 숨기기
   showToast(
     context,
-    on ? trf('「{name}」 지금 못 구함', {'name': c.name}) : tr('지금 못 구함을 껐어요'),
+    on ? trf('「{name}」 입수 불가', {'name': c.name}) : tr('입수 불가 표시를 껐어요'),
     onUndo: () => store.setTagGone(c.id, !on),
   );
 }
@@ -208,7 +208,7 @@ class GoneIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: tr('지금 못 구함'),
+    message: tr('입수 불가'),
     child: Container(
       width: 20,
       height: 20,
@@ -237,7 +237,7 @@ class MissingTag extends StatelessWidget {
         ),
         if (Marks.of(context).store.isTagGone(card.id)) ...[
           const SizedBox(width: 2),
-          Icon(Icons.lock_clock, size: 11, color: Colors.white, semanticLabel: tr('지금 못 구함')),
+          Icon(Icons.lock_clock, size: 11, color: Colors.white, semanticLabel: tr('입수 불가')),
         ],
       ],
     ),
@@ -584,7 +584,7 @@ class _TagFilterSheetState extends State<_TagFilterSheet> {
     return GpPickSheet(
       title: tr('필터'),
       hits: hits,
-      noHitLabel: tr('맞는 태그 없음'),
+      noHitLabel: tr('해당 태그 없음'),
       onApply: () => Navigator.pop(context, _draft),
       onReset: () => setState(() {
         _draft
@@ -1045,7 +1045,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
           key: const ValueKey('tag-gone-hide'),
           icon: store.tagGoneHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
           color: store.tagGoneHidden ? Gp.accent : null,
-          tip: store.tagGoneHidden ? tr('지금 못 구하는 태그 표시') : tr('지금 못 구하는 태그 숨김'),
+          tip: store.tagGoneHidden ? tr('입수 불가 태그 표시') : tr('입수 불가 태그 숨김'),
           onTap: () => store.setTagGoneHidden(!store.tagGoneHidden), // STATE: 못 구하는 태그 숨기기
         ),
       ViewIconToggle(
@@ -1067,10 +1067,7 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
     final slots = widget.embedded ? SideRowSlots.of(context) : null;
     final row = guideRowOf(context, _rowKey, listen: true);
     // 도감 탭 안: 가로면 이 줄 끝, 세로면 위 큰 탭 줄에 가로 · 세로 · 화면 전체 단추
-    final allTools = [
-      ...?slots?.buttons,
-      ...tools,
-    ];
+    final allTools = [...?slots?.buttons, ...tools];
     final searchBar = GpSearchBar(
       controller: _ctrl,
       autofocus: _query.isEmpty,
@@ -1336,7 +1333,7 @@ class TagCell extends StatelessWidget {
           Positioned(
             right: 4,
             bottom: 4,
-            child: Tooltip(message: tr('구매함 아님'), child: WantIcon(size: 16)),
+            child: Tooltip(message: tr('미구매'), child: WantIcon(size: 16)),
           ),
         // 등급은 오른쪽 위 (왼쪽은 리본 · ♡ 자리 — GuideCell 과 같음)
         if (selected case final on?)
@@ -1541,7 +1538,7 @@ class _TagSheet extends StatelessWidget {
                   child: TogglePill(
                     // R-6a 갖고 싶음 · 구매함 (태그의 ♡ 는 하트가 쓴다)
                     key: const ValueKey('tag-want'),
-                    label: tr('갖고 싶음'),
+                    label: tr('구매 희망'),
                     icon: Icons.shopping_bag_outlined,
                     activeIcon: Icons.shopping_bag,
                     active: status == CollectStatus.wanted,
@@ -1566,7 +1563,7 @@ class _TagSheet extends StatelessWidget {
               TogglePill(
                 // R-15 (2026-12-13 주인)
                 key: const ValueKey('tag-gone'),
-                label: tr('지금 못 구함'),
+                label: tr('입수 불가'),
                 icon: Icons.lock_clock_outlined,
                 activeIcon: Icons.lock_clock,
                 color: Gp.ink,
@@ -1752,7 +1749,7 @@ class _SetGoneButton extends StatelessWidget {
     final on = isSetGone(Marks.of(context).store, book, set.id);
     return IconButton(
       key: const ValueKey('tag-set-gone'),
-      tooltip: trf('{name} 전체', {'name': '${tr('지금 못 구함')} · ${set.name}'}),
+      tooltip: trf('{name} 전체', {'name': '${tr('입수 불가')} · ${set.name}'}),
       visualDensity: VisualDensity.compact,
       onPressed: () => toggleSetGone(context, book, set),
       icon: Icon(on ? Icons.lock_clock : Icons.lock_clock_outlined, size: Gp.iM, color: on ? Gp.ink : Gp.muted),
@@ -1843,7 +1840,7 @@ class TagMarkButtons extends StatelessWidget {
                 : HeartLevel(hearts, size: Gp.iS, compact: true, tagId: mzTagOf(card.id), dex: card.dex),
           ),
         IconButton(
-          tooltip: tr('갖고 싶음'),
+          tooltip: tr('구매 희망'),
           visualDensity: VisualDensity.compact,
           onPressed: () => toggleTagLike(context, card),
           icon: WantIcon(filled: liked, size: Gp.iM, color: liked ? Gp.accent : Gp.muted),

@@ -147,7 +147,7 @@ class _WidgetEditScreenState extends State<WidgetEditScreen> {
         actions: [
           IconButton(
             key: const ValueKey('widget-reset'),
-            tooltip: tr('처음대로'),
+            tooltip: tr('기본값'),
             icon: const Icon(Icons.restart_alt),
             onPressed: () => setState(() => _picked = widgetDefaults(g)),
           ),

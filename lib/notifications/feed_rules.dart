@@ -961,9 +961,9 @@ List<SystemAlert> buildAlerts(Iterable<NoticeRecord> fresh) {
         channel: 'ann',
         // 공식뿐이면 「공식 예고」, 비공식뿐이면 「비공식 예고」, 섞였으면 「예고」
         title: switch (ann.where((r) => r.unofficial).length) {
-          0 => trf('알림 받는 공식 예고 {n}개가 다음 단계로', {'n': ann.length}),
-          final n when n == ann.length => trf('알림 받는 비공식 예고 {n}개가 다음 단계로', {'n': ann.length}),
-          _ => trf('알림 받는 예고 {n}개가 다음 단계로', {'n': ann.length}),
+          0 => trf('알림 신청 공식 예고 {n}개 단계 변경', {'n': ann.length}),
+          final n when n == ann.length => trf('알림 신청 비공식 예고 {n}개 단계 변경', {'n': ann.length}),
+          _ => trf('알림 신청 예고 {n}개 단계 변경', {'n': ann.length}),
         },
         body: _names(ann),
         payload: 'inbox',

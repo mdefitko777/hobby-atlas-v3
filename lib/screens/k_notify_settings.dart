@@ -30,9 +30,9 @@ void openNotifySettings(BuildContext context, {NotifyStore? notify}) =>
 
 /// 설정 줄 요약: "켜짐 · 규칙 10개" · "꺼짐". 규칙 = 켠 규칙 + 내가 만든 조건
 String notifySummary(NotifyConfig c, {bool? permitted}) {
-  if (!c.enabled || permitted == false) return tr('꺼짐');
+  if (!c.enabled || permitted == false) return tr('미사용');
   final n = notifyRuleDefaults.keys.where(c.rule).length + c.conditions.length;
-  return '${tr('켜짐')} · ${trf('규칙 {n}개', {'n': n})}';
+  return '${tr('사용 중')} · ${trf('규칙 {n}개', {'n': n})}';
 }
 
 /// 채널 줄 요약에 쓰는 짧은 이름
@@ -55,7 +55,7 @@ String channelNotifySummary(NotifyConfig c, String channel, {required bool mine}
   }
   final n = c.conditions.where((x) => x.franchise == channel).length;
   if (n > 0) parts.add(trf('조건 {n}개', {'n': n}));
-  return parts.isEmpty ? tr('끔') : parts.join(' · ');
+  return parts.isEmpty ? tr('미사용') : parts.join(' · ');
 }
 
 class NotifySettingsScreen extends StatefulWidget {
@@ -172,7 +172,7 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
               SwitchListTile(
                 key: const Key('notify-only-mine'),
                 secondary: const Icon(Icons.filter_alt_outlined),
-                title: Text(tr('내 채널 소식만')),
+                title: Text(tr('내 채널 한정')),
                 value: c.onlyMine,
                 activeThumbColor: Gp.accent,
                 onChanged: _n.setOnlyMine, // STATE: 채널 범위 (저장)
@@ -215,7 +215,7 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
                     child: Row(
                       children: [
                         Text(
-                          tr('더 많은 채널'),
+                          tr('추가 채널'),
                           style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
                         ),
                         const SizedBox(width: 8),

@@ -115,8 +115,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('새 버전이 있어요'), findsOneWidget);
     expect(find.text('· 공식 예고 상세 = 원문을 앱 안에서 (WebView)'), findsOneWidget);
-    expect(find.text('나중에'), findsOneWidget);
-    await tester.tap(find.text('나중에'));
+    expect(find.text('보류'), findsOneWidget);
+    await tester.tap(find.text('보류'));
     await tester.pumpAndSettle();
     expect(find.text('새 버전이 있어요'), findsNothing);
     expect(find.byTooltip('업데이트'), findsOneWidget, reason: '나중에 = 시트만 닫는다, ⬇ 는 남는다');

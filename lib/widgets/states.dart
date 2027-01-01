@@ -9,7 +9,7 @@ import '../theme.dart';
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, this.label});
 
-  /// 없으면 '불러오는 중…' — 막 더한 채널을 받는 중이면 「{channel} 상품 받는 중 · 3.2 MB」
+  /// 없으면 '로딩 중…' — 막 더한 채널을 받는 중이면 「{channel} 상품 받는 중 · 3.2 MB」
   /// (채널은 고르면 그때 처음 받아서, 큰 채널은 몇십 초 걸린다). 한 줄로 — 상세의 120 높이 칸에도 들어가게
   final String? label;
 
@@ -20,7 +20,7 @@ class LoadingView extends StatelessWidget {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => c.channelStep.isEmpty
-          ? _body(tr('불러오는 중…'))
+          ? _body(tr('로딩 중…'))
           : _body('${c.channelStep} · ${(c.channelBytes / (1024 * 1024)).toStringAsFixed(1)} MB', oneLine: true),
     );
   }
@@ -80,7 +80,7 @@ class ErrorView extends StatelessWidget {
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh, size: Gp.iM),
-              label: Text(tr('다시 시도')),
+              label: Text(tr('재시도')),
             ),
           ],
         ),

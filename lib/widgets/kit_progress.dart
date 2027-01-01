@@ -277,11 +277,11 @@ Future<void> markPreorderArrived(BuildContext context, Kit kit) async {
         style: const TextStyle(fontSize: Gp.t14),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr('도착만'))),
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr('도착 표시'))),
         FilledButton(
           key: const ValueKey('arrived-to-owned'),
           onPressed: () => Navigator.pop(dialog, true),
-          child: Text(tr('구매함으로')),
+          child: Text(tr('구매함 이동')),
         ),
       ],
     ),

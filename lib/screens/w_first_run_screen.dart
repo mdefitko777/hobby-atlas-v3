@@ -178,7 +178,7 @@ class FirstRunScreen extends StatelessWidget {
                 else ...[
                   // V-2
                   Text(
-                    tr('데이터 받는 중'),
+                    tr('데이터 다운로드 중'),
                     style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 14),
