@@ -360,11 +360,14 @@ class EdgeToolRow extends StatelessWidget {
                     : icon as Widget,
               ),
               const SizedBox(height: 4),
-              Text(
-                tr(label),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+              FittedBox(
+                // 여섯 칸이면 좁다 — 자르지 않고 조금 줄인다
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  tr(label),
+                  maxLines: 1,
+                  style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+                ),
               ),
             ],
           ),
@@ -529,27 +532,31 @@ class TagTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = card;
+    final stage = StageScope.of(context);
+    // 빈 칸은 태그 모양(옆으로 긴 둥근 칸), 채운 칸은 태그 그림만 — 뒤에 회색 상자를 깔지 않는다
     return AspectRatio(
-      aspectRatio: 1,
+      aspectRatio: aspect,
       child: Stack(
         children: [
           Positioned.fill(
             child: Material(
-              color: Gp.soft,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(Gp.radius),
-                side: frame == null ? BorderSide.none : BorderSide(color: frame!, width: 2),
-              ),
+              color: c == null ? (stage ? Gp.stageSlot : Gp.soft) : Colors.transparent,
+              shape: c == null
+                  ? StadiumBorder(side: frame == null ? BorderSide.none : BorderSide(color: frame!, width: 2))
+                  : RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Gp.radius),
+                      side: frame == null ? BorderSide.none : BorderSide(color: frame!, width: 2),
+                    ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 key: tapKey,
                 onTap: onTap,
                 child: c == null
-                    ? Icon(Icons.add, color: Gp.muted, semanticLabel: tip.isEmpty ? null : tip)
+                    ? Icon(Icons.add, color: stage ? Gp.stageInk : Gp.muted, semanticLabel: tip.isEmpty ? null : tip)
                     : Opacity(
                         opacity: dim ? 0.35 : 1,
                         child: Padding(
-                          padding: const EdgeInsets.all(3),
+                          padding: const EdgeInsets.all(2),
                           child: AppImage(c.image, fit: BoxFit.contain),
                         ),
                       ),
@@ -563,6 +570,9 @@ class TagTile extends StatelessWidget {
       ),
     );
   }
+
+  /// 가로 / 세로 — 가로 태그가 칸에 꽉 차는 비율 (세로 태그는 높이에 맞는다)
+  static const aspect = 1.55;
 }
 
 /// [TagTile] 오른쪽 위 작은 ✕ — 칸 비우기

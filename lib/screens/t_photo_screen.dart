@@ -357,7 +357,7 @@ class _PhotoViewScreenState extends State<PhotoViewScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr('취소'))),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Gp.danger),
+            style: Gp.solidButton(Gp.danger),
             onPressed: () => Navigator.pop(dialog, true),
             child: Text(tr('삭제')),
           ),
@@ -506,7 +506,6 @@ class _PhotoViewScreenState extends State<PhotoViewScreen> {
                 ],
               ),
               value: p.shared,
-              activeThumbColor: Gp.accent,
               onChanged: (v) => _update(p.copyWith(shared: v)), // STATE: 친구에게 보이기 → 올림 · 내림
             ),
             SwitchListTile(
@@ -515,7 +514,6 @@ class _PhotoViewScreenState extends State<PhotoViewScreen> {
               secondary: Icon(Icons.branding_watermark_outlined, size: Gp.iM, color: Gp.muted),
               title: Text(mark, style: const TextStyle(fontSize: Gp.t14)),
               value: p.watermark,
-              activeThumbColor: Gp.accent,
               onChanged: (v) => _update(p.copyWith(watermark: v), reupload: p.shared),
             ),
           ],

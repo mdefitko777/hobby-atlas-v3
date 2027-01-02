@@ -470,7 +470,7 @@ CoachTour categoryProductsTour({bool groupByUnit = false}) => CoachTour('categor
   CoachStep(Icons.segment, tr('세부 시리즈'), tr('위 줄에서 HGUC나 HGCE 같은 세부 시리즈를 고를 수 있어요.')),
   if (groupByUnit) CoachStep(Icons.account_tree_outlined, tr('기체별 묶음'), tr('같은 기체의 상품을 한 줄로 모아 볼 수 있어요.')),
   CoachStep(Icons.favorite_border, tr('좋아요'), tr('사진 왼쪽 아래 하트를 눌러 갖고 싶은 상품을 모아 보세요.'), color: Gp.accent),
-  CoachStep(Icons.bookmark_border, tr('구매함'), tr('사진 왼쪽 위 리본을 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.add, tr('구매함'), tr('사진 왼쪽 위 ＋를 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
 ]);
 
 // ── 탄 (MS 앙상블 · 가샤폰 전사 f · 레고 미니피규어) ──────────────────────────

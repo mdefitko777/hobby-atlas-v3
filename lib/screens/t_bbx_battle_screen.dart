@@ -31,10 +31,10 @@ String bbxFinishLabel(BbxFinish f) => tr(switch (f) {
   BbxFinish.xtreme => '익스트림',
 });
 
-/// 끝난 방법 색 — 점수가 클수록 짙게 (이김 줄에서만, 짐 줄은 흐리게)
+/// 끝난 방법 색 — 점수가 클수록 짙게 (이김 줄에서만, 짐 줄은 흐리게) · 밤에는 보라를 밝게
 Color _finishColor(BbxFinish f) => switch (f) {
   BbxFinish.spin => Gp.accent,
-  BbxFinish.over || BbxFinish.burst => Gp.channelColor('beyblade'),
+  BbxFinish.over || BbxFinish.burst => GpMode.isDark ? Gp.reserve : Gp.channelColor('beyblade'),
   BbxFinish.xtreme => Gp.danger,
 };
 

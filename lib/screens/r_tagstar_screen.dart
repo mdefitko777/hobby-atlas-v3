@@ -22,6 +22,7 @@ import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_screen.dart' show BattleScreen;
+import 'r_heart_screen.dart' show HeartScreen;
 import 'r_mezastar_tools.dart' show CroppedImage, MzData, loadMzData;
 import 'r_play_log_screen.dart' show PlayLogScreen;
 import 'r_play_stats_screen.dart' show PlayStatsScreen;
@@ -33,7 +34,8 @@ enum TagstarTool {
   battle(Icons.bolt_outlined, '배틀 추천'),
   rank(Icons.leaderboard_outlined, '순위'),
   log(Icons.edit_note_outlined, '배틀 기록'),
-  stats(Icons.insights_outlined, '통계');
+  stats(Icons.insights_outlined, '통계'),
+  hearts(Icons.favorite_border, '하트');
 
   const TagstarTool(this.icon, this.label);
   final IconData icon;
@@ -140,6 +142,7 @@ class _TagstarScreenState extends State<TagstarScreen> {
     TagstarTool.rank => const RankScreen(),
     TagstarTool.log => const PlayLogScreen(),
     TagstarTool.stats => const PlayStatsScreen(),
+    TagstarTool.hearts => const HeartScreen(),
   };
 
   @override

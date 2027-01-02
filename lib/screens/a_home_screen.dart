@@ -768,6 +768,6 @@ class _ClosingRow extends StatelessWidget {
 List<CoachStep> get homeSteps => [
   CoachStep(Icons.photo_camera_outlined, tr('카메라'), tr('카메라로 상품을 찾을 수 있어요.')),
   CoachStep(Icons.tune, tr('필터'), tr('필터를 통해 결과를 줄여 보세요.')),
-  CoachStep(Icons.bookmark_border, tr('구매함'), tr('사진 왼쪽 위 리본을 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.add, tr('구매함'), tr('사진 왼쪽 위 ＋를 누르면 산 상품으로 기록할 수 있어요.'), color: Gp.own),
   CoachStep(Icons.grid_view_outlined, tr('격자 · 목록'), tr('전체 보기에서 격자와 목록을 바꿀 수 있어요.')),
 ];

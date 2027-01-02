@@ -12,6 +12,7 @@
 // │ HT-5  │ SliverReorderableList     │ 순서 — 끌어서 단계 안 차례                      │ P05         │
 // │ HT-6  │ HeartWhoTabs              │ 나 · 상대 · 둘 다 (같이 쓰는 도감)              │ P02         │
 // │ HT-7  │ AppBar 팔레트             │ 하트 모양 (R-HS, r_heart_style_screen.dart)     │ P05         │
+// │ HT-8  │ UnderlineTab × 3          │ 하트 · 뽑기 추천 · 목표 (뒤 둘은 RankScreen.only)  │ P04         │
 // └────────────────────────────────────────────────────────────────────────────┘
 import 'package:flutter/material.dart';
 
@@ -27,6 +28,7 @@ import 'r_heart_parts.dart';
 import 'r_heart_style_screen.dart' show openHeartStyle;
 import 'r_mezastar_screen.dart' show TagCell, TagFilter, showTagFilter, showTagSheet;
 import 'r_mezastar_tools.dart' show MzData, loadMzData;
+import 'r_rank_screen.dart' show RankScreen, RankTab, rankActions;
 
 /// 한 단계 안 차례: 정한 순서 → 번호
 List<TagCard> heartOrdered(Iterable<TagCard> cards, UserStore store) {
@@ -56,6 +58,9 @@ class _HeartScreenState extends State<HeartScreen> {
   HeartWho _who = HeartWho.me;
   _Mode _mode = _Mode.view;
 
+  /// HT-8 위 탭: null = 하트, 뽑기 추천 · 목표
+  RankTab? _tab;
+
   /// 여러 장 고르기 중 고른 태그 (인쇄 id)
   final Set<String> _picked = {};
 
@@ -76,7 +81,7 @@ class _HeartScreenState extends State<HeartScreen> {
         if (!did) _setMode(_Mode.view);
       },
       child: Scaffold(
-        appBar: AppBar(
+        appBar: stageAppBar(
           leading: _mode == _Mode.view
               ? null
               : IconButton(
@@ -88,17 +93,22 @@ class _HeartScreenState extends State<HeartScreen> {
           title: BarTitle(switch (_mode) {
             _Mode.select => trf('{n}개', {'n': '${_picked.length}'}),
             _Mode.order => tr('순서'),
-            _Mode.view => tr('하트 모음'),
+            _Mode.view => tr('하트'),
           }),
           actions: [
-            if (_mode == _Mode.view)
+            if (_tab case final tab?)
+              FutureBuilder(
+                future: _data,
+                builder: (context, s) => Row(children: rankActions(context, s.data, tab)),
+              ),
+            if (_mode == _Mode.view && _tab == null)
               IconButton(
                 key: const ValueKey('heart-style'),
                 tooltip: tr('하트 모양'),
                 icon: const Icon(Icons.palette_outlined),
                 onPressed: () => openHeartStyle(context),
               ),
-            if (_mode == _Mode.view && mine) ...[
+            if (_mode == _Mode.view && _tab == null && mine) ...[
               IconButton(
                 key: const ValueKey('heart-order'),
                 tooltip: tr('순서'),
@@ -125,13 +135,40 @@ class _HeartScreenState extends State<HeartScreen> {
                 },
               )
             : null,
-        body: FutureBuilder<MzData>(
-          future: _data,
-          builder: (context, snap) {
-            final data = snap.data;
-            if (data == null) return Center(child: MiniSpinner());
-            return _body(context, data, store, book, who);
-          },
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_mode == _Mode.view)
+              StageBand(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      for (final t in [null, RankTab.pull, RankTab.goal])
+                        UnderlineTab(
+                          key: ValueKey('heart-tab-${t?.name ?? 'heart'}'),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                          label: tr(t?.label ?? '하트'),
+                          selected: _tab == t,
+                          onTap: () => setState(() => _tab = t), // STATE: 하트 · 뽑기 추천 · 목표
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            Expanded(
+              child: _tab != null
+                  ? RankScreen.only(_tab!, key: ValueKey('heart-rank-${_tab!.name}'))
+                  : FutureBuilder<MzData>(
+                      future: _data,
+                      builder: (context, snap) {
+                        final data = snap.data;
+                        if (data == null) return Center(child: MiniSpinner());
+                        return _body(context, data, store, book, who);
+                      },
+                    ),
+            ),
+          ],
         ),
       ),
     );
@@ -173,7 +210,7 @@ class _HeartScreenState extends State<HeartScreen> {
           ),
         if (!both)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(Gp.gutter - 6, 2, Gp.gutter, 10),
+            padding: const EdgeInsets.fromLTRB(Gp.gutter - 6, 8, Gp.gutter, 10),
             sliver: SliverToBoxAdapter(
               child: Row(
                 children: [
@@ -343,12 +380,7 @@ class _LevelTile extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 5),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                height: 2,
-                width: selected ? 28 : 0,
-                color: Gp.accent,
-              ),
+              TabLine(on: selected, width: 28),
             ],
           ),
         ),

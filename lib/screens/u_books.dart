@@ -176,10 +176,7 @@ class _BookCardState extends State<_BookCard> {
           child: Text(tr('거절')),
         ),
         FilledButton(
-          style: _btn.copyWith(
-            backgroundColor: WidgetStatePropertyAll(Gp.own),
-            foregroundColor: const WidgetStatePropertyAll(Colors.white),
-          ),
+          style: _btn,
           key: const ValueKey('book-accept'),
           onPressed: _busy
               ? null

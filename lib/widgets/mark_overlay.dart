@@ -1,4 +1,4 @@
-// 사진 위 표시 — 왼쪽 위 책갈피 리본 = 구매함 · 왼쪽 아래 ♡ = 좋아요 (모든 상품 사진 · 도감 칸 · 태그 칸). 누르지 않는 칸은 StatusMarks
+// 사진 위 표시 — 왼쪽 위 ＋ · ✓ = 구매함 · 오른쪽 아래 ♡ = 좋아요 (모든 상품 사진 · 도감 칸 · 태그 칸). 누르지 않는 칸은 StatusMarks
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -7,7 +7,7 @@ import '../models.dart';
 import '../theme.dart';
 import 'icons.dart';
 
-/// 사진 위 표시 (도감 칸 · 태그 칸): 왼쪽 위 책갈피 리본 = 구매함(+ → ✓) · 왼쪽 아래 ♡ = 좋아요
+/// 사진 위 표시 (도감 칸 · 태그 칸): 왼쪽 위 ＋ → ✓ = 구매함 · 오른쪽 아래 ♡ = 좋아요
 /// 보이는 크기는 작아도 누르는 자리는 44dp 이상 (P09 접근성).
 /// [onOwn] 이 없으면 리본은 누르지 않고 구매함일 때만 ✓
 class MarkOverlay extends StatelessWidget {
@@ -37,12 +37,12 @@ class MarkOverlay extends StatelessWidget {
       children: [
         if (onOwn == null && owned)
           Positioned(
-            left: inset + 2,
-            top: 0,
+            left: inset,
+            top: inset,
             child: IgnorePointer(
               child: Semantics(
                 label: tr('구매함'),
-                child: _Ribbon(on: true, size: size),
+                child: _OwnMark(on: true, size: size),
               ),
             ),
           )
@@ -58,12 +58,12 @@ class MarkOverlay extends StatelessWidget {
                 onTap: onOwn,
                 behavior: HitTestBehavior.opaque,
                 child: Container(
-                  // 누르는 자리 44 × 52
+                  // 누르는 자리 44 × 44
                   width: 44,
-                  height: 52,
+                  height: 44,
                   alignment: Alignment.topLeft,
-                  padding: EdgeInsets.only(left: inset + 2),
-                  child: _Ribbon(on: owned, size: size),
+                  padding: EdgeInsets.only(left: inset, top: inset),
+                  child: _OwnMark(on: owned, size: size),
                 ),
               ),
             ),
@@ -74,7 +74,7 @@ class MarkOverlay extends StatelessWidget {
   }
 }
 
-/// 사진 왼쪽 아래 ♡ 누르는 칸 (누르는 자리 44 × 44) — [MarkOverlay] · [QuickMarks] 같은 자리 · 모양
+/// 사진 오른쪽 아래 ♡ 누르는 칸 (누르는 자리 44 × 44) — [MarkOverlay] · [QuickMarks] 같은 자리 · 모양
 class _HeartButton extends StatelessWidget {
   const _HeartButton({required this.liked, required this.onLike, required this.size, this.want = false});
   final bool want;
@@ -86,7 +86,7 @@ class _HeartButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final inset = size * 0.22;
     return Positioned(
-      left: 0,
+      right: 0,
       bottom: 0,
       child: Semantics(
         button: true,
@@ -98,8 +98,8 @@ class _HeartButton extends StatelessWidget {
           child: Container(
             width: 44,
             height: 44,
-            alignment: Alignment.bottomLeft,
-            padding: EdgeInsets.only(left: inset, bottom: inset),
+            alignment: Alignment.bottomRight,
+            padding: EdgeInsets.only(right: inset, bottom: inset),
             child: _Heart(on: liked, size: size, want: want),
           ),
         ),
@@ -109,7 +109,7 @@ class _HeartButton extends StatelessWidget {
 }
 
 /// 보기만 하는 표시 (누르지 않는 칸 · 도움말 견본) — 켜진 것만, [MarkOverlay] 와 같은 자리 · 모양 · 색:
-/// 왼쪽 위 리본 ✓ = 구매함 · 왼쪽 아래 ♡ = 좋아요. 둘 다 아니면 아무것도 없다 (칸 그림은 늘 컬러)
+/// 왼쪽 위 ✓ = 구매함 · 오른쪽 아래 ♡ = 좋아요. 둘 다 아니면 아무것도 없다 (칸 그림은 늘 컬러)
 class StatusMarks extends StatelessWidget {
   const StatusMarks({super.key, required this.liked, required this.owned, this.size = 22, this.want = false});
   final bool want;
@@ -125,16 +125,16 @@ class StatusMarks extends StatelessWidget {
         children: [
           if (owned)
             Positioned(
-              left: inset + 2,
-              top: 0,
+              left: inset,
+              top: inset,
               child: Semantics(
                 label: tr('구매함'),
-                child: _Ribbon(on: true, size: size),
+                child: _OwnMark(on: true, size: size),
               ),
             ),
           if (liked)
             Positioned(
-              left: inset,
+              right: inset,
               bottom: inset,
               child: Semantics(
                 label: want ? tr('구매 희망') : tr('좋아요'),
@@ -147,27 +147,29 @@ class StatusMarks extends StatelessWidget {
   }
 }
 
-/// 책갈피 리본 (켜짐 = 민트 + ✓, 꺼짐 = 어두운 막 + +)
-class _Ribbon extends StatelessWidget {
-  const _Ribbon({required this.on, required this.size});
+/// 구매함 표시 (켜짐 = 민트 동그라미 ✓, 꺼짐 = 사진 위 흰 ＋)
+class _OwnMark extends StatelessWidget {
+  const _OwnMark({required this.on, required this.size});
   final bool on;
   final double size;
 
   @override
-  Widget build(BuildContext context) => ClipPath(
-    clipper: const _RibbonClipper(),
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      width: size + 2,
-      height: size * 1.4,
-      alignment: const Alignment(0, -0.3),
-      color: on ? Gp.own : Gp.scrim,
-      child: Icon(on ? Icons.check : Icons.add, size: size * 0.7, color: Colors.white),
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: const Duration(milliseconds: 180),
+    width: size * 0.8,
+    height: size * 0.8,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: on ? Gp.own : Gp.own.withValues(alpha: 0)),
+    child: Icon(
+      on ? Icons.check : Icons.add,
+      size: size * (on ? 0.56 : 0.78),
+      color: Colors.white,
+      shadows: on ? null : Gp.onPhotoShadow,
     ),
   );
 }
 
-/// 동그라미 ♡ (켜짐 = 흰 바탕 파랑 ♥, 꺼짐 = 옅은 막 + 흰 ♡)
+/// ♡ (켜짐 = 파랑 ♥, 꺼짐 = 사진 위 흰 선 ♡)
 class _Heart extends StatelessWidget {
   const _Heart({required this.on, required this.size, this.want = false});
   final bool want;
@@ -175,16 +177,13 @@ class _Heart extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    duration: const Duration(milliseconds: 180),
-    width: size,
-    height: size,
-    decoration: BoxDecoration(shape: BoxShape.circle, color: on ? Gp.panel : Gp.scrimLight),
-    child: Icon(
-      want ? (on ? Icons.shopping_bag : Icons.shopping_bag_outlined) : (on ? Icons.favorite : Icons.favorite_border),
-      size: size * 0.6,
-      color: on ? Gp.accent : Colors.white,
-    ),
+  Widget build(BuildContext context) => Icon(
+    want ? (on ? Icons.shopping_bag : Icons.shopping_bag_outlined) : (on ? Icons.favorite : Icons.favorite_border),
+    size: size * 0.78,
+    color: on ? Gp.accent : Colors.white,
+    shadows: on
+        ? const [Shadow(color: Colors.white, blurRadius: 2), Shadow(color: Colors.white, blurRadius: 3)]
+        : Gp.onPhotoShadow,
   );
 }
 
@@ -239,21 +238,4 @@ class KitMarkButtons extends StatelessWidget {
       ],
     );
   }
-}
-
-/// 책갈피 리본 모양 (아래 가운데가 파인 사각형)
-class _RibbonClipper extends CustomClipper<Path> {
-  const _RibbonClipper();
-
-  @override
-  Path getClip(Size s) => Path()
-    ..moveTo(0, 0)
-    ..lineTo(s.width, 0)
-    ..lineTo(s.width, s.height)
-    ..lineTo(s.width / 2, s.height - 8)
-    ..lineTo(0, s.height)
-    ..close();
-
-  @override
-  bool shouldReclip(_RibbonClipper old) => false;
 }

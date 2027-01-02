@@ -27,7 +27,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'r_battle_arena.dart' show ArenaSide, ArenaTurn, HpBarPainter, arenaHit, arenaTurns;
 import 'r_battle_why.dart';
-import 'r_mezastar_screen.dart' show MissingTag, TagCountStepper, showTagSheet, typeIcon;
+import 'r_mezastar_screen.dart' show MissingTag, showTagSheet, typeIcon;
 import 'r_mezastar_tools.dart';
 import 'r_tag_facts.dart';
 
@@ -113,8 +113,9 @@ class DamageBar extends StatelessWidget {
 
 /// 🏳 이긴 턴 · 못 이기면 ✕ 쓰러뜨린 수 + ♥ 끝내야 할 상대에게 남은 HP — 글자 없이 (2026-12-12 주인)
 class WinTag extends StatelessWidget {
-  const WinTag(this.plan, {super.key});
+  const WinTag(this.plan, {super.key, this.small = false});
   final MzPlan plan;
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +128,11 @@ class WinTag extends StatelessWidget {
     ].join(' · ');
     if (s.isEmpty) return const SizedBox.shrink();
     final c = win ? Gp.danger : Gp.muted;
-    final style = TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: c);
+    final style = TextStyle(
+      fontSize: small ? Gp.t12 : Gp.t14,
+      fontWeight: small ? FontWeight.w500 : FontWeight.w700,
+      color: c,
+    );
     return Semantics(
       label: s,
       excludeSemantics: true,
@@ -135,20 +140,20 @@ class WinTag extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (down != null) ...[
-            Icon(win ? Icons.flag_outlined : Icons.close, size: Gp.iS, color: c),
+            Icon(win ? Icons.flag_outlined : Icons.close, size: small ? 13 : Gp.iS, color: c),
             const SizedBox(width: 2),
             Text('${win ? plan.winTurn : plan.foesDown}', style: style),
             // 이긴 판도 쓰러뜨린 수가 다르면 순서가 달라진다 (다 쓰러뜨리기)
             if (win && plan.foesDown > 1) ...[
               const SizedBox(width: 6),
-              Icon(Icons.close, size: Gp.iS, color: c),
+              Icon(Icons.close, size: small ? 13 : Gp.iS, color: c),
               const SizedBox(width: 2),
               Text('${plan.foesDown}', style: style),
             ],
           ],
           if (left > 0) ...[
             if (down != null) const SizedBox(width: 6),
-            Icon(Icons.favorite, size: Gp.iS, color: c),
+            Icon(Icons.favorite, size: small ? 13 : Gp.iS, color: c),
             const SizedBox(width: 2),
             Text('$left', style: style),
           ],
@@ -161,47 +166,56 @@ class WinTag extends StatelessWidget {
 /// 태그 하나가 치는 턴 (1부터) — [on] = 계획대로, [spare] = 못 끝냈을 때
 typedef TagTurns = ({List<int> on, List<int> spare});
 
-/// 치는 턴 표시 — 「1·3」, 못 끝냈을 때 치는 턴은 주황 칸, 한 번도 안 치면 달(쉬는 태그)
+/// 치는 턴 표시 — 「1·3」, 못 끝냈을 때 치는 턴은 주황 글자, 한 번도 안 치면 달(쉬는 태그)
 class TurnBadge extends StatelessWidget {
   const TurnBadge(this.turns, {super.key, this.height = 15});
   final TagTurns turns;
   final double height;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (turns.on.isNotEmpty) _box(turns.on, Gp.accent),
-      if (turns.on.isNotEmpty && turns.spare.isNotEmpty) const SizedBox(width: 2),
-      if (turns.spare.isNotEmpty)
-        Semantics(
-          label: trf('미완료 시 {n}턴', {'n': turns.spare.join('·')}),
-          excludeSemantics: true,
-          child: _box(turns.spare, spareColor),
-        ),
-      if (turns.on.isEmpty && turns.spare.isEmpty) _box(const [], Gp.muted),
-    ],
-  );
-
-  Widget _box(List<int> turns, Color color) => Container(
-    height: height,
-    padding: const EdgeInsets.symmetric(horizontal: 3),
-    constraints: BoxConstraints(minWidth: height),
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Gp.rSmall)),
-    child: Center(
-      widthFactor: 1,
-      child: turns.isEmpty
-          ? Icon(Icons.bedtime, size: height - 4, color: Colors.white)
-          : Text(
-              turns.join('·'),
-              style: TextStyle(fontSize: height - 5, height: 1, fontWeight: FontWeight.w800, color: Colors.white),
-            ),
+  Widget build(BuildContext context) => FittedBox(
+    // 「1턴 · 못 끝냈을 때 2·3턴」 처럼 길면 줄여서 한 줄에
+    fit: BoxFit.scaleDown,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (turns.on.isNotEmpty) _box(turns.on, Gp.ink),
+        if (turns.on.isNotEmpty && turns.spare.isNotEmpty) const SizedBox(width: 2),
+        if (turns.spare.isNotEmpty)
+          Semantics(
+            label: trf('미완료 시 {n}턴', {'n': turns.spare.join('·')}),
+            excludeSemantics: true,
+            child: _box(turns.spare, spareColor),
+          ),
+        if (turns.on.isEmpty && turns.spare.isEmpty) _box(const [], Gp.ink),
+      ],
     ),
   );
-}
 
-/// 한 번도 안 치는 칸 — 추천 그림에서 흐리게 (2027-01-02: 하트 태그가 정말 나오는지 바로 보이게)
-bool rests(List<TagTurns> turns, int i) => i < turns.length && turns[i].on.isEmpty && turns[i].spare.isEmpty;
+  /// 안 치는 태그는 달 + 「휴식」 — 그림만 흐려서는 왜 흐린지 모른다 (2027-01-02 주인: 안 나오는 태그 표시)
+  Widget _box(List<int> turns, Color color) {
+    final rest = turns.isEmpty;
+    final text = Text(
+      rest ? tr('휴식') : trf('{n}턴', {'n': turns.join('·')}),
+      textScaler: TextScaler.noScaling,
+      style: TextStyle(
+        fontSize: height - 1,
+        height: 1.15,
+        fontWeight: rest ? FontWeight.w500 : FontWeight.w800,
+        color: rest ? Gp.muted : color,
+      ),
+    );
+    if (!rest) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.bedtime, size: height - 1, color: Gp.muted),
+        const SizedBox(width: 2),
+        text,
+      ],
+    );
+  }
+}
 
 /// 팀 칸마다 치는 턴
 List<TagTurns> turnsOf(MzPlan p) => [
@@ -218,63 +232,62 @@ List<TagTurns> turnsOf(MzPlan p) => [
     ),
 ];
 
-/// 태그 그림 (없는 태그면 흐리게 + 「없음」). [turns] = 치는 턴 (null = 안 보임)
+/// 태그 그림 + 아래 치는 턴 ([turns] null = 안 보임)
 class BattlePic extends StatelessWidget {
-  const BattlePic(
-    this.card, {
-    super.key,
-    required this.size,
-    this.missing = false,
-    this.faint = false,
-    this.turns,
-    this.onTap,
-  });
+  const BattlePic(this.card, {super.key, required this.size, this.missing = false, this.turns, this.onTap});
   final TagCard card;
   final double size;
   final bool missing;
 
-  /// 앱이 채운 태그 (내 3장의 빈 칸) — 흐리게만
-  final bool faint;
   final TagTurns? turns;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => RankPic(
-    card,
-    width: size,
-    height: size,
-    radius: Gp.rSmall,
-    corner: turns == null ? null : TurnBadge(turns!),
-    missing: missing,
-    dim: missing || faint,
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) {
+    final pic = RankPic(
+      card,
+      width: size,
+      height: turns == null ? size : size * 0.74,
+      missing: missing,
+      dim: switch (turns) {
+        final t? => t.on.isEmpty && t.spare.isEmpty, // 안 나오는 태그는 흐리게 + 「휴식」
+        null => false,
+      },
+      onTap: onTap,
+    );
+    if (turns == null) return pic;
+    // 치는 턴은 그림 위에 얹지 않고 아래에
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        pic,
+        const SizedBox(height: 2),
+        SizedBox(height: 15, child: Center(child: TurnBadge(turns!, height: 12))),
+      ],
+    );
+  }
 }
 
-/// 태그 그림 칸 — 순위 · 배틀 추천이 같이 쓴다 (2026-12-15 하나로). [number] = 왼쪽 위 순위, [corner] = 오른쪽 위 표시, [missing] = 「없음」
+/// 태그 그림 칸 — 순위 · 배틀 추천이 같이 쓴다 (2026-12-15 하나로). [corner] = 오른쪽 위 표시, [missing] = 장바구니(아직 안 산 태그)
 class RankPic extends StatelessWidget {
   const RankPic(
     this.card, {
     super.key,
     this.width,
     required this.height,
-    this.number,
     this.corner,
     this.missing = false,
     this.dim = false,
-    this.radius = Gp.radius,
     this.onTap,
   });
   final TagCard card;
   final double? width;
   final double height;
-  final int? number;
   final Widget? corner;
   final bool missing;
 
   /// 흐리게 (배틀 추천: 없는 태그 · 앱이 채운 칸)
   final bool dim;
-  final double radius;
   final VoidCallback? onTap;
 
   @override
@@ -287,19 +300,9 @@ class RankPic extends StatelessWidget {
           Positioned.fill(
             child: Opacity(
               opacity: dim ? 0.55 : 1,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(radius),
-                child: ColoredBox(
-                  color: Gp.soft,
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: AppImage(card.image, fit: BoxFit.contain),
-                  ),
-                ),
-              ),
+              child: AppImage(card.image, fit: BoxFit.contain),
             ),
           ),
-          if (number case final n?) Positioned(left: 0, top: 0, child: _RankNo(n)),
           if (corner != null) Positioned(right: 2, top: 2, child: corner!),
           if (missing) Positioned(left: 0, bottom: 0, child: MissingTag(card)),
         ],
@@ -314,34 +317,6 @@ class RankPic extends StatelessWidget {
   }
 }
 
-/// 그림 왼쪽 위 순위 (1위 = 금색)
-class _RankNo extends StatelessWidget {
-  const _RankNo(this.n);
-  final int n;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 22),
-    height: 22,
-    padding: const EdgeInsets.symmetric(horizontal: 5),
-    decoration: BoxDecoration(
-      color: n == 1 ? Gp.star : Gp.accent,
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(Gp.radius),
-        bottomRight: Radius.circular(Gp.radius),
-      ),
-    ),
-    child: Center(
-      widthFactor: 1,
-      child: Text(
-        '$n',
-        textScaler: TextScaler.noScaling,
-        style: const TextStyle(fontSize: Gp.t12, height: 1, fontWeight: FontWeight.w800, color: Colors.white),
-      ),
-    ),
-  );
-}
-
 /// RB-17 고른 조합의 3장 — 크게. 그림을 누르면 [onCard] (상세)
 class BattleTeamCards extends StatelessWidget {
   const BattleTeamCards({
@@ -351,9 +326,21 @@ class BattleTeamCards extends StatelessWidget {
     required this.foeCards,
     required this.foes,
     required this.onCard,
+    this.missing = const [false, false, false],
+    this.hearts,
+    this.slot,
+    this.auto = const [false, false, false],
   });
   final List<TagCard> cards;
   final MzPlan plan;
+  final List<bool> missing;
+
+  /// 「하트」 추천 — 그림 아래 하트
+  final List<int>? hearts;
+
+  /// 내 3장: 누르면 그 칸을 바꾼다 (null = 카드 상세). [auto] = 앱이 채운 칸 (점선)
+  final ValueChanged<int>? slot;
+  final List<bool> auto;
 
   /// 엔진 칸 순서의 상대
   final List<TagCard> foeCards;
@@ -387,68 +374,62 @@ class BattleTeamCards extends StatelessWidget {
     final f = plan.team[i];
     final move = f.main;
     final gimmick = gimmickIcon(c.battle!.gimmick, size: 16);
-    final left = plan.teamLeft[i].clamp(0.0, 1.0);
+    double mult(MzFighter foe) => typeMult(move.type, foe.types) * (f.types.contains(move.type) ? mzStab : 1);
+    final pic = Opacity(
+      // 흐림 = 이 판에 안 나오는 태그만. 앱이 채운 칸은 점선 (둘 다 흐리면 섞인다)
+      opacity: turns.on.isEmpty && turns.spare.isEmpty ? 0.55 : 1,
+      child: AppImage(c.image, fit: BoxFit.contain),
+    );
+    // 그림 아래는 한 줄: 치는 기술 타입 · 기믹 · 배율 (속성 줄 · 남은 HP 줄 · 장 수 단추를 여기서 뺐다, 2027-01-02 주인:
+    // 「너무 어지럽다」 — 속성 · 장 수는 누르면 나오는 카드 상세, 남은 HP 는 바로 아래 턴에 있다)
     return Column(
       children: [
         InkWell(
-          key: ValueKey('battle-team-$i'),
+          key: ValueKey(slot == null ? 'battle-team-$i' : 'battle-my-$i'),
           borderRadius: BorderRadius.circular(Gp.rSmall),
-          onTap: () => onCard(c),
+          onTap: () => slot == null ? onCard(c) : slot!(i),
           child: Column(
             children: [
+              SizedBox(height: 22, child: Center(child: TurnBadge(turns))),
               AspectRatio(
-                aspectRatio: 1,
+                aspectRatio: TagTile.aspect,
                 child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(Gp.rSmall),
-                        child: ColoredBox(
-                          color: Gp.soft,
-                          child: AppImage(c.image, fit: BoxFit.contain),
-                        ),
-                      ),
-                    ),
-                    Positioned(right: 0, top: 0, child: TurnBadge(turns, height: 20)),
+                    pic,
+                    if (auto[i])
+                      CustomPaint(key: ValueKey('battle-my-auto-$i'), foregroundPainter: DashPainter(Gp.muted)),
+                    if (missing[i]) Positioned(left: 4, bottom: 0, child: MissingTag(c)),
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: LinearProgressIndicator(
-                  value: left,
-                  minHeight: 4,
-                  color: HpRing.colorOf(left),
-                  backgroundColor: Gp.danger.withValues(alpha: 0.25),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 3,
-                children: [for (final t in c.types) typeIcon(t, size: 18), ?gimmick],
-              ),
+              if (hearts case final h? when h[i] > 0)
+                HeartLevel(h[i].clamp(1, 3), size: 12, compact: true, tagId: c.id, dex: c.dex),
             ],
           ),
         ),
         const SizedBox(height: 6),
-        for (final (k, foe) in foes.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                typeIcon(move.type, size: 14),
-                Icon(Icons.chevron_right, size: 14, color: Gp.faint),
-                SizedBox.square(dimension: 22, child: AppImage(foeCards[k].image, fit: BoxFit.contain)),
-                const SizedBox(width: 4),
-                Flexible(child: _mult(typeMult(move.type, foe.types) * (f.types.contains(move.type) ? mzStab : 1))),
-              ],
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            typeIcon(move.type, size: 18),
+            if (gimmick != null) ...[const SizedBox(width: 3), gimmick],
+            if (foes.length == 1) ...[const SizedBox(width: 5), _mult(mult(foes.single))],
+          ],
+        ),
+        if (foes.length > 1)
+          for (final (k, foe) in foes.indexed)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(width: 30, height: 20, child: AppImage(foeCards[k].image, fit: BoxFit.contain)),
+                  const SizedBox(width: 4),
+                  _mult(mult(foe)),
+                ],
+              ),
             ),
-          ),
-        const SizedBox(height: 3),
-        TagCountStepper(c, allPrints: true),
       ],
     );
   }
@@ -644,7 +625,12 @@ class RankRow extends StatelessWidget {
     this.gap = '',
     this.detail,
     this.hearts,
+    this.foot,
   });
+
+  /// 가로 배열 — 순위 · 총피해는 위 숫자 줄에 있으니 머리를 빼고, 남은 HP · 비교 · 저장을 그림 아래 한 줄로.
+  /// 안의 것은 그 줄에 같이 두는 턴 단추
+  final List<Widget>? foot;
 
   /// 「하트」 추천 — 태그마다 하트 수 (그림 아래). 2026-12-27
   final List<int>? hearts;
@@ -663,80 +649,81 @@ class RankRow extends StatelessWidget {
   /// 고른 줄을 펼친 것 (RB-17)
   final Widget? detail;
 
+  /// 한 줄씩, 상자 없이 가는 선으로만 나눈다. 고른 줄은 아래로 펼쳐 크게 보인다
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.fromLTRB(Gp.gutter, 3, Gp.gutter, 3),
+  Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: Gp.panel,
-      borderRadius: BorderRadius.circular(Gp.radius),
-      border: Border.all(color: selected ? Gp.accent : Gp.line, width: selected ? 1.5 : 0.5),
+      color: selected && detail == null ? Gp.accent.withValues(alpha: 0.08) : null, // 순위 시트에서 지금 고른 줄
+      border: foot == null ? Border(bottom: Gp.bandLine) : null,
     ),
     child: InkWell(
       key: ValueKey('battle-rank-$id'),
-      borderRadius: BorderRadius.circular(Gp.radius),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 4, 4, 10),
+        padding: EdgeInsets.fromLTRB(Gp.gutter, 8, detail == null ? Gp.gutter : 8, 8),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                lead,
-                const SizedBox(width: 6),
-                WinTag(plan),
-                const SizedBox(width: 8),
-                const Spacer(),
-                TotalHit(plan),
-                const SizedBox(width: 8),
-                CmpBox(key: ValueKey('battle-cmp-$id'), slot: cmp, onTap: onCheck),
-                IconButton(
-                  key: ValueKey('battle-deck-save-$id'),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: tr('덱에 저장'),
-                  icon: Icon(
-                    saved ? Icons.bookmark : Icons.bookmark_border,
-                    size: Gp.iM,
-                    color: saved ? Gp.accent : Gp.muted,
-                  ),
-                  onPressed: onSave,
-                ),
-              ],
-            ),
-            // 펼친 줄은 아래에 크게 보이니 작은 그림은 뺀다
-            if (detail == null)
-              Row(
-                children: [
-                  for (final (i, c) in cards.indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    _withHearts(
-                      BattlePic(
-                        c,
-                        size: 54,
-                        missing: missing[i],
-                        faint: rests(turnsOf(plan), i),
-                        turns: turnsOf(plan)[i],
-                      ),
-                      hearts,
-                      i,
-                      c,
-                    ),
-                  ],
-                ],
-              ),
+            if (detail == null) _small() else if (foot == null) _head(),
             if (gap.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  gap,
-                  style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
-                ),
+              Text(
+                gap,
+                style: TextStyle(fontSize: Gp.t11, color: Gp.muted),
               ),
             ?detail,
+            if (foot case final f?)
+              PlanFoot(id: id, plan: plan, cmp: cmp, saved: saved, onCheck: onCheck, onSave: onSave, children: f),
           ],
         ),
       ),
     ),
+  );
+
+  /// 펼친 줄 머리: 총피해 크게 · 이긴 턴 · 남은 HP · 비교 · 저장
+  Widget _head() => Row(
+    children: [
+      lead,
+      const SizedBox(width: 8),
+      TotalHit(plan, size: Gp.t24, label: false),
+      const SizedBox(width: 10),
+      WinTag(plan),
+      const Spacer(),
+      CmpBox(key: ValueKey('battle-cmp-$id'), slot: cmp, onTap: onCheck),
+      IconButton(
+        key: ValueKey('battle-deck-save-$id'),
+        visualDensity: VisualDensity.compact,
+        tooltip: tr('덱에 저장'),
+        icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: Gp.iL, color: saved ? Gp.accent : Gp.ink),
+        onPressed: onSave,
+      ),
+    ],
+  );
+
+  /// 접힌 줄: 순위 · 세 장 · 이긴 턴 · 남은 HP · 총피해 · 비교 (저장은 펼치면)
+  Widget _small() => LayoutBuilder(
+    builder: (context, box) {
+      final pic = ((box.maxWidth - 168) / 3).clamp(44.0, 72.0);
+      return Row(
+        children: [
+          lead,
+          const SizedBox(width: 6),
+          for (final (i, c) in cards.indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            _withHearts(BattlePic(c, size: pic, missing: missing[i], turns: turnsOf(plan)[i]), hearts, i, c),
+          ],
+          const SizedBox(width: 6),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(fit: BoxFit.scaleDown, child: WinTag(plan, small: true)),
+            ),
+          ),
+          const SizedBox(width: 6),
+          TotalHit(plan, label: false),
+          CmpBox(key: ValueKey('battle-cmp-$id'), slot: cmp, onTap: onCheck),
+        ],
+      );
+    },
   );
 }
 
@@ -756,87 +743,113 @@ Widget _withHearts(Widget pic, List<int>? hearts, int i, TagCard card) => hearts
         ],
       );
 
-/// RB-11b 가로 배열의 작은 조합 칸 (2026-12-27 주인: 추천 · 내 3장 조합을 옆으로 밀어 보기) —
-/// 순위 · 🏳 · 총피해 / 그림 셋(치는 턴) / 하트 / 「1턴 120 + …」. 누르면 고른다 (자세히는 아래에 크게)
-class PlanCard extends StatelessWidget {
-  const PlanCard({
+/// 고른 조합 그림 아래 한 줄: 이긴 턴 · 남은 HP … 처음 계획 · 이유 · 비교 · 저장
+class PlanFoot extends StatelessWidget {
+  const PlanFoot({
     super.key,
-    required this.cards,
-    required this.missing,
+    required this.id,
     required this.plan,
-    required this.selected,
-    required this.onTap,
-    this.lead,
-    this.hearts,
-    this.auto,
-    this.width = 176,
+    required this.cmp,
+    required this.saved,
+    required this.onCheck,
+    required this.onSave,
+    required this.children,
   });
-  final Widget? lead;
-  final List<TagCard> cards;
-  final List<bool> missing;
+  final String id;
   final MzPlan plan;
-  final bool selected;
-  final VoidCallback onTap;
-  final List<int>? hearts;
-
-  /// 내 3장 조합 — 앱이 채운 칸 (흐리게)
-  final List<bool>? auto;
-  final double width;
+  final int? cmp;
+  final bool saved;
+  final VoidCallback onCheck;
+  final VoidCallback? onSave;
+  final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final turns = turnsOf(plan);
-    return Container(
-      width: width,
-      decoration: BoxDecoration(
-        color: Gp.panel,
-        borderRadius: BorderRadius.circular(Gp.radius),
-        border: Border.all(color: selected ? Gp.accent : Gp.line, width: selected ? 1.5 : 0.5),
+  Widget build(BuildContext context) => Row(
+    children: [
+      const SizedBox(width: 4),
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(fit: BoxFit.scaleDown, child: WinTag(plan)),
+        ),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(Gp.radius),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+      ...children,
+      IconButton(
+        key: ValueKey('battle-cmp-$id'),
+        visualDensity: VisualDensity.compact,
+        tooltip: tr('비교'),
+        onPressed: onCheck,
+        icon: switch (cmp) {
+          null => Icon(Icons.compare_arrows, size: Gp.iL, color: Gp.ink),
+          final s => Text(
+            s == 0 ? 'A' : 'B',
+            style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w800, color: cmpColor(s)),
+          ),
+        },
+      ),
+      IconButton(
+        key: ValueKey('battle-deck-save-$id'),
+        visualDensity: VisualDensity.compact,
+        tooltip: tr('덱에 저장'),
+        icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: Gp.iL, color: saved ? Gp.accent : Gp.ink),
+        onPressed: onSave,
+      ),
+    ],
+  );
+}
+
+/// RB-11b 가로 배열의 조합 한 칸 — 순위와 총피해 숫자만 (그림은 바로 아래에 크게 한 번만, 2027-01-02 주인:
+/// 같은 그림 · 숫자가 두 번이라 어지럽다). 고른 것만 빨강 + 밑줄, 그 숫자를 누르면 계산식
+class PlanCard extends StatelessWidget {
+  const PlanCard({super.key, required this.lead, required this.plan, required this.selected, required this.onTap});
+
+  /// 순위 숫자 · 사람 그림
+  final Widget lead;
+
+  /// null = 아직 안 채운 내 3장
+  final MzPlan? plan;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(Gp.radius),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            SizedBox(
+              height: 26,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (lead case final l?) ...[l, const SizedBox(width: 2)],
-                  Flexible(
-                    child: FittedBox(fit: BoxFit.scaleDown, child: WinTag(plan)),
-                  ),
-                  const Spacer(),
-                  TotalHit(plan, size: Gp.t16),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  for (final (i, c) in cards.indexed) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    _withHearts(
-                      BattlePic(
-                        c,
-                        size: 46,
-                        missing: missing[i],
-                        faint: auto?[i] ?? rests(turns, i),
-                        turns: i < turns.length ? turns[i] : null,
+                  lead,
+                  if (plan case final p?) ...[
+                    const SizedBox(width: 3),
+                    if (selected)
+                      TotalHit(p, size: Gp.t19, label: false, tight: true)
+                    else
+                      Text(
+                        '${p.total}',
+                        style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w500, color: Gp.muted),
                       ),
-                      hearts,
-                      i,
-                      c,
-                    ),
+                    if (p.winTurn > 0) Icon(Icons.flag_outlined, size: 13, color: selected ? Gp.danger : Gp.muted),
                   ],
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 4),
+            TabLine(on: selected, width: 32),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// 가로 배열 줄 — 작은 조합 칸을 옆으로 밀기. 고른 칸이 보이게 처음에 그 자리로
@@ -1734,4 +1747,26 @@ class _GradeChip extends StatelessWidget {
       ),
     ),
   );
+}
+
+class DashPainter extends CustomPainter {
+  DashPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(Gp.rSmall)));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 8) {
+        canvas.drawPath(m.extractPath(d, math.min(d + 4, m.length)), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(DashPainter old) => old.color != color;
 }

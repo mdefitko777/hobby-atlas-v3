@@ -110,7 +110,7 @@ List<_Feature> _features(BuildContext context) {
       title: tr('한국 · 일본 · 대만 · 미국 포켓몬 카드'),
       steps: [
         (const Icon(Icons.flag_outlined), tr('아래 「도감」 › 「포켓몬 카드」에서 위쪽 국기를 눌러 나라를 골라요.')),
-        (const Icon(Icons.bookmark_add_outlined), tr('카드 왼쪽 위 리본을 누르면 가진 카드로 적혀요.')),
+        (const Icon(Icons.add), tr('카드 왼쪽 위 ＋를 누르면 가진 카드로 적혀요.')),
         (const Icon(Icons.favorite_border), tr('♡ 를 누르면 좋아요에 모여요.')),
       ],
     ),
@@ -137,46 +137,30 @@ List<_Feature> _features(BuildContext context) {
   ];
 }
 
-/// Y2-1 기능 하나 — 큰 아이콘 · 제목 · 단계 · (단추)
+/// Y2-1 기능 하나 — 제목 · 단계 · (단추). 상자 · 색 네모 없이 선으로만 나눈다
 class _FeatureCard extends StatelessWidget {
   const _FeatureCard(this.f);
   final _Feature f;
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(top: 12),
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-    decoration: BoxDecoration(
-      color: Gp.panel,
-      borderRadius: BorderRadius.circular(Gp.radius + 4),
-      border: Border.all(color: Gp.line),
-    ),
+    padding: const EdgeInsets.fromLTRB(0, 20, 0, 16),
+    decoration: BoxDecoration(border: Border(bottom: Gp.bandLine)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: f.color, borderRadius: BorderRadius.circular(14)),
-              child: IconTheme(
-                data: const IconThemeData(size: 26, color: Colors.white),
-                child: f.icon is BeyGlyph ? BeyGlyph(size: 26, color: Colors.white) : f.icon,
-              ),
-            ),
-            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 f.title,
-                style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, height: 1.3),
+                style: const TextStyle(fontSize: Gp.t19, fontWeight: FontWeight.w700, height: 1.3),
               ),
             ),
           ],
         ),
         const SizedBox(height: 10),
-        for (final (icon, text) in f.steps) HowToStep(icon, text, color: f.color),
+        for (final (icon, text) in f.steps) HowToStep(icon, text),
         if (f.action case (final label, final onTap))
           Align(
             alignment: Alignment.centerRight,

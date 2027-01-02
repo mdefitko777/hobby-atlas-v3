@@ -319,6 +319,7 @@ class _WorkUnitsState extends State<WorkUnits> {
   Widget _grid(SideGrid g, Marks m, List<GuideUnit> units) => g.sliver(units.length, (context, i) {
     final u = units[i];
     return GuideCell(
+      flush: true,
       // G-4 P01
       key: ValueKey(u.id),
       image: u.image,
@@ -396,7 +397,7 @@ class _WorkUnitsState extends State<WorkUnits> {
     final byId = {for (final u in units) u.id: u};
     return LayoutBuilder(
       builder: (context, box) {
-        final g = SideGrid.of(context, box.maxWidth, open: widget.pane.open);
+        final g = SideGrid.of(context, box.maxWidth, open: widget.pane.open, flush: true);
         return CustomScrollView(
           key: ValueKey('units-${widget.work.id}'),
           slivers: [
@@ -627,8 +628,8 @@ class _KitLine extends StatelessWidget {
 CoachTour get workGuideTour => CoachTour('work-guide', tr('작품 도감'), [
   CoachStep.widget(tierHelpCell(CellTier.none), tr('칸 색'), tr('칸 그림은 늘 컬러이고 표시로 모은 정도를 알 수 있어요.')),
   CoachStep.widget(tierHelpCell(CellTier.liked), tr('좋아요'), tr('하트가 있는 칸은 갖고 싶은 칸이에요.')),
-  CoachStep.widget(tierHelpCell(CellTier.owned), tr('구매함'), tr('리본이 있는 칸은 이미 가진 칸이에요.')),
-  CoachStep(Icons.bookmark_border, tr('칸 리본'), tr('칸 왼쪽 위 리본을 눌러 구매함을 켜고 끌 수 있어요.'), color: Gp.own),
+  CoachStep.widget(tierHelpCell(CellTier.owned), tr('구매함'), tr('✓가 있는 칸은 이미 가진 칸이에요.')),
+  CoachStep(Icons.add, tr('칸 표시'), tr('칸 왼쪽 위 ＋를 눌러 구매함을 켜고 끌 수 있어요.'), color: Gp.own),
   guideDirStep,
   dirFlipStep,
   CoachStep(Icons.ios_share, tr('공유 카드'), tr('내 도감을 그림으로 저장하거나 공유해 보세요.')),

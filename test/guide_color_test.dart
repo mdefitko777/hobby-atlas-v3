@@ -196,7 +196,7 @@ void main() {
       for (final w in ['흑백', '불 꺼', '점등', '컬러 =']) {
         expect(texts, isNot(contains(w)));
       }
-      expect(items, containsAll(['하트는 레벨 점수에 들어가지 않아요.', '리본 하나마다 10점이 올라가요.']));
+      expect(items, containsAll(['하트는 레벨 점수에 들어가지 않아요.', '구매함 하나마다 10점이 올라가요.']));
     });
   });
 

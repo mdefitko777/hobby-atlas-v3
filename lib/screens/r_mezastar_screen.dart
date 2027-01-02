@@ -218,29 +218,25 @@ class GoneIcon extends StatelessWidget {
   );
 }
 
-/// 그림 왼쪽 아래 「없음」 — 지금 못 구하는 태그면 자물쇠 시계도 (배틀 추천 · 순위)
+/// 그림 왼쪽 아래 작은 장바구니 = 아직 안 산 태그 — 지금 못 구하는 태그면 자물쇠 시계도 (배틀 추천 · 순위)
 class MissingTag extends StatelessWidget {
   const MissingTag(this.card, {super.key});
   final TagCard card;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-    decoration: BoxDecoration(color: Gp.danger, borderRadius: BorderRadius.circular(Gp.rSmall)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          tr('없음'),
-          textScaler: TextScaler.noScaling,
-          style: const TextStyle(fontSize: Gp.t11 - 1, fontWeight: FontWeight.w700, color: Colors.white),
-        ),
-        if (Marks.of(context).store.isTagGone(card.id)) ...[
-          const SizedBox(width: 2),
-          Icon(Icons.lock_clock, size: 11, color: Colors.white, semanticLabel: tr('입수 불가')),
-        ],
-      ],
-    ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(
+        Icons.shopping_bag_outlined,
+        size: 15,
+        color: Colors.white,
+        shadows: Gp.onPhotoShadow,
+        semanticLabel: tr('없음'),
+      ),
+      if (Marks.of(context).store.isTagGone(card.id))
+        Icon(Icons.lock_clock, size: 15, color: Colors.white, shadows: Gp.onPhotoShadow, semanticLabel: tr('입수 불가')),
+    ],
   );
 }
 
@@ -1158,12 +1154,12 @@ class _TagAtlasScreenState extends State<TagAtlasScreen> {
         )
       else
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+          padding: EdgeInsets.only(bottom: bottom),
           sliver: SliverGrid.builder(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 118,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
+              maxCrossAxisExtent: 130,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 3,
               childAspectRatio: 0.66,
             ),
             itemCount: cards.length,
@@ -1323,15 +1319,16 @@ class TagCell extends StatelessWidget {
       image: card.image,
       tier: tagTier(status),
       square: false,
+      flush: true,
       gap: 4,
       onTap: onTap,
       onLongPress: onLongPress,
       overlays: [
         if (Marks.of(context).store.isTagGone(card.id) && !owned)
-          const Positioned(right: 4, bottom: 4, child: GoneIcon()) // R-15 지금 못 구함
+          const Positioned(left: 6, bottom: 4, child: GoneIcon()) // R-15 지금 못 구함
         else if (unownedMark && !owned)
           Positioned(
-            right: 4,
+            left: 6,
             bottom: 4,
             child: Tooltip(message: tr('미구매'), child: WantIcon(size: 16)),
           ),
@@ -1339,7 +1336,14 @@ class TagCell extends StatelessWidget {
         if (selected case final on?)
           Positioned(right: 4, top: 4, child: _PickDot(on: on))
         else if (card.badge.isNotEmpty)
-          Positioned(right: 4, top: 4, child: TagPill(tr(card.badge), filled: true)),
+          Positioned(
+            right: 6,
+            top: 4,
+            child: Text(
+              tr(card.badge),
+              style: TextStyle(fontSize: Gp.t11, fontWeight: FontWeight.w700, color: Gp.muted),
+            ),
+          ),
         if (onLike != null && onOwn != null && selected == null)
           Positioned.fill(
             child: MarkOverlay(size: 22, liked: liked, owned: owned, onLike: onLike!, onOwn: onOwn!, want: true),
@@ -2097,7 +2101,7 @@ class _TagCollectionSectionState extends State<TagCollectionSection> {
 /// R-10 태그 도감 안내 — 칸 색 (상품 도감 칸과 같은 그림) · 누르기 · 찾기 줄 아이콘 · 지갑 · 한 판 기록
 CoachTour tagTour(String title) => CoachTour('tag-atlas', title, [
   CoachStep.widget(tierHelpCell(CellTier.none), tr('칸 그림'), tr('칸 그림은 늘 컬러이고 표시로 모은 정도를 알 수 있어요.')),
-  CoachStep(Icons.bookmark_add_outlined, tr('칸 리본'), tr('칸 왼쪽 위 리본을 눌러 구매함을 켜고 끌 수 있어요.'), color: Gp.own),
+  CoachStep(Icons.add, tr('칸 표시'), tr('칸 왼쪽 위 ＋를 눌러 구매함을 켜고 끌 수 있어요.'), color: Gp.own),
   CoachStep(Icons.favorite_border, tr('칸 하트'), tr('칸 왼쪽 아래 하트를 눌러 좋아요를 켜고 끌 수 있어요.'), color: Gp.accent),
   CoachStep(Icons.touch_app_outlined, tr('칸'), tr('칸을 누르면 태그 정보를 크게 볼 수 있어요.'), card: true),
   CoachStep(Icons.lock_clock, tr('자물쇠 시계'), tr('지금은 구할 수 없는 태그예요.'), card: true),

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'images.dart' show AppImage;
 
-/// 섹션 제목: 브랜드 색 세로 막대 + 제목 (+ 기간 같은 보조 글 · 오른쪽 버튼 · › 전체 보기)
+/// 섹션 제목: 굵은 제목 (+ 기간 같은 보조 글 · 오른쪽 버튼 · › 전체 보기)
 class SectionHeader extends StatelessWidget {
   const SectionHeader(
     this.title, {
@@ -17,7 +17,7 @@ class SectionHeader extends StatelessWidget {
 
   final String title;
 
-  /// 브랜드 색 작은 글자 (예: 최근 추가 기간)
+  /// 회색 작은 글자 (예: 최근 추가 기간)
   final String subtitle;
   final Widget? trailing;
 
@@ -33,29 +33,20 @@ class SectionHeader extends StatelessWidget {
         // 한 줄 제목은 오른쪽 아이콘과 가운데를 맞춘다 (보조 글이 있으면 위 맞춤)
         crossAxisAlignment: subtitle.isEmpty ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 4,
-            height: 20,
-            margin: const EdgeInsets.only(top: 1, right: 10),
-            decoration: BoxDecoration(
-              color: Gp.accent, // 브랜드 포인트 색
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700),
                 ),
                 if (subtitle.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
                     child: Text(
                       subtitle,
-                      style: TextStyle(fontSize: Gp.t12, color: Gp.accent, fontWeight: FontWeight.w500),
+                      style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
                     ),
                   ),
               ],
@@ -100,6 +91,8 @@ class UnderlineTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stage = StageScope.of(context);
+    final idle = stage ? Gp.stageMuted : Gp.faint;
     return Semantics(
       button: true,
       selected: selected,
@@ -119,7 +112,7 @@ class UnderlineTab extends StatelessWidget {
                     if (count != null)
                       TextSpan(
                         text: ' $count',
-                        style: TextStyle(color: selected ? Gp.accent : Gp.faint),
+                        style: TextStyle(color: selected ? Gp.accent : idle),
                       ),
                   ],
                 ),
@@ -127,18 +120,10 @@ class UnderlineTab extends StatelessWidget {
                   fontSize: fontSize,
                   letterSpacing: 0.2,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                  color: selected ? Gp.ink : Gp.faint,
+                  color: selected ? (stage ? Gp.stageInk : Gp.ink) : idle,
                 ),
               ),
-              if (underline) ...[
-                const SizedBox(height: 4),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  height: 2,
-                  width: selected ? 14 : 0,
-                  color: Gp.accent, // 브랜드 포인트 색
-                ),
-              ],
+              if (underline && !stage) ...[const SizedBox(height: 4), TabLine(on: selected, width: 20)],
             ],
           ),
         ),
@@ -146,6 +131,65 @@ class UnderlineTab extends StatelessWidget {
     );
   }
 }
+
+/// 고른 탭 아래 짧은 줄 — 아바타 고리와 같은 파랑 → 민트
+class TabLine extends StatelessWidget {
+  const TabLine({super.key, required this.on, required this.width});
+  final bool on;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: const Duration(milliseconds: 150),
+    height: 2.5,
+    width: on ? width : 0,
+    decoration: BoxDecoration(gradient: Gp.accentGradient, borderRadius: BorderRadius.circular(2)),
+  );
+}
+
+/// 이 아래는 색 띠 위다 — 탭 · 아이콘이 띠에 맞는 글자색을 쓴다
+class StageScope extends InheritedWidget {
+  const StageScope({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<StageScope>() != null;
+
+  @override
+  bool updateShouldNotify(StageScope old) => false;
+}
+
+/// 색 띠 — 하늘 → 민트 바탕 + 띠 위 글자 · 아이콘색 (배틀 추천 · 순위 머리)
+class StageBand extends StatelessWidget {
+  const StageBand({super.key, required this.child, this.radius = 0});
+  final Widget child;
+
+  /// 넓은 화면의 왼쪽 칸에서는 둥근 판
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => StageScope(
+    child: DecoratedBox(
+      decoration: BoxDecoration(gradient: Gp.stageGradient, borderRadius: BorderRadius.circular(radius)),
+      child: Material(
+        type: MaterialType.transparency,
+        textStyle: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(color: Gp.stageInk),
+        child: IconTheme.merge(
+          data: IconThemeData(color: Gp.stageInk),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
+/// 색 띠가 이어지는 위 줄 — AppBar 의 바탕
+PreferredSizeWidget stageAppBar({required Widget title, Widget? leading, List<Widget> actions = const []}) => AppBar(
+  leading: leading,
+  backgroundColor: Gp.p.stageA, // 상태 줄 글자색(어둡게 · 밝게)을 이 색으로 정한다
+  foregroundColor: Gp.stageInk,
+  flexibleSpace: Container(decoration: BoxDecoration(gradient: Gp.stageGradient)), // 빈 Container 는 칸을 다 채운다
+  title: title,
+  actions: actions,
+);
 
 /// 넘김 위치 점 — 지금 쪽은 브랜드 색 긴 막대
 class PageDots extends StatelessWidget {

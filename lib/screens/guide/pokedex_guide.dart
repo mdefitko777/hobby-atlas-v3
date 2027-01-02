@@ -278,7 +278,7 @@ class _PokedexGuideState extends State<PokedexGuide> {
                 ? EmptyView(icon: Icons.catching_pokemon, message: tr('맞는 포켓몬이 없어요'))
                 : LayoutBuilder(
                     builder: (context, box) {
-                      final g = SideGrid.of(context, box.maxWidth, open: pane.open || pane.horizontal);
+                      final g = SideGrid.of(context, box.maxWidth, open: pane.open || pane.horizontal, flush: true);
                       return CustomScrollView(
                         key: ValueKey('dex-grid-$_gen'),
                         slivers: [
@@ -286,6 +286,7 @@ class _PokedexGuideState extends State<PokedexGuide> {
                             final m = shown[i];
                             final liked = store.dexLiked.contains(m.id);
                             return GuideCell(
+                              flush: true,
                               key: ValueKey('dex-${m.id}'),
                               image: DexArt.official(m.id),
                               name: '${m.name(lang)}\n${m.no}',
@@ -711,19 +712,24 @@ class _TabStrip extends StatelessWidget {
             child: InkWell(
               key: ValueKey('dex-tab-$i'),
               onTap: () => onSelect(i),
-              child: Container(
+              child: SizedBox(
                 height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: i == selected ? Gp.ink : Colors.transparent, width: 2)),
-                ),
-                child: Text(
-                  l,
-                  style: TextStyle(
-                    fontSize: Gp.t14,
-                    fontWeight: i == selected ? FontWeight.w700 : FontWeight.w400,
-                    color: i == selected ? Gp.ink : Gp.muted,
-                  ),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          l,
+                          style: TextStyle(
+                            fontSize: Gp.t14,
+                            fontWeight: i == selected ? FontWeight.w700 : FontWeight.w400,
+                            color: i == selected ? Gp.ink : Gp.muted,
+                          ),
+                        ),
+                      ),
+                    ),
+                    TabLine(on: i == selected, width: 32),
+                  ],
                 ),
               ),
             ),

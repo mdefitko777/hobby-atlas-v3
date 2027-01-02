@@ -28,7 +28,11 @@ class ProductTile extends StatelessWidget {
     this.imageWidth,
     this.imageAspect = 1,
     this.titleLines = 2,
+    this.flush = false,
   });
+
+  /// 격자에 붙여 놓는 칸 — 사진은 모서리 · 테두리 없이 칸 끝까지, 글자만 안으로 들인다
+  final bool flush;
 
   final String image;
   final String title;
@@ -58,7 +62,7 @@ class ProductTile extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          PhotoThumb(image),
+          PhotoThumb(image, radius: flush ? 0 : Gp.radius, edge: !flush),
           if (marks != null) Positioned.fill(child: marks!),
           if (id != null)
             Positioned.fill(
@@ -67,7 +71,7 @@ class ProductTile extends StatelessWidget {
                   builder: (context) => isPaneSelected(context, id)
                       ? DecoratedBox(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(Gp.radius),
+                            borderRadius: BorderRadius.circular(flush ? 0 : Gp.radius),
                             border: Border.all(color: Gp.accent, width: 2.5),
                           ),
                         )
@@ -80,6 +84,7 @@ class ProductTile extends StatelessWidget {
     );
     final lineH = _titleLineHeight(context);
     Widget card(int lines, {required bool bounded}) {
+      Widget inset(Widget w) => flush ? Padding(padding: const EdgeInsets.only(left: 8, right: 4), child: w) : w;
       final name = KeepWordsText(
         title,
         maxLines: lines,
@@ -93,22 +98,26 @@ class ProductTile extends StatelessWidget {
           photo,
           const SizedBox(height: _titleGap),
           // 높이가 정해진 칸에서는 어림이 조금 틀려도 넘치지 않게 (글자는 칸 끝에서 잘린다)
-          if (bounded) Flexible(child: name) else name,
+          if (bounded) Flexible(child: inset(name)) else inset(name),
           if (subtitle.isNotEmpty) ...[
             const SizedBox(height: 3),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+            inset(
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Gp.t12, color: Gp.muted),
+              ),
             ),
           ],
           if (note.isNotEmpty)
-            Text(
-              note,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: Gp.t11, color: Gp.faint),
+            inset(
+              Text(
+                note,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Gp.t11, color: Gp.faint),
+              ),
             ),
         ],
       );

@@ -475,9 +475,12 @@ class CircleThumb extends StatelessWidget {
 
 /// 둥근 모서리 상품 사진 (회백색 바탕) + 0.5 머리카락 테두리 (Gp.photoEdge — 흰 페이지에 녹지 않게)
 class PhotoThumb extends StatelessWidget {
-  const PhotoThumb(this.image, {super.key, this.radius = Gp.radius});
+  const PhotoThumb(this.image, {super.key, this.radius = Gp.radius, this.edge = true});
   final String image;
   final double radius;
+
+  /// 머리카락 줄 테두리 (격자에 붙여 놓는 칸은 없이)
+  final bool edge;
 
   @override
   Widget build(BuildContext context) {
@@ -485,6 +488,7 @@ class PhotoThumb extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: ColoredBox(color: Gp.soft, child: AppImage(image, nextOnError: true)),
     );
+    if (!edge) return photo;
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(

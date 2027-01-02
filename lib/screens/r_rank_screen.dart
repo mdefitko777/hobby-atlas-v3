@@ -6,10 +6,10 @@
 //
 // ┌──────── 디자인 가이드 대응표: R-K 순위 ─────────────────────────────────────────┐
 // │ 번호  │ Flutter 위젯명     │ 비즈니스 명칭(한글)                                   │ 원칙(P번호) │
-// │ RK-1  │ UnderlineTab ×4   │ 공격 · 방어 · 뽑기 추천 · 목표                          │ P04 │
+// │ RK-1  │ UnderlineTab ×2   │ 공격 · 방어 (뽑기 추천 · 목표는 하트 화면 HT-8 이 이 화면을 끼워 보인다) │ P04 │
 // │ RK-2  │ _SetLogos         │ 탄 고르기: 공식 로고, 여러 개 (끈 탄은 흐리게)              │ P01 · P04 │
 // │ RK-3  │ _AttackOptions    │ 상대(포켓몬 · 타입 · 상성 없음) · 룰렛(최소–최대) · 기믹 켜고 끄기  │ P04 · P01 │
-// │ RK-4  │ _Podium · _BlowRow │ 공격 순위: 1–3위 크게, 그 아래 끝까지. 내려 읽으면 고른 것이 한 줄로 │ P06 · P10 │
+// │ RK-4  │ _BlowRow          │ 공격 순위 한 줄씩 끝까지. 내려 읽으면 고른 것이 한 줄로 │ P06 · P10 │
 // │ RK-5  │ _WallRow          │ 방어 순위: 3턴을 가장 잘 싸워도 많이 남는 상대부터 — 치는 순서 · 총피해 · 남은 HP / 리본 = 내 태그로 │ P06 · P10 │
 // │ RK-11 │ IconButton ⚙      │ 배틀 추천과 같이 쓰는 싸움 조건 (r_battle_rules.dart)          │ P04 │
 // │ RK-6  │ _PullRow · _GoalRow │ +n = 새로 이기는 상대 수 · 그 상대들, 그 아래 57 → 29 = 못 이겨도 크게 깎는 태그 / 목표마다 지금 남는 HP ＋ 한 장 → │ P06 · P10 │
@@ -47,8 +47,57 @@ enum RankTab {
   final String label;
 }
 
+/// 제목 줄 오른쪽: ⚙ 배틀 추천과 같이 쓰는 조건(RK-11, 처음 값이 아니면 파랑) · 도움말 — 순위 · 하트 화면이 같이 쓴다
+List<Widget> rankActions(BuildContext context, MzData? d, RankTab tab) {
+  final store = Marks.of(context).store;
+  final plain =
+      MzShared.of(store.mzBattle).isDefault &&
+      !store.tagGoneHidden &&
+      TagFilter.fromJson(store.mzBattle['pool']).count == 0;
+  return [
+    if (d != null)
+      IconButton(
+        key: const Key('rank-settings'),
+        tooltip: tr('설정'),
+        icon: Icon(Icons.settings_outlined, color: plain ? Gp.stageInk : Gp.accent),
+        onPressed: () => openSharedRules(context, d),
+      ),
+    IconButton(
+      key: const Key('rank-help'),
+      tooltip: tr('도움말'),
+      icon: const Icon(Icons.help_outline),
+      onPressed: () => showWhySheet(context, _rankHelp(tab), title: tr(tab.label)),
+    ),
+  ];
+}
+
+List<String> _rankHelp(RankTab tab) => switch (tab) {
+  RankTab.attack => [tr('고른 룰렛 칸이 없는 태그는 그보다 작은 칸으로 계산해요'), tr('포켓몬을 안 고르면 ★5 · ★6 보통 방어로 계산해요'), tr('비공식 추정이에요')],
+  RankTab.defense => [tr('위에 있는 상대는 3턴을 가장 잘 싸워도 HP 가 많이 남아요'), tr('리본을 켜면 내 태그로 3턴 싸운 결과예요'), tr('비공식 추정이에요')],
+  RankTab.pull => [
+    tr('+n = 이 태그가 있으면 새로 이기는 ★5 · ★6 상대 수'),
+    tr('57 → 29 = 아직 못 이기지만 남는 HP 가 이만큼 줄어요'),
+    tr('초록 깃발 = 지금 내 태그로 이길 수 있는 태그'),
+    tr('비공식 추정이에요'),
+  ],
+  RankTab.goal => [
+    tr('좋아요를 누른 태그가 여기에 모여요'),
+    tr('♥ n = 지금 내 태그로 싸우면 남는 HP'),
+    tr('＋ = 있으면 좋은 태그 — 지금 잡을 수 있는 것(초록 깃발)이 먼저예요'),
+    tr('이겨도 볼에 따라 못 잡을 수 있어요'),
+    tr('비공식 추정이에요'),
+  ],
+};
+
 class RankScreen extends StatefulWidget {
-  const RankScreen({super.key});
+  const RankScreen({super.key}) : only = null;
+
+  /// 이 탭의 내용만 — 하트 화면의 뽑기 추천 · 목표 (제목 줄 · 탭 줄은 그 화면이 그린다)
+  const RankScreen.only(RankTab this.only, {super.key});
+  final RankTab? only;
+
+  /// 순위 화면의 탭 — 뽑기 추천 · 목표는 「무엇을 구하나」 라 하트 화면으로 옮겼다 (2027-01-02 주인)
+  static const tabs = [RankTab.attack, RankTab.defense];
 
   @override
   State<RankScreen> createState() => _RankScreenState();
@@ -124,7 +173,7 @@ class _RankScreenState extends State<RankScreen> {
   void _restore(MzData d) {
     final m = Marks.read(context).store.mzRank;
     List<String> strs(Object? v) => [if (v is List) ...v.whereType<String>()];
-    _tab = RankTab.values.where((t) => t.name == m['tab']).firstOrNull ?? RankTab.attack;
+    _tab = widget.only ?? RankScreen.tabs.where((t) => t.name == m['tab']).firstOrNull ?? RankTab.attack;
     _off
       ..clear()
       ..addAll(strs(m['off']));
@@ -145,7 +194,16 @@ class _RankScreenState extends State<RankScreen> {
 
   void _change(VoidCallback f) {
     setState(f); // STATE: 고른 것 바뀜 → 순위 다시
-    Marks.read(context).store.setMzRank({
+    final store = Marks.read(context).store;
+    if (widget.only != null) {
+      // 하트 화면에서는 탄만 고른다 — 순위 화면이 남긴 나머지는 그대로
+      store.setMzRank({
+        ...store.mzRank,
+        'off': [..._off],
+      });
+      return;
+    }
+    store.setMzRank({
       if (_tab != RankTab.attack) 'tab': _tab.name,
       if (_off.isNotEmpty) 'off': [..._off],
       'foe': ?_foe?.tagId,
@@ -198,45 +256,24 @@ class _RankScreenState extends State<RankScreen> {
   @override
   Widget build(BuildContext context) {
     final d = _data;
-    final store = Marks.of(context).store;
-    final plain =
-        MzShared.of(store.mzBattle).isDefault &&
-        !store.tagGoneHidden &&
-        TagFilter.fromJson(store.mzBattle['pool']).count == 0;
+    if (widget.only != null) return d == null ? rankBusy() : _body(d);
     return Scaffold(
-      appBar: AppBar(
-        title: BarTitle(tr('순위')),
-        actions: [
-          // RK-11 배틀 추천과 같이 쓰는 조건 — 처음 값이 아니면 파랑
-          if (d != null)
-            IconButton(
-              key: const Key('rank-settings'),
-              tooltip: tr('설정'),
-              icon: Icon(Icons.settings_outlined, color: plain ? Gp.muted : Gp.accent),
-              onPressed: () => openSharedRules(context, d),
-            ),
-          IconButton(
-            key: const Key('rank-help'),
-            tooltip: tr('도움말'),
-            icon: Icon(Icons.help_outline, color: Gp.muted),
-            onPressed: () => showWhySheet(context, _help(), title: tr(_tab.label)),
-          ),
-        ],
-      ),
+      appBar: stageAppBar(title: BarTitle(tr('순위')), actions: [...rankActions(context, d, _tab)]),
       body: d == null
           ? rankBusy()
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                StageBand(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Row(
                       children: [
-                        for (final t in RankTab.values)
+                        for (final t in RankScreen.tabs)
                           UnderlineTab(
                             key: ValueKey('rank-tab-${t.name}'),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                             label: tr(t.label),
                             selected: _tab == t,
                             onTap: () => _pickTab(t),
@@ -265,24 +302,6 @@ class _RankScreenState extends State<RankScreen> {
     _searching = false;
   }
 
-  List<String> _help() => switch (_tab) {
-    RankTab.attack => [tr('고른 룰렛 칸이 없는 태그는 그보다 작은 칸으로 계산해요'), tr('포켓몬을 안 고르면 ★5 · ★6 보통 방어로 계산해요'), tr('비공식 추정이에요')],
-    RankTab.defense => [tr('위에 있는 상대는 3턴을 가장 잘 싸워도 HP 가 많이 남아요'), tr('리본을 켜면 내 태그로 3턴 싸운 결과예요'), tr('비공식 추정이에요')],
-    RankTab.pull => [
-      tr('+n = 이 태그가 있으면 새로 이기는 ★5 · ★6 상대 수'),
-      tr('57 → 29 = 아직 못 이기지만 남는 HP 가 이만큼 줄어요'),
-      tr('초록 깃발 = 지금 내 태그로 이길 수 있는 태그'),
-      tr('비공식 추정이에요'),
-    ],
-    RankTab.goal => [
-      tr('좋아요를 누른 태그가 여기에 모여요'),
-      tr('♥ n = 지금 내 태그로 싸우면 남는 HP'),
-      tr('＋ = 있으면 좋은 태그 — 지금 잡을 수 있는 것(초록 깃발)이 먼저예요'),
-      tr('이겨도 볼에 따라 못 잡을 수 있어요'),
-      tr('비공식 추정이에요'),
-    ],
-  };
-
   Widget _body(MzData d) {
     final store = Marks.of(context).store;
     final pool = _poolOf(d, store);
@@ -294,6 +313,16 @@ class _RankScreenState extends State<RankScreen> {
       RankTab.goal => _goal(d, pool, store, wide),
     };
   }
+
+  /// 색 띠 위 고르는 것 (탄 로고 · 공격 조건). 넓은 화면에서는 왼쪽 칸 안의 둥근 판
+  Widget _band(Widget child) => isSplitWidth(context)
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: StageBand(radius: Gp.radius, child: child),
+        )
+      : StageBand(child: child);
+
+  Widget _logoBand(MzData d) => _band(Padding(padding: const EdgeInsets.only(bottom: 10), child: _logos(d)));
 
   Widget _logos(MzData d) => _SetLogos(
     sets: _sets(d),
@@ -316,8 +345,8 @@ class _RankScreenState extends State<RankScreen> {
 
   Widget _box(Widget w) => SliverToBoxAdapter(child: w);
 
-  /// 순위 머리: 🔍 · 리본 · 필터. 찾는 동안은 검색창 (태그 도감과 같은 방식)
-  Widget _head(RankPool pool, UserStore store, {required bool mine, required VoidCallback onMine}) {
+  /// 순위 머리: ([lead] 기믹) · 🔍 · 리본 · 필터. 찾는 동안은 검색창 (태그 도감과 같은 방식)
+  Widget _head(RankPool pool, UserStore store, {required bool mine, required VoidCallback onMine, Widget? lead}) {
     final close = ToolIcon(
       key: const Key('rank-search-toggle'),
       icon: _searching ? Icons.close : Icons.search,
@@ -345,12 +374,12 @@ class _RankScreenState extends State<RankScreen> {
         ),
       );
     }
-    return SectionHeader(
-      tr('순위'),
-      padding: rankHeadPad,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gp.gutter - 6, 6, 8, 2),
+      child: Row(
         children: [
+          ?lead,
+          const Spacer(),
           close,
           RankMineButton(key: const Key('rank-mine'), on: mine, onTap: onMine),
           _filterButton(pool.cards, store),
@@ -406,49 +435,59 @@ class _RankScreenState extends State<RankScreen> {
       scale: pool.scale,
       hp: hp,
     );
-    final podium = !_searching && rows.length >= 3;
-    final rest = podium ? rows.sublist(3) : rows;
-    final options = Column(
+    final options = KeyedSubtree(
       key: _optionsKey,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _logos(d),
-        _AttackOptions(
-          foe: foeCard,
-          types: _types,
-          roll: _roll,
-          gims: _gims,
-          onFoe: () async {
-            final c = await pickMzTag(context, d.battleFoes, title: tr('상대'), sets: d.kr.sets);
-            if (c == null || !mounted) return;
-            _change(() {
-              _foe = c;
-              _types.clear();
-            });
-          },
-          onType: (t) => _change(() {
-            _foe = null;
-            if (!_types.remove(t)) {
-              if (_types.length >= 2) _types.removeAt(0);
-              _types.add(t);
-            }
-          }),
-          onNone: () => _change(() {
-            _foe = null;
-            _types.clear();
-          }),
-          onRoll: (r) => _change(() => _roll = r),
-          onGim: (g) => _change(() => _gims.contains(g) ? _gims.remove(g) : _gims.add(g)),
+      child: _band(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _logos(d),
+            _AttackOptions(
+              foe: foeCard,
+              types: _types,
+              roll: _roll,
+              onFoe: () async {
+                final c = await pickMzTag(context, d.battleFoes, title: tr('상대'), sets: d.kr.sets);
+                if (c == null || !mounted) return;
+                _change(() {
+                  _foe = c;
+                  _types.clear();
+                });
+              },
+              onType: (t) => _change(() {
+                _foe = null;
+                if (!_types.remove(t)) {
+                  if (_types.length >= 2) _types.removeAt(0);
+                  _types.add(t);
+                }
+              }),
+              onNone: () => _change(() {
+                _foe = null;
+                _types.clear();
+              }),
+              onRoll: (r) => _change(() => _roll = r),
+            ),
+          ],
         ),
-      ],
+      ),
     );
     final list = [
-      _box(_head(pool, store, mine: _mineAttack, onMine: () => _change(() => _mineAttack = !_mineAttack))),
+      _box(
+        _head(
+          pool,
+          store,
+          mine: _mineAttack,
+          onMine: () => _change(() => _mineAttack = !_mineAttack),
+          lead: _GimmickToggles(
+            gims: _gims,
+            onGim: (g) => _change(() => _gims.contains(g) ? _gims.remove(g) : _gims.add(g)),
+          ),
+        ),
+      ),
       if (rows.isEmpty) _box(_none(d)),
-      if (podium) _box(_Podium(pool: pool, rows: rows.take(3).toList(), hp: hp, onTap: open)),
       SliverList.builder(
-        itemCount: rest.length,
-        itemBuilder: (context, i) => _BlowRow(pool: pool, rank: rest[i].$1, blow: rest[i].$2, hp: hp, onTap: open),
+        itemCount: rows.length,
+        itemBuilder: (context, i) => _BlowRow(pool: pool, rank: rows[i].$1, blow: rows[i].$2, hp: hp, onTap: open),
       ),
     ];
     if (wide) {
@@ -505,7 +544,7 @@ class _RankScreenState extends State<RankScreen> {
       return _withDetail(
         wide,
         [
-          _box(_logos(d)),
+          _box(_logoBand(d)),
           _box(_head(pool, store, mine: mine, onMine: () => _change(() => _mineDefense = !_mineDefense))),
           if (mine && pool.own.isEmpty)
             _box(EmptyView(message: tr('구매함에 메자스타 태그를 넣으면 추천해 드려요')))
@@ -560,7 +599,7 @@ class _RankScreenState extends State<RankScreen> {
       return _withDetail(
         wide,
         [
-          _box(_logos(d)),
+          _box(_logoBand(d)),
           _box(SectionHeader(tr('추천'), padding: rankHeadPad, trailing: _filterButton(pool.cards, store))),
           if (v == null)
             _box(rankBusy())
@@ -601,7 +640,7 @@ class _RankScreenState extends State<RankScreen> {
       builder: (context, v) => _withDetail(
         wide,
         [
-          _box(_logos(d)),
+          _box(_logoBand(d)),
           _box(const SizedBox(height: 8)),
           if (v == null) _box(rankBusy()),
           SliverList.builder(
@@ -691,28 +730,17 @@ class _AttackOptions extends StatelessWidget {
     required this.foe,
     required this.types,
     required this.roll,
-    required this.gims,
     required this.onFoe,
     required this.onType,
     required this.onNone,
     required this.onRoll,
-    required this.onGim,
   });
   final TagCard? foe;
   final List<String> types;
   final int roll;
-  final Set<MzGimmick> gims;
   final VoidCallback onFoe, onNone;
   final ValueChanged<String> onType;
   final ValueChanged<int> onRoll;
-  final ValueChanged<MzGimmick> onGim;
-
-  static const _gimmickNames = {
-    MzGimmick.mega: 'Mega Evolution',
-    MzGimmick.dynamax: 'Dynamax',
-    MzGimmick.zMove: 'Z-Move',
-    MzGimmick.tag: 'Tag Move',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -721,25 +749,13 @@ class _AttackOptions extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          tr('상대'),
-          padding: rankHeadPad.copyWith(right: Gp.gutter),
-          trailing: _Toggle(
-            key: const Key('rank-none'),
-            on: none,
-            onTap: onNone,
-            child: Text(
-              tr('상성 없음'),
-              style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w600, color: none ? Gp.accent : Gp.muted),
-            ),
-          ),
-        ),
+        const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gp.gutter),
           child: Row(
             children: [
-              SizedBox.square(
-                dimension: 112,
+              SizedBox(
+                width: 112,
                 child: TagTile(
                   card: foe,
                   tapKey: const Key('rank-foe'),
@@ -765,38 +781,26 @@ class _AttackOptions extends StatelessWidget {
             ],
           ),
         ),
-        SectionHeader(
-          tr('룰렛'),
-          padding: rankHeadPad.copyWith(right: Gp.gutter),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Gp.gutter - 4, 4, 6, 8),
+          child: Row(
             children: [
-              for (final e in _gimmickNames.entries) ...[
-                const SizedBox(width: 6),
-                _Toggle(
-                  key: ValueKey('rank-gim-${e.key.name}'),
-                  on: gims.contains(e.key),
-                  onTap: () => onGim(e.key),
-                  child: ColorFiltered(
-                    colorFilter: gims.contains(e.key)
-                        ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
-                        : greyFilter,
-                    child: Opacity(
-                      opacity: gims.contains(e.key) ? 1 : 0.4,
-                      child: gimmickIcon(e.value, size: 28) ?? const SizedBox.shrink(),
-                    ),
+              for (final r in mzRolls) Expanded(child: _rollCell(r)),
+              _Toggle(
+                key: const Key('rank-none'),
+                on: none,
+                onTap: onNone,
+                child: Text(
+                  tr('상성 없음'),
+                  style: TextStyle(
+                    fontSize: Gp.t12,
+                    fontWeight: none ? FontWeight.w700 : FontWeight.w400,
+                    color: none ? Gp.stageInk : Gp.stageMuted,
                   ),
                 ),
-              ],
+              ),
             ],
           ),
-        ),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: Gp.gutter),
-          padding: const EdgeInsets.all(3),
-          height: 50,
-          decoration: BoxDecoration(color: Gp.soft, borderRadius: BorderRadius.circular(Gp.radius)),
-          child: Row(children: [for (final r in mzRolls) Expanded(child: _rollCell(r))]),
         ),
       ],
     );
@@ -815,10 +819,14 @@ class _AttackOptions extends StatelessWidget {
         height: 38,
         child: Center(
           child: Container(
-            padding: const EdgeInsets.all(2),
+            padding: const EdgeInsets.all(1.5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(Gp.rSmall),
-              border: Border.all(color: on ? Gp.accent : Colors.transparent, width: 2),
+              // 띠 위에서는 흰 테두리, 고른 것은 짙은 테두리
+              border: Border.all(
+                color: on ? Gp.stageInk : Colors.white.withValues(alpha: faded ? 0.3 : 0.9),
+                width: on ? 2 : 1,
+              ),
             ),
             child: Opacity(opacity: faded ? 0.4 : 1, child: typeIcon(t, size: 26)),
           ),
@@ -837,36 +845,68 @@ class _AttackOptions extends StatelessWidget {
         key: ValueKey('rank-roll-$r'),
         behavior: HitTestBehavior.opaque,
         onTap: () => onRoll(r),
-        child: Container(
-          alignment: Alignment.center,
-          // 최소 · 최대 글자 칸은 상자 없이 파란 글자 + 밑줄 (2026-12-28 주인), 동전 칸은 그대로
-          decoration: word.isNotEmpty
-              ? null
-              : BoxDecoration(
-                  color: on ? Gp.bg : null,
-                  borderRadius: BorderRadius.circular(Gp.radius - 2),
-                  border: Border.all(color: on ? Gp.accent : Colors.transparent, width: 2),
-                ),
-          child: word.isEmpty
-              ? Opacity(opacity: on ? 1 : 0.6, child: RouletteCoin(r, size: 28))
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    word,
-                    style: TextStyle(
-                      fontSize: Gp.t12,
-                      fontWeight: FontWeight.w700,
-                      color: on ? Gp.accent : Gp.muted,
-                      decoration: on ? TextDecoration.underline : null,
-                      decorationColor: Gp.accent,
-                      decorationThickness: 2,
+        child: SizedBox(
+          height: 44,
+          child: Center(
+            child: word.isNotEmpty
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      word,
+                      style: TextStyle(
+                        fontSize: Gp.t12,
+                        fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                        color: on ? Gp.stageInk : Gp.stageMuted,
+                      ),
                     ),
+                  )
+                : Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: on ? Gp.stageInk : Colors.transparent, width: 2),
+                    ),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: RouletteCoin(r, size: 26)),
                   ),
-                ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// RK-3b 쓸 기믹 켜고 끄기 — 공식 아이콘, 끄면 회색
+class _GimmickToggles extends StatelessWidget {
+  const _GimmickToggles({required this.gims, required this.onGim});
+  final Set<MzGimmick> gims;
+  final ValueChanged<MzGimmick> onGim;
+
+  static const _names = {
+    MzGimmick.mega: 'Mega Evolution',
+    MzGimmick.dynamax: 'Dynamax',
+    MzGimmick.zMove: 'Z-Move',
+    MzGimmick.tag: 'Tag Move',
+  };
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final e in _names.entries)
+        _Toggle(
+          key: ValueKey('rank-gim-${e.key.name}'),
+          on: gims.contains(e.key),
+          onTap: () => onGim(e.key),
+          child: ColorFiltered(
+            colorFilter: gims.contains(e.key) ? const ColorFilter.mode(Colors.transparent, BlendMode.dst) : greyFilter,
+            child: Opacity(
+              opacity: gims.contains(e.key) ? 1 : 0.4,
+              child: gimmickIcon(e.value, size: 26) ?? const SizedBox.shrink(),
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 /// 켜고 끄기 (틀 없음 — 안의 글자 · 아이콘이 켠 것을 보인다)
@@ -889,7 +929,7 @@ class _Toggle extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 34),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 7),
             child: Center(widthFactor: 1, child: child),
           ),
         ),
@@ -970,66 +1010,6 @@ List<Widget> _blowMarks(MzBlow b, TagCard c) => [
   if (b.strike.roulette > 0) RouletteCoin(b.strike.roulette, size: 24),
 ];
 
-class _Podium extends StatelessWidget {
-  const _Podium({required this.pool, required this.rows, required this.hp, required this.onTap});
-  final RankPool pool;
-  final List<(int, MzBlow)> rows;
-
-  /// 0 = 포켓몬을 안 골랐다 (% 없음)
-  final double hp;
-  final ValueChanged<MzBlow> onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Gp.gutter, 0, Gp.gutter, 10),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (i, (rank, b)) in rows.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: _pod(rank, b, pool.cardOf(b.by))),
-        ],
-      ],
-    ),
-  );
-
-  Widget _pod(int rank, MzBlow b, TagCard c) => InkWell(
-    key: ValueKey('rank-row-${c.tagId}'),
-    borderRadius: BorderRadius.circular(Gp.radius),
-    onTap: () => onTap(b),
-    child: Column(
-      children: [
-        AspectRatio(
-          aspectRatio: 1,
-          child: RankPic(c, height: double.infinity, number: rank, missing: !pool.ownIds.contains(c.tagId)),
-        ),
-        const SizedBox(height: 6),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              RankHit(b.damage, size: 26, calc: calcLines(b.strike, scale: b.scale)),
-              if (hp > 0) Text(' ${(b.damage / hp * 100).round()}%', style: rankSmall),
-            ],
-          ),
-        ),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 5,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            typeIcon(b.strike.move.type, size: 22),
-            if (b.strike.second case final s?) typeIcon(s.move.type, size: 22),
-            ..._blowMarks(b, c),
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
 class _BlowRow extends StatelessWidget {
   const _BlowRow({required this.pool, required this.rank, required this.blow, required this.hp, required this.onTap});
   final RankPool pool;
@@ -1059,7 +1039,7 @@ class _BlowRow extends StatelessWidget {
                   style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.muted),
                 ),
               ),
-              RankPic(c, width: 62, height: 50, missing: !pool.ownIds.contains(c.tagId)),
+              RankPic(c, width: 72, height: 46),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1074,11 +1054,23 @@ class _BlowRow extends StatelessWidget {
                         ],
                         const SizedBox(width: 6),
                         Expanded(
-                          child: Text(
-                            moveLabel(c, blow.strike.move),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  moveLabel(c, blow.strike.move),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: Gp.t14, color: Gp.ink),
+                                ),
+                              ),
+                              // 가진 태그 = 초록 ✓ (없는 태그에 빨간 표시를 붙이지 않는다)
+                              if (pool.ownIds.contains(c.tagId))
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 4),
+                                  child: Icon(Icons.check, size: Gp.iS, color: Gp.own, semanticLabel: tr('구매함')),
+                                ),
+                            ],
                           ),
                         ),
                         for (final w in _blowMarks(blow, c)) Padding(padding: const EdgeInsets.only(left: 3), child: w),
@@ -1122,7 +1114,15 @@ class _WallRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: Gp.gutter, vertical: 9),
           child: Row(
             children: [
-              RankPic(c, width: 84, height: 84, number: rank),
+              SizedBox(
+                width: 30,
+                child: Text(
+                  '$rank',
+                  maxLines: 1,
+                  style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: Gp.muted),
+                ),
+              ),
+              RankPic(c, width: 84, height: 54),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

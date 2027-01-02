@@ -316,7 +316,6 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                 onPressed: () => Navigator.maybePop(context),
                 icon: Icon(Icons.arrow_back, color: Gp.ink),
               ),
-              if (_scope case final sc?) _scopeChip(sc),
               Expanded(
                 child: GpSearchBar(
                   controller: _controller,
@@ -327,18 +326,21 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
                   onCamera: widget.onCamera,
                 ),
               ),
-              const SizedBox(width: 4),
-              tools,
             ],
           ),
         ),
         header,
+        // 범위 · 아이콘은 아래 줄 — 검색창에 한 줄을 다 쓴다 (글자가 한두 자만 보였다, 2027-01-02)
+        Padding(
+          padding: const EdgeInsets.only(left: Gp.gutter, right: 8),
+          child: Row(children: [if (_scope case final sc?) _scopeChip(sc), const Spacer(), tools]),
+        ),
         body,
       ],
     );
   }
 
-  /// B-26 검색창 왼쪽 범위 표시 — 로고(없으면 아이콘) + 이름 + × (캡슐 없이 글자만)
+  /// B-26 검색창 아래 범위 표시 — 로고(없으면 아이콘) + 이름 + × (캡슐 없이 글자만)
   Widget _scopeChip(SearchScope sc) => Padding(
     padding: const EdgeInsets.only(right: 4),
     child: Row(
@@ -601,6 +603,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
         key: const ValueKey('all'),
         tools: _tools,
         title: tr('전체 상품'),
+        titleRow: false,
         subtitle: tr(channelOf(channel).label),
         kits: kits,
         sectionOf: (s.data ?? const []).isEmpty ? null : bladerSectionOf(context, s.data!, kits, widget.loaders),
@@ -613,6 +616,7 @@ class _SearchScreenState extends State<SearchScreen> with ChannelScope {
       key: const ValueKey('all'),
       tools: _tools,
       title: tr('전체 상품'),
+      titleRow: false, // 위 탭 「전체」 와 같은 말
       subtitle: channel == allChannelId ? '' : tr(channelOf(channel).label),
       kits: kits,
       loaders: widget.loaders,

@@ -77,24 +77,32 @@ String calcLines(MzStrike strike, {double scale = 1, int bonus = 0}) => [
 
 /// 총피해 — 큰 빨간 숫자. 누르면 턴마다 나눈 것 ([totalCalc]) 이 말풍선으로 (2027-01-02 주인: 작은 글은 숨긴다)
 class TotalHit extends StatelessWidget {
-  const TotalHit(this.plan, {super.key, this.size = Gp.t19});
+  const TotalHit(this.plan, {super.key, this.size = Gp.t19, this.label = true, this.tight = false});
   final MzPlan plan;
+
+  /// 앞에 「총피해」 — 줄마다 되풀이되는 곳에서는 숫자만
+  final bool label;
+
+  /// 숫자 줄 안에서 — 옆 숫자와 높이 · 간격을 맞춘다
+  final bool tight;
   final double size;
 
   @override
   Widget build(BuildContext context) => Text.rich(
     TextSpan(
       children: [
-        TextSpan(
-          text: '${tr('총피해')} ',
-          style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w600, color: Gp.muted),
-        ),
+        if (label)
+          TextSpan(
+            text: '${tr('총피해')} ',
+            style: TextStyle(fontSize: Gp.t12, fontWeight: FontWeight.w600, color: Gp.muted),
+          ),
         // 누르는 곳은 빨간 숫자만 — 줄 전체를 잡으면 카드(순서 · 상세)를 누르려다 말풍선이 뜬다
         WidgetSpan(
           alignment: PlaceholderAlignment.baseline,
           baseline: TextBaseline.alphabetic,
           child: CalcTip(
             totalCalc(plan),
+            padding: tight ? EdgeInsets.zero : const EdgeInsets.fromLTRB(2, 6, 10, 6),
             child: Text(
               '${plan.total}',
               maxLines: 1,
@@ -115,8 +123,9 @@ class TotalHit extends StatelessWidget {
 
 /// 누르면 계산식이 숫자 위에 말풍선으로 — 밖을 누르거나 조금 지나면 닫힌다
 class CalcTip extends StatelessWidget {
-  const CalcTip(this.message, {super.key, required this.child});
+  const CalcTip(this.message, {super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(2, 6, 10, 6)});
   final String message;
+  final EdgeInsets padding;
   final Widget child;
 
   @override
@@ -132,7 +141,7 @@ class CalcTip extends StatelessWidget {
       color: Gp.bg,
       fontFeatures: const [FontFeature.tabularFigures()],
     ),
-    child: Padding(padding: const EdgeInsets.fromLTRB(2, 6, 10, 6), child: child),
+    child: Padding(padding: padding, child: child),
   );
 }
 

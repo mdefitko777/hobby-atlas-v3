@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'feedback.dart' show navClearance;
 import 'tiles.dart' show KeepWordsText, categoryGridGap, categoryNameExtent, keepWords;
 import 'images.dart' show AppImage;
+import 'sections.dart' show StageBand, TabLine;
 
 /// 왼쪽 묶음 목록 너비 — 묶음 이름이 두 줄 안에 든다 (한 줄 한글 7자 안팎)
 const sideDirWidth = 108.0;
@@ -19,15 +20,20 @@ const sideCellMinWidth = 80.0;
 
 /// 오른쪽 칸 격자 재기 — 열 수 · 칸 너비 · 칸 높이(정사각 그림 + 이름 두 줄). 분류 칸 · 도감 칸이 같은 크기
 class SideGrid {
-  const SideGrid._(this.cols, this.cellW, this.nameExtent);
+  const SideGrid._(this.cols, this.cellW, this.nameExtent, this.flush);
 
   /// [width] = 오른쪽 칸 자리 너비, [open] = 묶음 목록이 펴짐 (폰에서 3칸, 접히면 4칸)
-  factory SideGrid.of(BuildContext context, double width, {required bool open}) {
-    final inner = width - pad * 2;
+  /// [flush] = 그림을 칸 끝까지 붙여 놓는다 (도감 칸 — 옆 여백 · 모서리 없이)
+  factory SideGrid.of(BuildContext context, double width, {required bool open, bool flush = false}) {
+    final inner = flush ? width : width - pad * 2;
+    final gap = flush ? _flushGap : categoryGridGap;
     final cols = (inner / sideCellMinWidth).floor().clamp(open ? 3 : 4, 8);
-    final cellW = (inner - categoryGridGap * (cols - 1)) / cols;
-    return SideGrid._(cols, cellW, categoryNameExtent(context, cellW));
+    final cellW = (inner - gap * (cols - 1)) / cols;
+    return SideGrid._(cols, cellW, categoryNameExtent(context, cellW), flush);
   }
+
+  static const _flushGap = 3.0;
+  final bool flush;
 
   /// 격자 옆 여백
   static const pad = 12.0;
@@ -42,14 +48,14 @@ class SideGrid {
 
   SliverGridDelegate get delegate => SliverGridDelegateWithFixedCrossAxisCount(
     crossAxisCount: cols,
-    mainAxisSpacing: categoryGridGap + 4,
-    crossAxisSpacing: categoryGridGap,
+    mainAxisSpacing: flush ? 6 : categoryGridGap + 4,
+    crossAxisSpacing: flush ? _flushGap : categoryGridGap,
     mainAxisExtent: imageHeight + nameExtent,
   );
 
   /// 칸 격자 한 덩이 (그릴 때만 칸을 만든다)
   Widget sliver(int count, IndexedWidgetBuilder cell) => SliverPadding(
-    padding: const EdgeInsets.fromLTRB(pad, 4, pad, 0),
+    padding: flush ? const EdgeInsets.only(top: _flushGap) : const EdgeInsets.fromLTRB(pad, 4, pad, 0),
     sliver: SliverGrid(
       gridDelegate: delegate,
       delegate: SliverChildBuilderDelegate(cell, childCount: count),
@@ -70,34 +76,44 @@ class SidePane {
   bool get horizontal => _horizontal;
   final bool _horizontal;
 
-  /// 머리 줄: ≡ 손잡이 · 제목 · [actions] (? · 공유 …)
-  Widget head(String title, {List<Widget> actions = const []}) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    child: Row(
-      children: [
-        // 가로 줄일 때는 접고 펼 목록이 없어 손잡이도 없다
-        if (_horizontal)
-          const SizedBox(width: 12)
-        else
-          IconButton(
-            key: _handleKey,
-            tooltip: open ? tr('묶음 축소') : tr('묶음 확장'),
-            visualDensity: VisualDensity.compact,
-            onPressed: _toggle,
-            icon: Icon(open ? Icons.menu_open : Icons.menu, size: Gp.iM, color: Gp.muted),
-          ),
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700),
-          ),
+  /// 머리 줄: 색 띠 위에 ≡ 손잡이 · 제목 · [actions] (? · 공유 …). 제목이 없으면 도구뿐이라 띠도 없다
+  Widget head(String title, {List<Widget> actions = const []}) {
+    final band = title.isNotEmpty;
+    final row = SizedBox(
+      height: headHeight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          children: [
+            // 가로 줄일 때는 접고 펼 목록이 없어 손잡이도 없다
+            if (_horizontal)
+              const SizedBox(width: 12)
+            else
+              IconButton(
+                key: _handleKey,
+                tooltip: open ? tr('묶음 축소') : tr('묶음 확장'),
+                visualDensity: VisualDensity.compact,
+                onPressed: _toggle,
+                icon: Icon(open ? Icons.menu_open : Icons.menu, size: Gp.iM, color: band ? Gp.stageInk : Gp.muted),
+              ),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: band ? Gp.stageInk : Gp.ink),
+              ),
+            ),
+            ...actions,
+          ],
         ),
-        ...actions,
-      ],
-    ),
-  );
+      ),
+    );
+    return band ? StageBand(child: row) : row;
+  }
+
+  /// 머리 띠 높이 = 묶음 목록의 로고 한 줄 높이 (나란히 서면 한 띠가 된다)
+  static const headHeight = 60.0;
 }
 
 /// 왼쪽 묶음 목록([rows] = [SideDirHead] · [SideDirItem]) + 오른쪽 칸 자리([pane]). 오른쪽으로 밀면 펴고 왼쪽으로 밀면 접는다
@@ -230,12 +246,10 @@ class _SideDirectoryState extends State<SideDirectory> with SingleTickerProvider
                     maxWidth: sideDirWidth,
                     child: DecoratedBox(
                       key: widget.directoryKey,
-                      decoration: BoxDecoration(
-                        border: Border(right: BorderSide(color: Gp.line)),
-                      ),
+                      decoration: BoxDecoration(color: Gp.soft),
                       // 한 번에 다 만든다 (작품 60개 안팎) — 고른 줄이 아래에 있어도 처음에 보이게 [SideDirItem]
                       child: SingleChildScrollView(
-                        padding: EdgeInsets.only(top: 4, bottom: navClearance(context)),
+                        padding: EdgeInsets.only(bottom: navClearance(context)),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.rows),
                       ),
                     ),
@@ -370,7 +384,7 @@ class _SideDirItemState extends State<SideDirItem> {
     style: TextStyle(
       fontSize: Gp.t14,
       fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-      color: selected ? Gp.accent : Gp.ink,
+      color: selected ? Gp.stageInk : Gp.ink,
     ),
   );
 
@@ -459,14 +473,9 @@ class _SideDirItemState extends State<SideDirItem> {
                       ),
               ),
             ),
-            Container(
-              width: 24,
-              height: 3,
-              margin: const EdgeInsets.only(bottom: 4),
-              decoration: BoxDecoration(
-                color: selected ? Gp.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: TabLine(on: selected, width: 24),
             ),
           ],
         ),
@@ -489,9 +498,8 @@ class _SideDirItemState extends State<SideDirItem> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
           decoration: BoxDecoration(
-            // 로고는 글자색으로 고른 것을 보일 수 없어 옅은 바탕도
-            color: selected && widget.image.isNotEmpty ? Gp.accent.withValues(alpha: 0.08) : null,
-            border: Border(left: BorderSide(color: selected ? Gp.accent : Colors.transparent, width: 3)),
+            // 고른 묶음 = 색 띠의 왼쪽 끝 색 — 오른쪽 머리 띠([SidePane.head])와 한 줄로 이어진다
+            color: selected ? Gp.p.stageA : null,
           ),
           child: widget.image.isEmpty || widget.photo
               ? _name(selected)

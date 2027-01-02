@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import 'images.dart';
+import 'sections.dart' show TabLine;
 import 'toolbar.dart' show ToolIcon;
 
 /// 큰 탭 하나 — [image] 가 있으면 로고 그림만, 없으면 [icon] + [label]
@@ -152,12 +153,7 @@ class MainTabItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 5),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                height: 2,
-                width: on && underline ? (logo ? 40 : 24) : 0,
-                color: Gp.accent,
-              ),
+              TabLine(on: on && underline, width: logo ? 40 : 24),
             ],
           ),
         ),

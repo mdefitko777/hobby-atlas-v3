@@ -12,6 +12,7 @@ import 'package:hobby_atlas/logic/mezastar_rank.dart';
 import 'package:hobby_atlas/marks.dart';
 import 'package:hobby_atlas/models.dart' show CollectStatus;
 import 'package:hobby_atlas/screens/r_rank_parts.dart';
+import 'package:hobby_atlas/screens/r_heart_screen.dart';
 import 'package:hobby_atlas/screens/r_rank_screen.dart';
 import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter;
 import 'package:hobby_atlas/screens/r_mezastar_tools.dart' show MzData, fighterOf, loadMzData;
@@ -92,7 +93,12 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _pump(WidgetTester tester, UserStore store, {Size size = const Size(390, 1500)}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  UserStore store, {
+  Size size = const Size(390, 1500),
+  Widget home = const RankScreen(),
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -104,7 +110,7 @@ Future<void> _pump(WidgetTester tester, UserStore store, {Size size = const Size
         store: store,
         child: PaneHost(child: child!),
       ),
-      home: const RankScreen(),
+      home: home,
     ),
   );
   await _settle(tester);
@@ -342,13 +348,18 @@ void main() {
       expect(store.mzRank['gims'], isNot(contains('mega')));
 
       // 1–3위 그림 줄에서 불꽃(칠색조)이 첫째
-      final first = tester.widget<RankPic>(find.byWidgetPredicate((w) => w is RankPic && w.number == 1));
-      expect(first.card.tagId, 'mz-intl:1-3-002');
-      expect(first.missing, isTrue);
+      RankPic top() => tester.widget<RankPic>(
+        find
+            .descendant(
+              of: find.byWidgetPredicate((w) => '${w.key}'.contains('rank-row-')).first,
+              matching: find.byType(RankPic),
+            )
+            .first,
+      );
+      expect(top().card.tagId, 'mz-intl:1-3-002');
 
       await _pump(tester, store);
-      final again = tester.widget<RankPic>(find.byWidgetPredicate((w) => w is RankPic && w.number == 1));
-      expect(again.card.tagId, 'mz-intl:1-3-002');
+      expect(top().card.tagId, 'mz-intl:1-3-002');
 
       // 줄 → 한 방 풀이 → 그림 → 도감 시트
       await _tap(tester, _k('rank-row-mz-intl:1-3-002'));
@@ -383,7 +394,7 @@ void main() {
       final store = UserStore.memory()..setTagOwned('mz-intl:1-1-002@KR', true);
       await _pump(tester, store);
       await _tap(tester, _k('rank-tab-defense'));
-      final first = tester.widget<RankPic>(find.byWidgetPredicate((w) => w is RankPic && w.number == 1));
+      final first = tester.widget<RankPic>(find.byType(RankPic).first);
       expect(first.card.tagId, 'mz-intl:1-3-001'); // HP · 방어가 가장 높은 루기아
       expect(find.byType(TotalHit), findsNWidgets(5));
 
@@ -438,8 +449,8 @@ void main() {
         ..setTagOwned('mz-intl:1-1-002@KR', true)
         ..setTagOwned('mz-intl:1-1-003@KR', true)
         ..setTagStatus('mz-intl:1-3-001@KR', CollectStatus.wanted);
-      await _pump(tester, store);
-      await _tap(tester, _k('rank-tab-goal'));
+      await _pump(tester, store, home: const HeartScreen());
+      await _tap(tester, _k('heart-tab-goal')); // 2027-01-02 순위 → 하트 화면
       await _tap(
         tester,
         find.descendant(of: _k('rank-goal-row-mz-intl:1-3-001'), matching: find.byType(RankLeft)).first,
@@ -466,8 +477,8 @@ void main() {
 
     testWidgets('목표: 좋아요한 태그가 모이고, 도감에서 구매함에 넣으면 바로 다시 계산', (tester) async {
       final store = UserStore.memory()..setTagOwned('mz-intl:1-1-002@KR', true);
-      await _pump(tester, store);
-      await _tap(tester, _k('rank-tab-goal'));
+      await _pump(tester, store, home: const HeartScreen());
+      await _tap(tester, _k('heart-tab-goal')); // 2027-01-02 순위 → 하트 화면
       expect(find.text('좋아요를 누른 태그가 여기에 모여요'), findsOneWidget);
       store.setTagStatus('mz-intl:1-3-001@KR', CollectStatus.wanted);
       await _settle(tester);
@@ -488,8 +499,8 @@ void main() {
 
     testWidgets('뽑기 추천: +n → 상대 목록 → 순서', (tester) async {
       final store = UserStore.memory()..setTagOwned('mz-intl:1-1-002@KR', true);
-      await _pump(tester, store);
-      await _tap(tester, _k('rank-tab-pull'));
+      await _pump(tester, store, home: const HeartScreen());
+      await _tap(tester, _k('heart-tab-pull')); // 2027-01-02 순위 → 하트 화면
       final row = find.byWidgetPredicate((w) => '${w.key}'.contains('rank-pull-row-'));
       expect(row, findsWidgets);
       await _tap(tester, row.first);
@@ -534,7 +545,7 @@ void main() {
     });
 
     testWidgets('내려 읽으면 고른 것이 한 줄로 붙고, 누르면 맨 위로', (tester) async {
-      await _pump(tester, UserStore.memory(), size: const Size(390, 480));
+      await _pump(tester, UserStore.memory(), size: const Size(390, 300));
       expect(find.byKey(const Key('rank-pinned')), findsNothing);
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -620));
       await _settle(tester);

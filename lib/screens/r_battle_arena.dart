@@ -148,9 +148,13 @@ class TurnTabs extends StatelessWidget {
     required this.turn,
     required this.onPick,
     this.mateCards = const [],
+    this.pics = true,
   });
   final MzPlan plan;
   final List<TagCard> teamCards, mateCards;
+
+  /// 치는 태그 그림 — 바로 위에 같은 그림이 크게 있으면(폰 배틀 추천) 글자만
+  final bool pics;
 
   /// 지금 보는 턴 (0부터)
   final int turn;
@@ -190,17 +194,18 @@ class TurnTabs extends StatelessWidget {
           ),
           child: Column(
             children: [
-              SizedBox(
-                height: 38,
-                child: Opacity(
-                  opacity: on ? 1 : 0.45,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [for (final c in who) Flexible(child: AppImage(c.image, fit: BoxFit.contain))],
+              if (pics)
+                SizedBox(
+                  height: 38,
+                  child: Opacity(
+                    opacity: on ? 1 : 0.45,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [for (final c in who) Flexible(child: AppImage(c.image, fit: BoxFit.contain))],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 4),
+              SizedBox(height: pics ? 4 : 8),
               Text(
                 trf('{n}턴', {'n': '${t.turn}'}),
                 style: TextStyle(
@@ -1537,7 +1542,7 @@ class PinBar extends StatelessWidget {
 
 // ── RB-21 기록 버튼 ────────────────────────────────────────────────────────────────
 
-/// 화면 아래 붙박이 — 아직이면 파란 「이 판 기록하기」, 저장했으면 초록 테두리 ✓ + 상대 + 「볼 적기 ›」
+/// 화면 아래 붙박이 — 아직이면 「이 판 기록」(주 버튼), 저장했으면 초록 테두리 ✓ + 상대 + 「볼 적기 ›」
 class RecordBar extends StatelessWidget {
   const RecordBar({super.key, required this.saved, required this.foes, required this.onSave, required this.onBall});
   final bool saved;
@@ -1551,37 +1556,34 @@ class RecordBar extends StatelessWidget {
       color: Gp.bg,
       border: Border(top: BorderSide(color: Gp.line, width: 0.5)),
     ),
-    child: Material(
-      color: saved ? Gp.bg : Gp.accent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Gp.radius),
-        side: saved ? BorderSide(color: Gp.own, width: 1.5) : BorderSide.none,
-      ),
-      child: InkWell(
-        key: Key(saved ? 'battle-log' : 'battle-save'),
-        borderRadius: BorderRadius.circular(Gp.radius),
-        onTap: saved ? onBall : onSave,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: saved ? _done() : _todo()),
+    child: !saved
+        ? GradientButton(
+            key: const Key('battle-save'),
+            height: 52,
+            label: tr('이 판 기록'),
+            icon: SizedBox.square(dimension: 24, child: AppImage(MzBall.monster.icon, fit: BoxFit.contain)),
+            onPressed: onSave,
+          )
+        : Material(
+            color: Gp.bg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Gp.radius),
+              side: BorderSide(color: Gp.own, width: 1.5),
+            ),
+            child: InkWell(
+              key: const Key('battle-log'),
+              borderRadius: BorderRadius.circular(Gp.radius),
+              onTap: onBall,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: _done()),
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
-    ),
   );
-
-  List<Widget> _todo() => [
-    SizedBox.square(dimension: 24, child: AppImage(MzBall.monster.icon, fit: BoxFit.contain)),
-    const SizedBox(width: 12),
-    Flexible(
-      child: Text(
-        tr('이 판 기록'),
-        style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: Colors.white),
-      ),
-    ),
-  ];
 
   List<Widget> _done() => [
     Icon(Icons.check, color: Gp.own, semanticLabel: tr('배틀 기록에 저장했어요')),

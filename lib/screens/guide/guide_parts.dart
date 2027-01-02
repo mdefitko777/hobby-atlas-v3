@@ -86,7 +86,11 @@ class GuideCell extends StatelessWidget {
     this.onOwn,
     this.square = true,
     this.captionHeight = 30,
+    this.flush = false,
   });
+
+  /// 도감 격자에 붙여 놓는 칸 (모서리 · 테두리 없이, 이름은 왼쪽 맞춤)
+  final bool flush;
 
   final String image;
   final String name;
@@ -116,6 +120,7 @@ class GuideCell extends StatelessWidget {
     photo: photo,
     onTap: onTap,
     square: square,
+    flush: flush,
     gap: 4,
     overlays: [
       if (tier == CellTier.photo)
@@ -135,12 +140,15 @@ class GuideCell extends StatelessWidget {
     ],
     caption: SizedBox(
       height: captionHeight,
-      child: Text(
-        name,
-        maxLines: 2,
-        textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: flush ? 6 : 0),
+        child: Text(
+          name,
+          maxLines: 2,
+          textAlign: flush ? TextAlign.start : TextAlign.center,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: Gp.t12, color: Gp.ink),
+        ),
       ),
     ),
   );

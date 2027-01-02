@@ -948,7 +948,8 @@ class _CameraButton extends StatelessWidget {
       tooltip: tr('카메라'),
       size: _cameraSize,
       onTap: onTap,
-      child: Icon(Icons.photo_camera_outlined, color: Gp.ink, size: Gp.iL),
+      filled: true,
+      child: const Icon(Icons.photo_camera_outlined, color: Colors.white, size: Gp.iL),
     );
   }
 }

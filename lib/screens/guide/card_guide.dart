@@ -69,10 +69,16 @@ class _CardGuideState extends State<CardGuide> {
                 child: Container(
                   key: r == _region ? ValueKey('card-region-now-${r.code}') : null,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: r == _region ? Gp.ink : Colors.transparent, width: 2)),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: Opacity(opacity: r == _region ? 1 : 0.5, child: RegionFlag(r.code, height: 20)),
+                        ),
+                      ),
+                      TabLine(on: r == _region, width: 32),
+                    ],
                   ),
-                  child: Opacity(opacity: r == _region ? 1 : 0.5, child: RegionFlag(r.code, height: 20)),
                 ),
               ),
             ),

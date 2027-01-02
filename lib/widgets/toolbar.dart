@@ -75,9 +75,9 @@ class GpSearchBar extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          height: 48,
-          padding: const EdgeInsets.only(left: 16, right: 4),
-          decoration: Gp.raised(radius: Gp.radius),
+          height: 44,
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          decoration: BoxDecoration(color: Gp.soft, borderRadius: BorderRadius.circular(Gp.radius)),
           child: Row(
             children: [
               Icon(Icons.search, size: Gp.iM, color: Gp.muted),

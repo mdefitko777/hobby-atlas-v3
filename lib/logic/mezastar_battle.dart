@@ -991,6 +991,7 @@ List<MzPlan> bestPlans(
   int? candidates,
   int limit = 5,
   MzLimit same = const MzLimit(),
+  Map<String, int> hearts = const {},
 }) {
   if (mine.isEmpty || s.foes.isEmpty) return const [];
   // 상대가 하나면 8장이면 된다 — 실제 태그 213장으로 견주니 20장을 다 해 본 것과 1위가 같았다 (2026-12-13)
@@ -1030,7 +1031,26 @@ List<MzPlan> bestPlans(
       best[key] = p;
     }
   }
-  return best.values.toList();
+  return [for (final p in best.values) _heartBench(p, mine, s, same, hearts)];
+}
+
+/// 한 번도 안 치는 칸은 누구든 피해가 같다 → 하트 태그가 있으면 그것으로 (2027-01-02 주인).
+/// 못 끝냈을 때 대신 칠 태그([_spareHit])는 그대로 두고, 싸움(누가 언제 치나 · 총피해)이 조금이라도 달라지면 바꾸지 않는다
+MzPlan _heartBench(MzPlan p, List<MzFighter> mine, MzSetup s, MzLimit same, Map<String, int> hearts) {
+  if (p.bench.isEmpty || _spareHit(p) > 0) return p;
+  int h(MzFighter f) => hearts[f.id] ?? 0;
+  final k = p.bench.reduce((a, b) => h(p.team[a]) <= h(p.team[b]) ? a : b);
+  final loved = [
+    for (final f in mine)
+      if (h(f) > h(p.team[k]) && p.team.every((t) => t.id != f.id)) f,
+  ]..sort((a, b) => h(b) - h(a));
+  for (final f in loved.take(8)) {
+    final team = [...p.team]..[k] = f;
+    if (!fitsSame(team, same)) continue;
+    final q = bestForTeam(team, s);
+    if (q != null && q.foughtKey == p.foughtKey && q.total == p.total && q.winTurn == p.winTurn) return q;
+  }
+  return p;
 }
 
 /// 「하트」 계획의 앞뒤 (2027-01-02 주인): 이기는 것 먼저 → 실제로 치는 태그의 하트 합 → 하트 모음 순서 → 센 것.

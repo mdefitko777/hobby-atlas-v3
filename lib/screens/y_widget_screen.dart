@@ -438,17 +438,11 @@ class HowToStep extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: Row(
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: (color ?? Gp.accent).withValues(alpha: 0.12), shape: BoxShape.circle),
-          child: IconTheme(
-            data: IconThemeData(size: 20, color: color ?? Gp.accent),
-            child: icon,
-          ),
+        IconTheme(
+          data: IconThemeData(size: Gp.iL, color: Gp.ink),
+          child: icon,
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 16),
         Expanded(
           child: Text(text, style: const TextStyle(fontSize: Gp.t14, height: 1.35)),
         ),

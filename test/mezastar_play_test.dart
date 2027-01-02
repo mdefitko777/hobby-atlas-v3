@@ -10,35 +10,36 @@ import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hobby_atlas/data/blob_store.dart';
 import 'package:hobby_atlas/data/mezastar_qr.dart';
+import 'package:hobby_atlas/data/my_place.dart';
+import 'package:hobby_atlas/data/mz_stores.dart';
 import 'package:hobby_atlas/data/tag_atlas.dart';
 import 'package:hobby_atlas/data/user_store.dart';
 import 'package:hobby_atlas/detail_pane.dart';
 import 'package:hobby_atlas/logic/mezastar_battle.dart';
 import 'package:hobby_atlas/logic/mezastar_play.dart';
+import 'package:hobby_atlas/logic/mz_shops.dart';
 import 'package:hobby_atlas/logic/photo_crop.dart' show fullCrop;
 import 'package:hobby_atlas/marks.dart';
 import 'package:hobby_atlas/ml/mz_tag_vectors.dart';
+import 'package:hobby_atlas/models.dart' show CollectStatus;
+import 'package:hobby_atlas/screens/e_photo_crop_screen.dart' show PhotoCropScreen;
 import 'package:hobby_atlas/screens/r_battle_arena.dart';
 import 'package:hobby_atlas/screens/r_battle_parts.dart';
 import 'package:hobby_atlas/screens/r_battle_screen.dart';
-import 'package:hobby_atlas/screens/r_mezastar_tools.dart';
-import 'package:hobby_atlas/data/my_place.dart';
-import 'package:hobby_atlas/data/mz_stores.dart';
-import 'package:hobby_atlas/logic/mz_shops.dart';
-import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagStats;
-import 'package:hobby_atlas/screens/r_play_log_screen.dart';
-import 'package:hobby_atlas/widgets.dart' show SplitView, showGpSheet;
-import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
-import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show TagFilter, pokemonGen;
-import 'package:hobby_atlas/models.dart' show CollectStatus;
-import 'package:hobby_atlas/screens/e_photo_crop_screen.dart' show PhotoCropScreen;
 import 'package:hobby_atlas/screens/r_heart_screen.dart';
-import 'package:hobby_atlas/screens/r_tagstar_screen.dart';
+import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show MissingTag, TagFilter, pokemonGen;
+import 'package:hobby_atlas/screens/r_mezastar_screen.dart' show MissingTag, TagStats;
+import 'package:hobby_atlas/screens/r_mezastar_tools.dart';
+import 'package:hobby_atlas/screens/r_play_log_screen.dart';
+import 'package:hobby_atlas/screens/r_play_stats_screen.dart';
 import 'package:hobby_atlas/screens/r_qr_wallet.dart';
 import 'package:hobby_atlas/screens/r_rank_screen.dart';
-import 'package:hobby_atlas/screens/t_photo_screen.dart' show photoPicker;
 import 'package:hobby_atlas/screens/r_tag_facts.dart';
+import 'package:hobby_atlas/screens/r_tagstar_screen.dart';
+import 'package:hobby_atlas/screens/t_photo_screen.dart' show photoPicker;
 import 'package:hobby_atlas/theme.dart';
+import 'package:hobby_atlas/widgets.dart' show SplitView, showGpSheet;
+import 'package:hobby_atlas/widgets/buttons.dart' show TogglePill;
 
 MzFighter _f(
   String id,
@@ -596,7 +597,7 @@ void main() {
       MzQrStore.instance.debugReset();
       final raw = _withBattle();
       TagAtlas.source = (file) async => file == mezastarIntlFile ? raw : null;
-      battlePlanner = (m, s, n) async => bestPlans(m, s, same: n, limit: 6);
+      battlePlanner = (m, s, n, h) async => bestPlans(m, s, same: n, hearts: h, limit: 6);
       heartPlanner = (m, h, r, s, n, p) async => heartPlans(m, h, s, ranks: r, same: n, pins: p, limit: 6);
       battleUpgrader = (o, a, s, n) async => upgrades(o, a, s, same: n);
       battleFiller = (u, m, s, n, h, r) async => fillTeams(u, m, s, same: n, hearts: h, ranks: r, limit: 6);
@@ -648,7 +649,7 @@ void main() {
       await _settle(tester);
       expect(find.byKey(const ValueKey('battle-team-0')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-team-2')), findsOneWidget);
-      expect(find.text('없음'), findsWidgets); // 구매함에 없는 태그도 추천
+      expect(find.byType(MissingTag), findsWidgets); // 구매함에 없는 태그도 추천
       expect(find.byKey(const ValueKey('battle-turn-1')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-turn-3')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-turn-4')), findsNothing);
@@ -828,9 +829,9 @@ void main() {
       await _settle(tester);
       expect(store.mzBattle['calib'], hasLength(1));
 
-      // 고른 줄의 큰 카드 → 도감 상세 · 주는 피해
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-team-0')), -200, scrollable: _mainList());
-      await tester.tap(find.byKey(const ValueKey('battle-team-0')));
+      // 고른 조합(불러온 덱 = 내 3장)의 큰 카드 → 도감 상세 · 주는 피해
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('battle-my-0')), -200, scrollable: _mainList());
+      await tester.tap(find.byKey(const ValueKey('battle-my-0')));
       await _settle(tester);
       expect(find.byType(TagStats), findsOneWidget);
       expect(find.textContaining('×'), findsWidgets);
@@ -848,7 +849,7 @@ void main() {
       expect(find.byKey(const ValueKey('battle-team-0')), findsOneWidget);
 
       // 둘이서: 보스 1칸 · 같이 하는 사람 3칸 · 서포트 없음
-      await tester.tap(find.text('2인'));
+      await tester.tap(find.text('태그 배틀'));
       await _settle(tester);
       expect(store.mzBattle['mode'], 'duo');
       expect(find.byKey(const ValueKey('battle-foe-1')), findsNothing);
@@ -878,13 +879,13 @@ void main() {
       await _settle(tester);
       expect(find.byKey(const ValueKey('battle-arena-2')), findsOneWidget);
 
-      // 오른쪽 → 고르기 시트: 내 3장이 맨 위, 고르면 닫힌다
+      // 오른쪽 → 총순위 시트: 내 3장은 맨 아래, 고르면 닫힌다
       await tester.tap(find.byKey(const Key('battle-pin-team')));
       await _settle(tester);
       final sheet = find.byKey(const Key('battle-ranks-sheet'));
       expect(sheet, findsOneWidget);
       Finder inSheet(String key) => find.descendant(of: sheet, matching: find.byKey(ValueKey(key)));
-      expect(tester.getTopLeft(inSheet('battle-my-0')).dy, lessThan(tester.getTopLeft(inSheet('battle-row-r0')).dy));
+      expect(tester.getTopLeft(inSheet('battle-my-0')).dy, greaterThan(tester.getTopLeft(inSheet('battle-row-r1')).dy));
       await tester.tap(inSheet('battle-row-r1'));
       await _settle(tester);
       expect(sheet, findsNothing);
@@ -903,15 +904,15 @@ void main() {
         'my': ['', 'mz-intl:1-1-002', ''],
       });
       await _pump(tester, const BattleScreen(), store, size: const Size(412, 915));
-      await tester.scrollUntilVisible(find.byKey(const Key('battle-my')), 200, scrollable: _mainList());
+      await tester.drag(_mainList(), const Offset(0, 3000)); // 맨 위로
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-card-my')));
       await _settle(tester);
       expect(find.byKey(const ValueKey('battle-my-auto-0')), findsOneWidget);
       expect(find.byKey(const ValueKey('battle-my-auto-1')), findsNothing); // 고른 칸
       expect(find.byKey(const ValueKey('battle-my-auto-2')), findsOneWidget);
       expect((store.mzBattle['my']! as List)[0], '');
-      // 펼친 큰 그림도 칸 순서 그대로 (고른 것이 가운데)
-      await tester.tap(find.byKey(const ValueKey('battle-rank-my')));
-      await _settle(tester);
+      // 큰 그림도 칸 순서 그대로 (고른 것이 가운데)
       final big = tester.widget<BattleTeamCards>(find.byType(BattleTeamCards));
       expect(big.cards[1].tagId, 'mz-intl:1-1-002');
 
@@ -946,7 +947,7 @@ void main() {
         'foes': ['mz-intl:1-1-002', '', ''],
       });
       final pools = <List<MzFighter>>[];
-      battlePlanner = (m, s, n) async {
+      battlePlanner = (m, s, n, h) async {
         pools.add(m);
         return bestPlans(m, s, same: n, limit: 6);
       };
@@ -1012,7 +1013,7 @@ void main() {
       await _pump(tester, const PlayLogScreen(), store, size: const Size(820, 900));
       expect(find.byType(SplitView), findsOneWidget);
       expect(tester.widget<PlayEditScreen>(find.byType(PlayEditScreen)).play?.id, store.mzPlays.single.id);
-      await tester.tap(find.byType(FloatingActionButton).first);
+      await tester.tap(find.byKey(const Key('play-add')));
       await _settle(tester);
       expect(tester.widget<PlayEditScreen>(find.byType(PlayEditScreen)).play, isNull);
 
@@ -1864,14 +1865,17 @@ void main() {
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('mz-pick-mz-intl:1-1-002')));
       await _settle(tester);
-      final plus = find.byWidgetPredicate(
-        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('tag-count-plus-'),
-      );
-      final tag = (tester.widget(plus.first).key! as ValueKey<String>).value.substring('tag-count-plus-'.length);
-      for (final n in [1, 2]) {
-        await tester.ensureVisible(find.byKey(ValueKey('tag-count-plus-$tag')));
+      final tag = tester.widget<BattleTeamCards>(find.byType(BattleTeamCards)).cards[0].tagId;
+      // 장 수는 카드를 눌러 나오는 상세에서 (2027-01-02 — 추천 화면의 그림 아래에서 뺐다)
+      await tester.tap(find.byKey(const ValueKey('battle-team-0')));
+      await _settle(tester);
+      final plus = find.byKey(ValueKey('tag-count-plus-$tag'));
+      expect(plus, findsNothing); // 안 가진 태그는 구매함부터
+      final own = find.byWidgetPredicate((w) => w is TogglePill && w.label == '구매함');
+      for (final (n, f) in [(1, own), (2, plus)]) {
+        await tester.ensureVisible(f);
         await _settle(tester);
-        await tester.tap(find.byKey(ValueKey('tag-count-plus-$tag')));
+        await tester.tap(f);
         await _settle(tester);
         expect(store.tagCountAll(tag), n);
       }
@@ -2063,6 +2067,10 @@ void main() {
       expect(store.mzBattle['pins'], ['mz-intl:1-1-003']);
       expect(pins, ['mz-intl:1-1-003']);
       expect(store.tagHeart('mz-intl:1-1-003@KR'), 3);
+      await tester.drag(_mainList(), const Offset(0, 3000)); // 맨 위로
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('battle-card-my')));
+      await _settle(tester);
       // 빈 칸을 누르면 같은 시트 — 하트 탭에 「이번 판」 묶음, 압정으로 뺀다
       await tester.ensureVisible(find.byKey(const ValueKey('battle-my-0')));
       await _settle(tester);

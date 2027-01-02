@@ -46,6 +46,10 @@ class GpPalette {
     required this.levelGrey,
     required this.coverA,
     required this.coverB,
+    required this.stageA,
+    required this.stageB,
+    required this.stageInk,
+    required this.stageSlot,
     required this.dark,
   });
 
@@ -66,14 +70,17 @@ class GpPalette {
   /// 사진을 안 올린 배경 자리의 옅은 그라데이션 (서랍 머리 · 내 정보) — 파랑기 → 민트기
   final Color coverA, coverB;
 
+  /// 색 띠(배틀 추천 · 순위 머리 · 도감의 고른 묶음) — 하늘 → 민트, 그 위 글자색 · 빈 칸 바탕
+  final Color stageA, stageB, stageInk, stageSlot;
+
   final bool dark;
 
   static const light = GpPalette(
     ink: Color(0xFF111111),
     muted: Color(0xFF6B6B6B),
     faint: Color(0xFF767676), // 흰 바탕 대비 4.5:1 (WCAG AA) 을 넘기는 가장 옅은 회색
-    line: Color(0xFFE6E6E6),
-    soft: Color(0xFFF0F0EE),
+    line: Color(0xFFECECEA),
+    soft: Color(0xFFF6F6F4),
     bg: Color(0xFFFFFFFF),
     panel: Color(0xFFFFFFFF),
     danger: Color(0xFFC0392B),
@@ -96,6 +103,10 @@ class GpPalette {
     levelGrey: Color(0xFF888780),
     coverA: Color(0xFFE9F3FB),
     coverB: Color(0xFFE8F8F3),
+    stageA: Color(0xFF9FD3F7),
+    stageB: Color(0xFFA0EAD2),
+    stageInk: Color(0xFF10242C),
+    stageSlot: Color(0x80FFFFFF),
     dark: false,
   );
 
@@ -129,6 +140,10 @@ class GpPalette {
     levelGrey: Color(0xFF9A9A94),
     coverA: Color(0xFF16242E), // 같은 파랑기 · 민트기를 어둡게 (밤에 흰 띠가 되지 않게)
     coverB: Color(0xFF152824),
+    stageA: Color(0xFF17405C), // 같은 하늘 → 민트를 어둡게
+    stageB: Color(0xFF17503F),
+    stageInk: Color(0xFFECF6F4),
+    stageSlot: Color(0x24FFFFFF),
     dark: true,
   );
 }
@@ -287,6 +302,27 @@ abstract final class Gp {
   /// 브랜드 그라데이션 (Lv 알약 · 인증 배지)
   static LinearGradient get accentGradient => LinearGradient(colors: [accent, accent2]);
 
+  /// 색 띠 (배틀 추천 · 순위 머리 · 도감의 고른 묶음). 늘 가로로만 — 위 줄과 아래 칸이 나뉘어도 이음매가 안 보인다
+  static LinearGradient get stageGradient => LinearGradient(colors: [p.stageA, p.stageB]);
+
+  /// 색 띠 위 글자 · 안 고른 글자 · 빈 칸
+  static Color get stageInk => p.stageInk;
+  static Color get stageMuted => p.stageInk.withValues(alpha: 0.72);
+  static Color get stageSlot => p.stageSlot;
+
+  /// 사진 위 흰 아이콘(＋ · ♡)이 밝은 사진에서도 보이게
+  static const onPhotoShadow = [
+    Shadow(color: Color(0xB3000000), blurRadius: 1.5),
+    Shadow(color: Color(0x80000000), blurRadius: 4),
+  ];
+
+  /// 한 색으로 칠한 버튼 — 지우기(빨강)처럼 색이 뜻인 것만
+  static ButtonStyle solidButton(Color color) => FilledButton.styleFrom(
+    backgroundColor: color,
+    foregroundColor: Colors.white,
+    backgroundBuilder: (_, _, child) => child!,
+  );
+
   /// 로고도 사진도 없는 분류 칸의 바탕 — 채널마다 한 색 (회색은 쓰지 않는다). 모르는 채널은 [tilePalette] 에서 고른다
   static Color channelColor(String channel) =>
       _channelColors[channel] ?? tilePalette[channel.codeUnits.fold<int>(0, (a, c) => a + c) % tilePalette.length];
@@ -330,6 +366,28 @@ abstract final class Gp {
             BoxShadow(color: Color(0x0F000000), blurRadius: 2, offset: Offset(0, 1)),
           ],
   );
+}
+
+/// 주 버튼 테두리 (파랑 → 민트, 누를 수 없으면 회색)
+class _EdgePainter extends CustomPainter {
+  const _EdgePainter({required this.on, required this.colors, required this.off});
+  final bool on;
+  final List<Color> colors;
+  final Color off;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const w = 2.0;
+    final box = Offset.zero & size;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w;
+    on ? p.shader = LinearGradient(colors: colors).createShader(box) : p.color = off;
+    canvas.drawRRect(RRect.fromRectAndRadius(box.deflate(w / 2), const Radius.circular(Gp.radius - w / 2)), p);
+  }
+
+  @override
+  bool shouldRepaint(_EdgePainter old) => on != old.on || off != old.off || colors[0] != old.colors[0];
 }
 
 /// 한 벌의 Material 테마. 색은 지금 켠 [GpPalette] 에서 가져오므로, 밤 모드를 켜고 끌 때마다
@@ -376,14 +434,24 @@ ThemeData buildGpTheme() {
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Gp.accent : null),
       trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Gp.accent : null),
     ),
-    // 큰 검정 바탕 + 흰 글자는 쓰지 않는다 → 옅은 회색 바탕 + 검정 글자 (밤에는 한 단 밝은 회색 + 흰 글자)
+    // 주 버튼 = 흰 바탕 + 아바타 고리와 같은 파랑 → 민트 테두리 (2027-01-02 주인이 고름). 한 색으로 칠하는 것은 [Gp.solidButton]
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: p.fill,
+        backgroundColor: Gp.bg,
         foregroundColor: Gp.ink,
+        disabledBackgroundColor: Gp.bg,
+        disabledForegroundColor: Gp.faint,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gp.radius)),
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        backgroundBuilder: (context, states, child) => CustomPaint(
+          foregroundPainter: _EdgePainter(
+            on: !states.contains(WidgetState.disabled),
+            colors: [Gp.accent, Gp.accent2],
+            off: Gp.line,
+          ),
+          child: child,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(

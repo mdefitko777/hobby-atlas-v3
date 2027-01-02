@@ -90,11 +90,13 @@ class _PlayLogScreenState extends State<PlayLogScreen> {
           const SizedBox(width: 6),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: RaisedCircleButton(
         key: const Key('play-add'),
+        filled: true, // 아래 가운데 카메라와 같은 둥근 버튼
+        size: 56,
         tooltip: tr('새 판 기록'),
-        onPressed: () => split ? _show('') : openPage(context, const PlayEditScreen()),
-        child: const Icon(Icons.add),
+        onTap: () => split ? _show('') : openPage(context, const PlayEditScreen()),
+        child: const Icon(Icons.add, color: Colors.white, size: Gp.iXL),
       ),
       body: plays.isEmpty
           ? EmptyView(message: tr('판이 끝나면 여기에 적어 두세요'))
@@ -458,12 +460,7 @@ class _PlayEditScreenState extends State<PlayEditScreen> {
                   ),
                   FilledButton(
                     key: const Key('play-save'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Gp.accent,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(98, 46),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Gp.radius)),
-                    ),
+                    style: FilledButton.styleFrom(minimumSize: const Size(98, 46)),
                     onPressed: () => _save(data),
                     child: Text(tr('저장')),
                   ),

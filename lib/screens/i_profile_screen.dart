@@ -253,7 +253,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(tr('취소'))),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Gp.danger),
+            style: Gp.solidButton(Gp.danger),
             onPressed: () => Navigator.pop(dialog, true),
             child: Text(tr('친구 해제')),
           ),

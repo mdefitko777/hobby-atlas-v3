@@ -1,4 +1,4 @@
-// 버튼 — 떠 있는 원 · 켜고 끄기 · 주 버튼(그라데이션) · 작은 칩 버튼
+// 버튼 — 떠 있는 원 · 켜고 끄기 · 주 버튼(그라데이션 테두리) · 작은 칩 버튼
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -11,8 +11,11 @@ class RaisedCircleButton extends StatelessWidget {
     required this.onTap,
     required this.tooltip,
     this.size = 40,
+    this.filled = false,
   });
 
+  /// 바탕을 파랑 → 민트로 채운다 (가운데 카메라)
+  final bool filled;
   final Widget child;
   final VoidCallback onTap;
   final String tooltip;
@@ -30,7 +33,16 @@ class RaisedCircleButton extends StatelessWidget {
           child: Container(
             width: size,
             height: size,
-            decoration: Gp.raised(shape: BoxShape.circle),
+            decoration: filled
+                ? BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Gp.accent, Gp.accent2],
+                    ),
+                  )
+                : Gp.raised(shape: BoxShape.circle),
             alignment: Alignment.center,
             child: child,
           ),
@@ -109,36 +121,56 @@ class TogglePill extends StatelessWidget {
   }
 }
 
-/// 주 버튼 (화면에 하나) — 브랜드 그라데이션 파랑→민트 + 부드러운 그림자. 누를 수 없으면 회색
+/// 주 버튼 (화면에 하나) — 흰 바탕 + 아바타 고리와 같은 파랑 → 민트 테두리 (2027-01-02 주인이 고름). 누를 수 없으면 회색 테두리
 class GradientButton extends StatelessWidget {
-  const GradientButton({super.key, required this.label, required this.onPressed, this.height = 46});
+  const GradientButton({super.key, required this.label, required this.onPressed, this.height = 48, this.icon});
   final String label;
   final VoidCallback? onPressed;
   final double height;
 
+  /// 글자 앞 그림
+  final Widget? icon;
+
+  static const _edge = 2.0;
+
   @override
   Widget build(BuildContext context) {
     final on = onPressed != null;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Gp.radius),
-        gradient: on ? Gp.accentGradient : null,
-        color: on ? null : Gp.soft,
-        boxShadow: on
-            ? [BoxShadow(color: Gp.accent.withValues(alpha: 0.25), blurRadius: 14, offset: const Offset(0, 6))]
-            : null,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
+    return Semantics(
+      button: true,
+      enabled: on,
+      child: Container(
+        constraints: BoxConstraints(minHeight: height),
+        padding: const EdgeInsets.all(_edge),
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(Gp.radius),
-          onTap: onPressed,
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(fontSize: Gp.t14, fontWeight: FontWeight.w700, color: on ? Colors.white : Gp.faint),
+          gradient: on ? Gp.accentGradient : null,
+          color: on ? null : Gp.line,
+        ),
+        child: Material(
+          color: Gp.bg,
+          borderRadius: BorderRadius.circular(Gp.radius - _edge),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Gp.radius - _edge),
+            onTap: onPressed,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: height - _edge * 2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon case final w?) ...[w, const SizedBox(width: 10)],
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700, color: on ? Gp.ink : Gp.faint),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

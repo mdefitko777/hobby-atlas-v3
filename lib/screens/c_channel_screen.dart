@@ -306,20 +306,14 @@ class _GroupTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 다른 화면과 같은 머리: 파란 막대 + 제목, 안내는 오른쪽 (공통화면3_c.png)
+    // 다른 화면과 같은 머리: 제목, 안내는 오른쪽 (공통화면3_c.png)
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
-          Container(
-            width: 4,
-            height: 18,
-            decoration: BoxDecoration(color: Gp.accent, borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(width: 8),
           Text(
             title,
-            style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: Gp.t16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(width: 8),
           Expanded(

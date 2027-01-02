@@ -119,7 +119,6 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
     secondary: Icon(icon),
     title: Text(notifyRuleLabel(key)),
     value: _n.config.rule(key),
-    activeThumbColor: Gp.accent,
     onChanged: (v) => _n.setRule(key, v), // STATE: 규칙 → 다음 확인부터 (저장)
   );
 
@@ -166,7 +165,6 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
                 title: Text(tr('새 소식 알림')),
                 subtitle: c.enabled && _permitted == false ? Text(tr('휴대폰 설정에서 알림이 꺼져 있어요')) : null,
                 value: c.enabled && _permitted != false,
-                activeThumbColor: Gp.accent,
                 onChanged: _setNotify, // STATE: 알림 스위치 (저장 · 권한 요청)
               ),
               SwitchListTile(
@@ -174,7 +172,6 @@ class _NotifySettingsScreenState extends State<NotifySettingsScreen> {
                 secondary: const Icon(Icons.filter_alt_outlined),
                 title: Text(tr('내 채널 한정')),
                 value: c.onlyMine,
-                activeThumbColor: Gp.accent,
                 onChanged: _n.setOnlyMine, // STATE: 채널 범위 (저장)
               ),
             ],
@@ -336,7 +333,6 @@ class _ChannelSheet extends StatelessWidget {
                     // PB 규칙은 키가 하나라 다른 채널의 PB 상품에도 같이 걸린다
                     subtitle: k == 'premium_bandai' || k == 'pb_window' ? Text(tr('다른 채널의 PB 상품도 같이 켜고 꺼요')) : null,
                     value: c.rule(k),
-                    activeThumbColor: Gp.accent,
                     onChanged: (v) => store.setRule(k, v), // STATE: 규칙 (저장)
                   ),
                 SectionHeader(tr('조건 알림'), padding: const EdgeInsets.fromLTRB(16, 14, 16, 6)),

@@ -376,7 +376,6 @@ class _SectionListViewState extends State<SectionListView> {
                   )
                 else
                   const SizedBox(width: 12),
-                Container(width: 3, height: 16, color: Gp.accent), // 홈 줄 제목과 같은 색 막대
                 const SizedBox(width: 8),
                 Text(
                   tr(widget.title),
@@ -517,7 +516,7 @@ class _SectionListViewState extends State<SectionListView> {
       builder: (context, box) {
         // 폰에서 한 줄 3개 (홈 줄과 같은 크기)
         final cols = (box.maxWidth / 125).floor().clamp(3, 7);
-        final cell = (box.maxWidth - 32 - (cols - 1) * 10) / cols;
+        final cell = (box.maxWidth - (cols - 1) * 6) / cols;
         return CustomScrollView(
           slivers: [
             if (widget.header case final h?) SliverToBoxAdapter(child: h),
@@ -529,12 +528,12 @@ class _SectionListViewState extends State<SectionListView> {
             else if (_grid)
               SliverPadding(
                 // O-4
-                padding: EdgeInsets.fromLTRB(16, 4, 16, navClearance(context)),
+                padding: EdgeInsets.fromLTRB(0, 4, 0, navClearance(context)),
                 sliver: SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: cols,
                     mainAxisSpacing: 14,
-                    crossAxisSpacing: 10,
+                    crossAxisSpacing: 6,
                     // 사진 + 이름 두 줄 + 가격 · 날짜 한 줄 (+ 한국 · 일본 정가가 다 있는 상품이 있으면 작은 둘째 정가 줄)
                     mainAxisExtent: cell + 76 + (visible.any((k) => kitPriceParts(k).length > 1) ? 16 : 0),
                   ),
@@ -575,12 +574,12 @@ class _SectionListViewState extends State<SectionListView> {
           ),
         ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, i == keys.length - 1 ? navClearance(context) : 4),
+          padding: EdgeInsets.fromLTRB(0, 0, 0, i == keys.length - 1 ? navClearance(context) : 4),
           sliver: SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: cols,
               mainAxisSpacing: 14,
-              crossAxisSpacing: 10,
+              crossAxisSpacing: 6,
               mainAxisExtent: extent,
             ),
             itemCount: widget.sectionMax == null
@@ -597,6 +596,7 @@ class _SectionListViewState extends State<SectionListView> {
   Widget _tile(Kit k) {
     final p = kitPriceParts(k);
     return ProductTile(
+      flush: true,
       id: k.id,
       image: k.image,
       title: k.name,

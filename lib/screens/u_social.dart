@@ -259,7 +259,6 @@ class _PrivacySheet extends StatelessWidget {
                     ],
                   ),
                   value: pub,
-                  activeThumbColor: Gp.accent,
                   onChanged: (v) => set(public: v, hidden: hidden),
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),

@@ -437,7 +437,7 @@ class HelpScreen extends StatelessWidget {
                   children: [
                     cell(CellTier.none, Icons.image_outlined, tr('미수집')),
                     cell(CellTier.liked, Icons.image_outlined, tr('♡ 좋아요')),
-                    cell(CellTier.owned, Icons.image_outlined, tr('리본 구매함')),
+                    cell(CellTier.owned, Icons.image_outlined, tr('구매함')),
                     cell(CellTier.photo, Icons.photo_camera_outlined, tr('내 사진')),
                   ],
                 ),

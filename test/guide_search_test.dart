@@ -68,7 +68,7 @@ void main() {
 
   testWidgets('종류 탭 처음 = 전체 상품 · 큰 탭 = 전체 + 분류 로고 · 검색창 없음 · 분류를 고르면 그 상품', (tester) async {
     await _pump(tester, _screen());
-    expect(find.text('전체 상품'), findsOneWidget);
+    expect(find.byType(CategoryProductsScreen), findsNothing); // 「전체」 탭 (목록 위에 같은 말을 또 쓰지 않는다)
     expect(find.byType(GpSearchBar), findsNothing); // 찾기는 위 줄 🔍 의 덮개
     final cat = find
         .byWidgetPredicate(
@@ -77,7 +77,6 @@ void main() {
         .first;
     await tester.tap(cat);
     await _settle(tester);
-    expect(find.text('전체 상품'), findsNothing);
     expect(find.byType(CategoryProductsScreen), findsOneWidget);
     expect(find.byType(GpSearchBar), findsNothing); // 분류 안에서도 찾기 칸 없이
     // B-23g 작품별 묶음 머리 (2026-12-28 대개편 §3)
@@ -89,7 +88,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('main-tab-')));
     await _settle(tester);
-    expect(find.text('전체 상품'), findsOneWidget);
+    expect(find.byType(CategoryProductsScreen), findsNothing); // 「전체」 탭 (목록 위에 같은 말을 또 쓰지 않는다)
     expect(tester.takeException(), isNull);
   });
 

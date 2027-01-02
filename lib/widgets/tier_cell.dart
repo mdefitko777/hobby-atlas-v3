@@ -12,7 +12,13 @@ import 'rings.dart';
 enum CellTier { none, liked, owned, photo }
 
 /// 단계별 칸 틀 (도감 칸 · ? 견본 공통)
-Widget tierFrame(CellTier tier, Widget child, {double radius = Gp.radius}) {
+/// [flush] = 격자에 붙여 놓는 도감 칸 — 모서리 · 테두리 없이 (상태는 ✓ · ♡ 로만)
+Widget tierFrame(CellTier tier, Widget child, {double radius = Gp.radius, bool flush = false}) {
+  if (flush) {
+    return tier == CellTier.photo
+        ? AccentRing(radius: 0, spin: true, child: child)
+        : ColoredBox(color: Gp.soft, child: child);
+  }
   final photo = tier == CellTier.photo;
   final inner = Container(
     decoration: BoxDecoration(
@@ -31,10 +37,11 @@ Widget tierFrame(CellTier tier, Widget child, {double radius = Gp.radius}) {
 }
 
 /// 칸 안 그림: 내 사진이면 꽉 채우고, 아니면 공식 그림 (단계와 상관없이 컬러)
-Widget cellImage(CellTier tier, String image, String? photo) => tier == CellTier.photo && photo != null
+Widget cellImage(CellTier tier, String image, String? photo, {bool flush = false}) =>
+    tier == CellTier.photo && photo != null
     ? AppImage(photo)
     : Padding(
-        padding: const EdgeInsets.all(6),
+        padding: EdgeInsets.all(flush ? 0 : 6),
         child: AppImage(image, fit: BoxFit.contain),
       );
 
@@ -56,7 +63,11 @@ class TierCell extends StatefulWidget {
     this.onLongPress,
     this.square = true,
     this.gap = 5,
+    this.flush = false,
   });
+
+  /// 격자에 붙여 놓는 칸 (모서리 · 테두리 없이)
+  final bool flush;
 
   final String image;
   final CellTier tier;
@@ -111,7 +122,14 @@ class _TierCellState extends State<TierCell> with SingleTickerProviderStateMixin
       scale: _scale,
       child: tierFrame(
         t,
-        Stack(fit: StackFit.expand, children: [cellImage(t, widget.image, widget.photo), ...widget.overlays]),
+        flush: widget.flush,
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            cellImage(t, widget.image, widget.photo, flush: widget.flush),
+            ...widget.overlays,
+          ],
+        ),
       ),
     );
     return GestureDetector(
